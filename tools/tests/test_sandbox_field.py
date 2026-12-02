@@ -48,7 +48,7 @@ URL = re.compile(r"\(https?://[^)]*\)|https?://\S+")
 FENCE = re.compile(r"^```.*?^```[ \t]*$", re.M | re.S)
 GENERATED = re.compile(r"<!-- generated:([a-z-]+) start -->.*?<!-- generated:\1 end -->", re.S)
 MUST_ADD_H3 = re.compile(r"^### What you must add[ \t]*$", re.M)
-SCANNED = ("How it works", "What you need", "Limitations")
+SCANNED = ("How it works", "What you need", "Limitations", "Data path and build")
 WHY_RULES = {
     "none": re.compile(r"\bruns no code\b", re.I),
     "execution": re.compile(r"dry-run|dry run|check mode|validate|pars|decod|rebuild|raw|probe", re.I),
@@ -71,7 +71,7 @@ def _drop_must_add(need: str) -> str:
 
 
 def scanned_text(text: str) -> str:
-    """How it works, What you need (without What you must add), and Limitations, cleaned."""
+    """How it works, What you need (without What you must add), Limitations, and Data path and build, cleaned."""
     parts = []
     for name in SCANNED:
         sec = _raw_section(text, name) or ""

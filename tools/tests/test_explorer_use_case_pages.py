@@ -946,9 +946,25 @@ def test_story_on_ran_energy_saving_and_an_entry(explorer_dist, data, copy):
     entry = by_slug["security-triage"]
     assert entry["depth"]["id"] == "entry"
     node = _story(_page(explorer_dist, entry))
-    assert [h.text() for h in node.find_all(lambda n: n.tag == "h3")] == [heads["problem"]]
     assert "Detectors raise more alerts" in node.text()
     assert "_Stub" not in node.text() and "Stub:" not in node.text()
+    source = (REPO_ROOT / "catalog/security/security-triage/README.md").read_text(encoding="utf-8")
+    how = re.search(r"^## How it works[ \t]*\n(.*?)(?=^## |\Z)", source, re.M | re.S)
+    h3 = [h.text() for h in node.find_all(lambda n: n.tag == "h3")]
+    if how is None or how.group(1).strip().startswith("_Stub:"):
+        # A stubbed entry shows only the problem.
+        assert h3 == [heads["problem"]]
+        return
+    # A filled entry shows its steps and worked example, like a recipe.
+    story = entry["story"]
+    assert story["steps"] and story["example"], "a filled entry needs steps and a worked example"
+    assert h3 == [
+        heads["problem"],
+        heads["steps"],
+        heads["example"].replace("{title}", story["example"]["title"]),
+    ]
+    assert len(node.find_all(lambda n: n.tag == "li")) == len(story["steps"])
+    assert _squash(story["example"]["text"]) in _squash(node.text())
 
 
 @pytest.mark.site_output

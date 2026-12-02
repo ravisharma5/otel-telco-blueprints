@@ -1056,16 +1056,25 @@ def _pages_by_id():
     return {front_matter(p)["id"]: p for p in exported_pages()}
 
 
+def _filled(path, uc):
+    """Recipes, and entries whose How it works is no longer a '_Stub:' line."""
+    if uc["depth"]["id"] == "recipe":
+        return True
+    sec = parse_doc(path, path.read_text(encoding="utf-8")).section("How it works")
+    return sec is not None and not sec.body_text.strip().startswith("_Stub:")
+
+
 def test_story_exported_for_every_use_case(data):
+    pages = _pages_by_id()
     for uc in data["use_cases"]:
         story = uc["story"]
         assert set(story) == {"problem", "steps", "example"}, uc["slug"]
         assert story["problem"], uc["slug"]
-        if uc["depth"]["id"] == "recipe":
+        if _filled(pages[uc["id"]], uc):
             assert story["steps"], uc["slug"]
             assert story["example"] and story["example"]["title"] and story["example"]["text"], uc["slug"]
         else:
-            # Entries stub How it works and carry no worked example: omit, never invent.
+            # A stubbed How it works carries no steps or worked example: omit, never invent.
             assert story["steps"] == [] and story["example"] is None, uc["slug"]
 
 
@@ -1085,7 +1094,7 @@ def test_story_problem_matches_recipe(data):
 def test_story_steps_match_recipe(data):
     pages = _pages_by_id()
     for uc in data["use_cases"]:
-        if uc["depth"]["id"] != "recipe":
+        if not _filled(pages[uc["id"]], uc):
             continue
         sec = _section(pages[uc["id"]], "How it works")
         assert len(uc["story"]["steps"]) == sec.ordered_items, uc["slug"]
@@ -1101,7 +1110,7 @@ def test_story_steps_match_recipe(data):
 def test_story_example_matches_recipe(data):
     pages = _pages_by_id()
     for uc in data["use_cases"]:
-        if uc["depth"]["id"] != "recipe":
+        if not _filled(pages[uc["id"]], uc):
             continue
         body = _section(pages[uc["id"]], "How it works").body_text
         match = re.search(r"^### Worked example: ([^\n]+)\n\n(.+?)(?:\n\n|\Z)", body, re.M | re.S)

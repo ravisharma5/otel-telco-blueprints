@@ -2,16 +2,23 @@
 
 Catalog pages come in two tiers, set by front-matter depth. A recipe is the
 full page: one Mermaid diagram, a worked example, deploy steps, and a
-verification table. An entry is one page: How it works and Deploy and verify
-are stubs, and What you need carries a "What you must add" table whose rows
-cite the Sources table, one of them the language scope from a model card.
+verification table. An entry is one page whose What you need carries a "What
+you must add" table whose rows cite the Sources table, one of them the language
+scope from a model card. An entry may still stub How it works and Deploy and
+verify; once How it works is filled, the page joins FILLED_PAGES.
 
 PAGES runs every content guard (roles, legal wording, Sources basis, the NOTIFY
 gate link, fictitious numbers, planning ids, parameters without values, the
-parameter and RACI sync) on both tiers. RECIPE_PAGES runs the structural
-recipe checks; ENTRY_PAGES runs the entry checks, and skips while no entry has
-landed (pyproject.toml sets empty_parameter_set_mark to skip). The entry checks
-also run today on the catalog-entry fixture through text helpers.
+parameter and RACI sync) on both tiers. RECIPE_PAGES runs the recipe Mermaid
+check; FILLED_PAGES (every recipe plus every entry whose How it works is no
+longer a stub) runs the worked example, deploy steps, verification table, and
+roadmap link checks, so each entry is guarded as soon as it is filled.
+ENTRY_PAGES runs the entry checks. DATA_PATH_PAGES (pages that carry "## Data
+path and build") runs the payload hygiene guards: json fences parse, addresses
+sit in documentation ranges, Build versus deploy has Build and Deploy rows, and
+Decision and Safety calls follow their model cards. Empty parameter sets skip
+(pyproject.toml sets empty_parameter_set_mark to skip). The entry and data path
+checks also run on synthetic text through pure helpers.
 
 The sync tests read facts from the platform pages at run time (serving flags,
 the gate rule, the stage table, parameter names and owners, RACI rows) and
@@ -22,6 +29,8 @@ today. The expected-pages guard fails if a listed page is lost or renamed.
 
 from __future__ import annotations
 
+import ipaddress
+import json
 import re
 from pathlib import Path
 
@@ -523,7 +532,6 @@ def depth_of(path: Path) -> str | None:
 
 ENTRY_FIXTURE = REPO_ROOT / "tools/tests/fixtures/valid/catalog-entry/README.md"
 NO_COURSE_SENTENCE = "None: no agent-school course covers this use case yet"
-ENTRY_STUBBED = ("How it works", "Deploy and verify")
 MUST_ADD_HEADER = ["Gap", "What you add", "Source"]
 MD_LINK = re.compile(r"\]\(([^)\s]+)\)")
 MODEL_CARD_URL = re.compile(r"^https://huggingface\.co/[\w.-]+/[\w.-]+(?:#[\w-]+)?$")
@@ -538,17 +546,36 @@ def _raw_section(text: str, name: str) -> str | None:
     return text[m.end() : m.end() + nxt.start()] if nxt else text[m.end() :]
 
 
-def entry_stub_problems(text: str) -> list[str]:
+def is_filled_text(text: str) -> bool:
+    """True when How it works exists and is not a '_Stub:' line."""
+    sec = _raw_section(text, "How it works")
+    return sec is not None and not sec.strip().startswith("_Stub:")
+
+
+def is_filled(path: Path) -> bool:
+    return is_filled_text(body(path))
+
+
+def worked_example_problems(text: str) -> list[str]:
+    """A filled How it works needs a '### Worked example:' H3; a stub is skipped."""
+    if not is_filled_text(text):
+        return []
+    lines = (_raw_section(text, "How it works") or "").splitlines()
+    if any(ln.startswith("### Worked example:") for ln in lines):
+        return []
+    return ["How it works has no '### Worked example:' H3"]
+
+
+def entry_fence_problems(text: str) -> list[str]:
+    """An entry carries at most one Mermaid fence, and only inside How it works."""
+    total = len(mermaid_fences(text))
+    inside = len(mermaid_fences(_raw_section(text, "How it works") or ""))
     out = []
-    for name in ENTRY_STUBBED:
-        sec = _raw_section(text, name)
-        if sec is None or not sec.strip().startswith("_Stub:"):
-            out.append(f"{name} must start with '_Stub:' on an entry")
+    if total > 1:
+        out.append(f"an entry carries at most one Mermaid fence, found {total}")
+    if total > inside:
+        out.append("a Mermaid fence on an entry must sit inside How it works")
     return out
-
-
-def entry_mermaid_problems(text: str) -> list[str]:
-    return ["an entry carries no Mermaid diagram"] if mermaid_fences(text) else []
 
 
 def must_add_table(text: str) -> list[list[str]] | None:
@@ -601,17 +628,118 @@ def language_row_problems(text: str) -> list[str]:
 
 def entry_problems(text: str) -> list[str]:
     """Every entry-only problem in a page body."""
-    return (
-        entry_stub_problems(text)
-        + entry_mermaid_problems(text)
-        + must_add_problems(text)
-        + language_row_problems(text)
-    )
+    return must_add_problems(text) + language_row_problems(text)
+
+
+# ---------- Data path and build: payload hygiene ----------
+
+DATA_PATH = "Data path and build"
+JSON_BLOCK = re.compile(r"^```json[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
+IPV4_LIKE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
+IPV6_LIKE = re.compile(r"(?i)\b(?:[0-9a-f]{1,4}:){2,}[0-9a-f:]*|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*")
+DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
+DOC_V6 = ipaddress.ip_network("2001:db8::/32")
+ANY_URL = re.compile(r"\(https?://[^)]*\)|https?://\S+")
+SAFETY_ABSTAIN = "I do not have enough information based on the provided context to answer your question."
+DECISION_CALL_KEYS = {
+    '"max_tokens": 1': re.compile(r'"max_tokens"\s*:\s*1(?![\d.])'),
+    '"temperature": 0': re.compile(r'"temperature"\s*:\s*0(?![\d.])'),
+    '"logprobs": true': re.compile(r'"logprobs"\s*:\s*true\b'),
+    '"top_logprobs"': re.compile(r'"top_logprobs"'),
+    '"enable_thinking": false': re.compile(r'"enable_thinking"\s*:\s*false\b'),
+}
+SAFETY_CALL_KEYS = {
+    "/v1/completions": re.compile(r"(?<!/chat)/v1/completions\b"),
+    '"prompt"': re.compile(r'"prompt"'),
+}
+
+
+def h3_raw(section: str, name: str) -> str | None:
+    """Raw markdown under "### <name>" inside a section, or None."""
+    m = re.search(rf"^### {re.escape(name)}[ \t]*$", section, re.M)
+    if not m:
+        return None
+    nxt = re.search(r"^#{2,3} ", section[m.end() :], re.M)
+    return section[m.end() : m.end() + nxt.start()] if nxt else section[m.end() :]
+
+
+def json_fence_problems(section: str) -> list[str]:
+    out = []
+    for block in JSON_BLOCK.findall(section):
+        try:
+            json.loads(block)
+        except json.JSONDecodeError as err:
+            out.append(f"json fence does not parse: {err}")
+    return out
+
+
+def doc_address_problems(section: str) -> list[str]:
+    """IPv4 must sit in RFC 5737 ranges and IPv6 in 2001:db8::/32 (RFC 3849)."""
+    text = ANY_URL.sub("", section)
+    out = []
+    for raw in IPV4_LIKE.findall(text):
+        try:
+            ip = ipaddress.IPv4Address(raw)
+        except ValueError:
+            continue  # not an address, such as a four-part version number
+        if not any(ip in net for net in DOC_V4):
+            out.append(f"{raw} is not in a documentation IPv4 range (RFC 5737)")
+    for raw in IPV6_LIKE.findall(text):
+        try:
+            ip6 = ipaddress.IPv6Address(raw)
+        except ValueError:
+            continue  # not an address, such as a clock time
+        if ip6 not in DOC_V6:
+            out.append(f"{raw} is not in the documentation IPv6 range 2001:db8::/32 (RFC 3849)")
+    return out
+
+
+def build_deploy_problems(section: str) -> list[str]:
+    sub = h3_raw(section, "Build versus deploy")
+    if sub is None:
+        return ["no '### Build versus deploy' H3"]
+    found = tables(sections("## X\n" + sub).get("X", []))
+    if not found:
+        return ["Build versus deploy has no table"]
+    rows = found[0][1:]
+    for col in range(len(found[0][0])):
+        cells = [r[col].strip().strip("*") for r in rows if col < len(r)]
+        if any(c.startswith("Build") for c in cells) and any(c.startswith("Deploy") for c in cells):
+            return []
+    return ["Build versus deploy needs a column with at least one Build row and one Deploy row"]
+
+
+def model_call_problems(section: str, slots: set[str]) -> list[str]:
+    """Decision and Safety calls follow their model cards."""
+    call = flat(h3_raw(section, "Model call") or "")
+    out = []
+    if "decision" in slots:
+        out += [f"Decision call lacks {k}" for k, rx in DECISION_CALL_KEYS.items() if not rx.search(call)]
+    if "safety" in slots:
+        out += [f"Safety call lacks {k}" for k, rx in SAFETY_CALL_KEYS.items() if not rx.search(call)]
+        if SAFETY_ABSTAIN not in call:
+            out.append("Safety call lacks the card abstain sentence")
+    return out
+
+
+def data_path_section(path: Path) -> str:
+    sec = _raw_section(body(path), DATA_PATH)
+    assert sec is not None, f"{_id(path)}: no '## {DATA_PATH}'"
+    return sec
 
 
 PAGES = pytest.mark.parametrize("path", use_case_pages(), ids=_id)
 RECIPE_PAGES = pytest.mark.parametrize("path", [p for p in use_case_pages() if depth_of(p) == "recipe"], ids=_id)
 ENTRY_PAGES = pytest.mark.parametrize("path", [p for p in use_case_pages() if depth_of(p) == "entry"], ids=_id)
+FILLED_PAGES = pytest.mark.parametrize(
+    "path", [p for p in use_case_pages() if depth_of(p) == "recipe" or is_filled(p)], ids=_id
+)
+FILLED_ENTRY_PAGES = pytest.mark.parametrize(
+    "path", [p for p in use_case_pages() if depth_of(p) == "entry" and is_filled(p)], ids=_id
+)
+DATA_PATH_PAGES = pytest.mark.parametrize(
+    "path", [p for p in use_case_pages() if f"\n## {DATA_PATH}\n" in body(p)], ids=_id
+)
 
 
 # ---------- shared checks ----------
@@ -665,10 +793,23 @@ def test_shared_no_image_placeholder(path):
     assert "![" not in text
 
 
-@RECIPE_PAGES
+@FILLED_PAGES
 def test_shared_worked_example(path):
     lines = section_text(path, "How it works").splitlines()
     assert any(ln.startswith("### Worked example:") for ln in lines)
+
+
+@pytest.mark.parametrize(
+    ("how", "ok"),
+    [
+        ("_Stub: no worked example yet._", True),
+        ("1. A step.\n\n### Worked example: a quiet night\n\nText.", True),
+        ("1. A step.\n2. Another step.", False),
+    ],
+)
+def test_shared_worked_example_guard_cases(how, ok):
+    text = f"## Problem and value\n\nText.\n\n## How it works\n\n{how}\n\n## What you need\n\nText.\n"
+    assert (worked_example_problems(text) == []) is ok, worked_example_problems(text)
 
 
 @PAGES
@@ -804,7 +945,7 @@ def test_shared_runtime_adapter_rule(path):
             assert re.search(r"(?i)never|block", line), line
 
 
-@RECIPE_PAGES
+@FILLED_PAGES
 def test_shared_deploy_steps_and_checks(path):
     assert len(_ordered_steps(section_text(path, "Deploy and verify"))) >= 3
     table = verification_table(path)
@@ -815,7 +956,7 @@ def test_shared_deploy_steps_and_checks(path):
         assert roles and all(r in ALLOWED_ROLES for r in roles), row
 
 
-@RECIPE_PAGES
+@FILLED_PAGES
 def test_shared_deploy_verify_claims_no_results(path):
     assert "%" not in section_text(path, "Deploy and verify")
     for row in verification_table(path)[1:]:
@@ -837,7 +978,7 @@ def test_links_platform_blueprints_and_agent_school(path):
     if not fm.get("agent_school"):
         assert NO_COURSE_SENTENCE in glance, "agent_school is empty, so At a glance needs the no-course sentence"
     assert ROADMAP_URL in glance
-    if depth_of(path) == "recipe":
+    if depth_of(path) == "recipe" or is_filled(path):
         assert ROADMAP_URL in section_text(path, "Deploy and verify")
 
 
@@ -845,13 +986,26 @@ def test_links_platform_blueprints_and_agent_school(path):
 
 
 @ENTRY_PAGES
-def test_entry_stubbed_sections(path):
-    assert entry_stub_problems(body(path)) == []
+def test_entry_mermaid_at_most_one_in_how_it_works(path):
+    assert entry_fence_problems(body(path)) == []
 
 
-@ENTRY_PAGES
-def test_entry_no_mermaid(path):
-    assert entry_mermaid_problems(body(path)) == []
+MERMAID_SNIPPET = '```mermaid\nflowchart TD\n  A["A"] --> B["B"]\n```'
+
+
+@pytest.mark.parametrize(
+    ("how", "need", "ok"),
+    [
+        ("_Stub: none._", "Text.", True),
+        ("1. A step.", "Text.", True),
+        (f"1. A step.\n\n{MERMAID_SNIPPET}", "Text.", True),
+        (f"{MERMAID_SNIPPET}\n\n{MERMAID_SNIPPET}", "Text.", False),
+        ("1. A step.", f"{MERMAID_SNIPPET}", False),
+    ],
+)
+def test_entry_mermaid_rule_cases(how, need, ok):
+    text = f"## How it works\n\n{how}\n\n## What you need\n\n{need}\n"
+    assert (entry_fence_problems(text) == []) is ok, entry_fence_problems(text)
 
 
 @ENTRY_PAGES
@@ -892,17 +1046,6 @@ def test_entry_checks_pass_on_the_entry_fixture():
 @pytest.mark.parametrize(
     ("old", "new", "problem"),
     [
-        ("_Stub: fictional catalog entry; it has no worked example._", "1. A step.", "How it works"),
-        (
-            "_Stub: fictional catalog entry; it has no deploy steps._",
-            "Run the steps.",
-            "Deploy and verify",
-        ),
-        (
-            "_Stub: fictional catalog entry; it has no worked example._",
-            "_Stub: none._\n\n```mermaid\nflowchart TD\n  A[\"A\"] --> B[\"B\"]\n```",
-            "Mermaid",
-        ),
         ("### What you must add", "### What else you need", "What you must add"),
         ("| Gap | What you add | Source |", "| Gap | What you add | Link |", "What you must add"),
         ("| [replay set](../../sources/replay.jsonl) |\n| Language", "| none |\n| Language", "no link"),
@@ -924,6 +1067,114 @@ def test_entry_checks_catch_broken_variants(old, new, problem):
     assert old in text, old
     problems = entry_problems(text.replace(old, new, 1))
     assert any(problem in p for p in problems), problems
+
+
+# ---------- Data path and build: payload hygiene ----------
+
+GOOD_DECISION_CALL = """
+```json
+{"model": "otel-decision", "messages": [{"role": "user", "content": "Gate inc-8812?"}],
+ "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 5,
+ "chat_template_kwargs": {"enable_thinking": false}}
+```
+"""
+GOOD_SAFETY_CALL = f"""
+POST /v1/completions
+
+```json
+{{"model": "otel-safety", "prompt": "Context and question for smf-2", "max_tokens": 64}}
+```
+
+When the context is too thin, the card says it answers "{SAFETY_ABSTAIN}"
+"""
+GOOD_BUILD_TABLE = """
+| Item | Build or deploy | Who |
+|---|---|---|
+| Golden set | Build | Your team |
+| Model serving | Deploy | Platform |
+"""
+
+
+def data_path_text(call: str = GOOD_DECISION_CALL, table: str = GOOD_BUILD_TABLE, extra: str = "") -> str:
+    return (
+        "### Source and feed\n\nAlarms arrive from 192.0.2.10 and 2001:db8::7.\n\n"
+        f"### Model call\n{call}\n{extra}\n"
+        f"### Build versus deploy\n{table}\n"
+    )
+
+
+def test_data_path_guards_pass_on_good_text():
+    text = data_path_text(GOOD_DECISION_CALL + GOOD_SAFETY_CALL)
+    assert json_fence_problems(text) == []
+    assert doc_address_problems(text) == []
+    assert build_deploy_problems(text) == []
+    assert model_call_problems(text, {"decision", "safety"}) == []
+
+
+def test_data_path_json_fence_must_parse():
+    bad = data_path_text('```json\n{"model": "otel-decision", }\n```\n')
+    assert any("does not parse" in p for p in json_fence_problems(bad))
+
+
+@pytest.mark.parametrize(
+    ("snippet", "ok"),
+    [
+        ("Host 198.51.100.4 and 203.0.113.9.", True),
+        ("Version 3.5.0.999 is not an address.", True),
+        ("Window 02:14:00 is a clock time.", True),
+        ("Host 10.1.2.3 answers.", False),
+        ('```json\n{"peer": "10.1.2.3"}\n```', False),
+        ("Peer fd00::1 answers.", False),
+        ("Peer 2001:470::1 answers.", False),
+    ],
+)
+def test_data_path_documentation_addresses(snippet, ok):
+    text = data_path_text(extra=snippet)
+    assert (doc_address_problems(text) == []) is ok, doc_address_problems(text)
+
+
+def test_data_path_build_versus_deploy_needs_both_rows():
+    no_deploy = "| Item | Build or deploy |\n|---|---|\n| Golden set | Build |\n| Prompts | Build |\n"
+    assert build_deploy_problems(data_path_text(table=no_deploy)) != []
+    assert build_deploy_problems("### Model call\n\nText.\n") == ["no '### Build versus deploy' H3"]
+
+
+def test_data_path_decision_call_follows_the_card():
+    missing = GOOD_DECISION_CALL.replace('"chat_template_kwargs": {"enable_thinking": false}', '"seed": 1')
+    problems = model_call_problems(data_path_text(missing), {"decision"})
+    assert problems == ['Decision call lacks "enable_thinking": false'], problems
+    sixteen = GOOD_DECISION_CALL.replace('"max_tokens": 1,', '"max_tokens": 16,')
+    assert model_call_problems(data_path_text(sixteen), {"decision"}) == ['Decision call lacks "max_tokens": 1']
+
+
+def test_data_path_safety_call_follows_the_card():
+    chat = GOOD_SAFETY_CALL.replace("/v1/completions", "/v1/chat/completions").replace('"prompt"', '"messages"')
+    problems = model_call_problems(data_path_text(chat), {"safety"})
+    assert 'Safety call lacks /v1/completions' in problems
+    assert 'Safety call lacks "prompt"' in problems
+    no_abstain = GOOD_SAFETY_CALL.replace(SAFETY_ABSTAIN, "it abstains")
+    assert model_call_problems(data_path_text(no_abstain), {"safety"}) == ["Safety call lacks the card abstain sentence"]
+
+
+@DATA_PATH_PAGES
+def test_data_path_json_fences_parse(path):
+    assert json_fence_problems(data_path_section(path)) == []
+
+
+@DATA_PATH_PAGES
+def test_data_path_documentation_ip_ranges(path):
+    assert doc_address_problems(data_path_section(path)) == []
+
+
+@DATA_PATH_PAGES
+def test_data_path_build_and_deploy_rows(path):
+    assert build_deploy_problems(data_path_section(path)) == []
+
+
+@DATA_PATH_PAGES
+def test_data_path_model_calls_follow_the_cards(path):
+    slots = set((front_matter(path) or {}).get("otel_slots") or [])
+    assert model_call_problems(data_path_section(path), slots) == []
 
 
 # ---------- sync sources: each platform fact still parses ----------
