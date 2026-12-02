@@ -68,7 +68,91 @@ Any time saving is a target, measured against a shadow-stage baseline.
 
 ## How it works
 
-_Stub: this catalog entry has no worked example or diagram yet._
+1. A fictional widget fault alert reaches the regional site through the read-only alert tool.
+2. The Classification slot labels the likely cause from the alert text and the recent fault history.
+3. The Embedding and Reranker slots at the core fetch the runbook passages that match the label.
+4. The Safety slot checks that the passages support a fix, and abstains when they fall short.
+5. The small LLM writes a triage note and proposes a fix; long fault histories go to the large LLM at the core.
+6. The Decision slot labels the action request, and the [decision gate](../../../../../architecture/decision-gate.md) takes the lower of that label and the policy ceiling.
+7. The triage note goes out as NOTIFY, and the proposed fix waits at REVIEW for the approver.
+8. Each step writes its labels, scores, and gate outcome to the trace; on STOP nothing runs.
+
+### Worked example: a power dip at one fictional site
+
+A fictional power dip at site wsite-07 raises 40 widget alerts in two minutes.
+The Classification slot labels the cause as supply loss, and retrieval returns the widget power runbook.
+The Safety slot finds that the runbook covers the case, and the small LLM writes a triage note and proposes a restart of widget wid-0117.
+The [decision gate](../../../../../architecture/decision-gate.md) returns NOTIFY for the note and REVIEW for the restart, and the approver accepts the restart.
+A later alert with no matching runbook passage gets an abstain and a note that lists what was searched.
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Fictional widget alerts | JSON events over the alert tool | Tool gateway: MCP gateway in Red Hat Connectivity Link | Per alert |
+| Fictional fault history | Ticket records | Read-only ticket tool | Per alert, last 30 days |
+| Fictional widget runbooks | Markdown files | Demo loader into the vector store | Nightly |
+
+Every source is read-only.
+
+### Preparation
+
+- The tool gateway masks site names and serial numbers before any model call.
+- Alerts from one site within two minutes form one window.
+- Each window keeps its first 50 alerts, so the prompt stays within 8,000 tokens.
+- Runbooks are cut into passages of about 300 words, each with its source page.
+- Customer names and addresses never reach any model.
+
+### Model call
+
+`classification`: `POST /classify`, with the window text; it returns one cause label and its score.
+`embedding`: `POST /v1/embeddings`, with the cause label and the window summary as the query.
+`reranker`: `POST /rerank`, with the query and the top 20 passages; the best five go on.
+`safety`: `POST /v1/completions`, with a "prompt" built from the card template; on thin context it answers "I do not have enough information based on the provided context to answer your question."
+`llm`: `POST /v1/chat/completions`, with the window, the passages, and the read-only tool list.
+`decision`: `POST /v1/chat/completions`, with "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 5, and "chat_template_kwargs": {"enable_thinking": false}.
+
+Every call carries the window id.
+
+```json
+{"model": "otel-llm", "messages": [{"role": "user", "content": "Triage window wsite-07-0001"}]}
+```
+
+```json
+{"choices": [{"message": {"role": "assistant", "content": "Cause: supply loss; propose restart of wid-0117"}}]}
+```
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| Triage note | cause label, passages cited, window id | Fault record, as NOTIFY |
+| Proposed fix | action, target widget, gate label | Approval queue, as REVIEW |
+| Trace record | labels, scores, gate outcome | Trace store |
+
+Each output carries the window id, so the trace links it to its alerts.
+
+### Safety valves
+
+- The Safety slot abstains when no passage supports a fix.
+- Every proposed fix waits for the approver.
+- A STOP label ends the flow with no action.
+- More than 200 alerts in a window skips the model and pages a person.
+- When a slot is down, the flow writes the alerts to the fault record unchanged.
+
+### Build versus deploy
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| Alert window parser, prompts, and golden set | Build | Your team |
+| Runbook index | Build | Rebuilt when the Embedding checkpoint changes |
+| Model serving for all six slots | Deploy | Red Hat AI Inference (vLLM) |
+| Tool gateway | Deploy | MCP gateway in Red Hat Connectivity Link |
+
+Your team owns each Build row, and the platform team each Deploy row.
+
 
 ## What you need
 
@@ -160,7 +244,26 @@ Each key claim links its source, as set out in [the Sources table](../../../../.
 
 ## Deploy and verify
 
-_Stub: this catalog entry has no deploy steps yet._
+Apply these settings in order, and start every action class at REVIEW.
+Run the whole flow in the shadow stage before any fix goes to the approver.
+
+1. Pin each slot's checkpoint through intake ([PB-01](../../../../../platform/intake-model-selection/README.md)) and record its revision.
+2. Deploy the six slots with the flags from What you need.
+3. Build the runbook index and record the Embedding revision with it.
+4. Have each owner load the parameters from Governance.
+5. Run the [PB-02](../../../../../platform/evaluation-acceptance/README.md) ladder and record the pass or fail on each registry version.
+
+| Check | PB-02 gate or parameter | Owner |
+|---|---|---|
+| Each cause class meets its floor | Classification per-class recall floor | Risk owner |
+| The Safety slot abstains on unclear faults | Safety abstention threshold | Risk owner |
+| False ACT labels stay within budget | Decision false-ACT budget | Risk owner |
+
+- Agent-school: 301 builds the triage agent and 401 the gate, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+- Architecture: the [decision gate](../../../../../architecture/decision-gate.md) this entry sends requests through
+- GSMA: the [Open-Telco evals repository](https://github.com/gsma-labs/evals) for public checks before acceptance
+- NVIDIA or Databricks equivalent: none for this fictional sample
+- LFN project: none for this fictional sample
 
 ## Limitations
 

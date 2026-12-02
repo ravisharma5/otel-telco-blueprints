@@ -93,9 +93,15 @@ def test_non_blueprints_and_bad_front_matter_ignored(tmp_path):
     assert repo.check_refs(ctx) == []
 
 
+# Roll-out: pages without "Data path and build" get one SC001 warning each until
+# every page carries the section and budgets.yaml drops its `missing` key.
+ROLLOUT_WARNING = ("warning", "SC001", "missing section 'Data path and build'")
+
+
 def test_cli_discovery_run_is_clean():
     rc, findings = run_bplint(config=FIXTURES.parent.parent / "bplint/config.yaml")
-    assert (rc, findings) == (0, [])
+    others = [f for f in findings if (f["severity"], f["code"], f["message"]) != ROLLOUT_WARNING]
+    assert (rc, others) == (0, [])
 
 
 def test_cli_explicit_use_case_fixture_has_no_xr001():

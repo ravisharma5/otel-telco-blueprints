@@ -43,7 +43,7 @@ def data_body(model_call=CHAT_CALL, subheadings=None, bodies=None):
 
 
 def page(body, slots=("llm",), sections_fn=use_case_sections, fm=None):
-    secs = list(sections_fn().items())
+    secs = [(t, b) for t, b in sections_fn().items() if t != SECTION]
     idx = [t for t, _ in secs].index("How it works") + 1 if sections_fn is use_case_sections else len(secs)
     secs.insert(idx, (SECTION, body))
     return render(fm if fm is not None else use_case_fm(otel_slots=list(slots)), secs)
@@ -58,7 +58,9 @@ def da(tmp_path, text, code=None):
 
 
 def test_page_without_section_has_no_da(tmp_path):
-    assert da(tmp_path, render(use_case_fm(), use_case_sections())) == []
+    secs = use_case_sections()
+    secs.pop(SECTION)
+    assert da(tmp_path, render(use_case_fm(), secs)) == []
 
 
 def test_valid_section_has_no_da(tmp_path):

@@ -32,7 +32,9 @@ def _lcs_keep(actual: list[str], expected: list[str]) -> set[int]:
     return keep
 
 
-def _order_findings(doc, expected: list[str]) -> list[Finding]:
+def _order_findings(doc, expected: list[str], missing: dict[str, str] | None = None) -> list[Finding]:
+    """`missing` maps a title to the SC001 severity when it is absent (default error)."""
+    missing = missing or {}
     out = []
     h2 = [s for s in doc.sections if s.level == 2]
     titles = [s.title for s in h2]
@@ -51,7 +53,8 @@ def _order_findings(doc, expected: list[str]) -> list[Finding]:
 
     for title in expected:
         if title not in seen:
-            out.append(Finding(doc.path, 1, 1, "error", "SC001", f"missing section '{title}'"))
+            sev = missing.get(title, "error")
+            out.append(Finding(doc.path, 1, 1, sev, "SC001", f"missing section '{title}'"))
 
     if titles and titles[0] != FIRST:
         out.append(
@@ -109,9 +112,11 @@ def check(doc, ctx) -> list[Finding]:
     if btype is None:
         return []
     tcfg = ctx.budgets["types"][btype]
-    expected = [s["title"] for s in tcfg.get("sections") or []]
+    sections = tcfg.get("sections") or []
+    expected = [s["title"] for s in sections]
+    missing = {s["title"]: s["missing"] for s in sections if "missing" in s}
     return (
-        _order_findings(doc, expected)
+        _order_findings(doc, expected, missing)
         + _stub_findings(doc, ctx, btype, tcfg)
         + _glance_findings(doc, tcfg)
     )

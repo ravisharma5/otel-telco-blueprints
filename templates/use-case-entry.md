@@ -5,7 +5,7 @@ title: "<Use case in plain words>"
 doc_status: "draft"  # draft | review | done
 domain: "network-operations"  # standards-knowledge | network-software | network-operations | agentic-operations | business-assurance | security | research (demo is reserved for test fixtures)
 flagship: false  # a catalog entry is never a flagship
-depth: "entry"  # entry = one page (Page budget: 550 prose words); How it works and Deploy and verify stay stubs
+depth: "entry"  # entry = the short page (Page budget: 850 prose words, plus 250 for Data path and build); every section filled, no stubs
 adaptation:  # required; how far up the adaptation ladder (PB-03) and what the operator brings (PB-11); bplint AD001 checks it against otel_slots
   rung: "skills"  # retrieval (needs embedding) | skills (no embedding) | retrieval-and-skills (needs embedding); these three change no model | head-retrain (Classification slot) | lora-if-gap (head retrain plus LoRA only if a measured gap remains)
   expertise: ["golden-set", "tool-contracts"]  # taxonomy (iff classification) | golden-set (always) | gate-labels (iff decision) | tool-contracts (iff a tool-contract item) | corpus (iff embedding)
@@ -40,9 +40,9 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
   core: {runs: [], note: "<Why this tier runs nothing, in 15 words or fewer>"}
 ---
 
-<!-- Catalog-entry template. Page budget: 550 prose words.
-     An entry fills At a glance, Problem and value, What you need, Governance, Sources, and Limitations.
-     How it works and Deploy and verify hold one line that starts with _Stub: <reason>_. An entry carries no diagram.
+<!-- Catalog-entry template. Page budget: 850 prose words, plus 250 for Data path and build.
+     An entry fills every section and stubs none. It is shorter than a recipe: fewer steps, one worked example, and a short verification table.
+     A Mermaid flowchart in How it works is optional; an entry carries at most one.
      Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status.
      Vale tips: start the text after a bullet label in lowercase; refer to tables by name, never as "above" or "below". -->
 
@@ -70,9 +70,91 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
 
 ## How it works
 
-<!-- budget: 1 diagram, 8 steps ; an entry stubs this section and carries no diagram; a recipe fills it -->
+<!-- budget: 1 diagram, 8 steps ; purpose: numbered flow, where the decision gate sits, and one worked example -->
 
-_Stub: this catalog entry has no worked example or diagram yet._
+<!-- A Mermaid flowchart is optional on an entry. If you add one, put it first in this section, name capabilities only
+     (no product names and no layer codes), and add no other. A NOTIFY edge ends at a notification job. -->
+
+1. <Trigger: what starts the flow>
+2. <Model step: which OTel slot does what>
+3. <Gate step: the decision gate returns LOOK, NOTIFY, REVIEW, ACT, or STOP>
+
+<!-- State which step holds the decision gate and what happens on STOP. -->
+
+### Worked example: <lowercase start, such as a link flap on one router>
+
+<!-- Prose, not a list. Use your own incident, request, decision, and agent ids, never the platform or other recipe ids.
+     If the example mentions NOTIFY, link the decision gate in this H3. -->
+
+<One short scenario that walks one request through the gate.>
+
+## Data path and build
+
+<!-- budget: 3 tables, 10 bullets, 10 lines ; purpose: how data reaches each slot and what you build -->
+
+<!-- Six H3s in this order. Add no Mermaid fence here; How it works holds the diagram. Report no results. -->
+
+### Source and feed
+
+<!-- One row per source. Name each collector by its role and the Red Hat product used, or write "your choice". -->
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| <Data source, such as alarms or tickets> | <Format or standard, such as TMF642 or syslog> | <Collector role and the Red Hat product used, or your choice> | <Per event, per minute, or nightly> |
+
+### Preparation
+
+<!-- 3 to 5 bullets: parse, mask identifiers, window or chunk, token budget, and what never reaches the model. -->
+
+- <How each record becomes fields>
+- <Which identifiers you mask before any model call>
+- <How you window or chunk records to fit the token budget>
+- <What never reaches the model>
+
+### Model call
+
+<!-- One lead-in line per slot in otel_slots, in the form "`<slot>`: `POST <endpoint>`, with <fields named>."
+     Slot endpoints: llm and decision use /v1/chat/completions; safety uses /v1/completions; classification uses /classify;
+     reranker uses /rerank only; embedding uses /v1/embeddings.
+     Decision follows its model card: "max_tokens": 1, "temperature": 0, "logprobs": true, "top_logprobs", and
+     "chat_template_kwargs": {"enable_thinking": false}.
+     Safety follows its model card: a "prompt" built from the card template, and the card abstain sentence on thin context.
+     Never name the systemone endpoint, the score endpoint, a latest image tag, or runtime adapter loading.
+     Use addresses from the documentation ranges only: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, and 2001:db8::/32.
+     Then one json request fence and one json response fence. -->
+
+`<slot>`: `POST <endpoint>`, with <the fields the request names>.
+
+```json
+{"model": "<served model name>", "messages": [{"role": "user", "content": "<request text>"}]}
+```
+
+```json
+{"choices": [{"message": {"role": "assistant", "content": "<response text>"}}]}
+```
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| <What the flow produces, such as a draft ticket note> | <Fields it carries> | <Where it goes, such as the ticket system or the approval queue> |
+
+### Safety valves
+
+<!-- 2 to 4 bullets: what stops, slows, or hands the flow to a person. -->
+
+- <When the flow abstains or hands off to a person>
+- <What caps the rate or the size of a request>
+- <What happens when a source or a slot is down>
+
+### Build versus deploy
+
+<!-- At least one Build row (what your team writes) and one Deploy row (what you install). -->
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| <What your team writes, such as prompts, the golden set, or the feed parser> | Build | <Who owns it> |
+| <What you install, such as model serving or the tool gateway> | Deploy | <Red Hat product used, or your choice> |
 
 ## What you need
 
@@ -152,9 +234,23 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 ## Deploy and verify
 
-<!-- budget: 5 lines, 5 bullets ; an entry stubs this section; the agent-school roadmap link lives in At a glance -->
+<!-- budget: 5 lines, 5 bullets ; purpose: numbered deploy steps, a verification table tied to gates, then the roadmap link -->
 
-_Stub: this catalog entry has no deploy steps yet._
+<!-- Numbered steps in order: pin through intake, deploy with the flags from What you need, load the owners' settings, then run the PB-02 ladder.
+     Each verification row names a PB-02 gate or a parameter from Governance and its owner. Report no results. -->
+
+Apply these settings in order. <State the starting ceiling, such as every action class at REVIEW.>
+
+1. <Pin each slot's checkpoint through intake (PB-01) and record its revision>
+2. <Deploy the slots with the flags from What you need>
+3. <Have each owner load the parameters from Governance>
+4. <Run the PB-02 ladder and record the pass or fail on each registry version>
+
+| Check | PB-02 gate or parameter | Owner |
+|---|---|---|
+| <What the check confirms> | <PB-02 gate or Governance parameter> | <Owner from the parameter table> |
+
+- Agent-school: <courses and what each adds>, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

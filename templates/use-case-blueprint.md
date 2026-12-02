@@ -5,7 +5,7 @@ title: "<Use case in plain words>"
 doc_status: "draft"  # draft | review | done
 domain: "network-operations"  # standards-knowledge | network-software | network-operations | agentic-operations | business-assurance | security | research (demo is reserved for test fixtures)
 flagship: true  # false = catalog entry
-depth: "recipe"  # recipe = the full page (1350 prose words, no stubs); a flagship is always a recipe
+depth: "recipe"  # recipe = the full page (1350 prose words, plus 250 for Data path and build; no stubs); a flagship is always a recipe
 adaptation:  # required; how far up the adaptation ladder (PB-03) and what the operator brings (PB-11); bplint AD001 checks it against otel_slots
   rung: "skills"  # retrieval (needs embedding) | skills (no embedding) | retrieval-and-skills (needs embedding); these three change no model | head-retrain (Classification slot) | lora-if-gap (head retrain plus LoRA only if a measured gap remains)
   expertise: ["golden-set", "tool-contracts"]  # taxonomy (iff classification) | golden-set (always) | gate-labels (iff decision) | tool-contracts (iff a tool-contract item) | corpus (iff embedding)
@@ -38,8 +38,8 @@ placement:  # required; one key per tier (far-edge | regional | core); runs list
   regional: {runs: ["llm-small", "safety"], note: ""}  # put every otel_slots entry on a tier; note: 15 words or fewer, required when runs is empty to say why
 ---
 
-<!-- Recipe template (depth: recipe). Page budget: 1350 prose words. A recipe fills every section and stubs none.
-     For a one-page catalog entry, use templates/use-case-entry.md instead.
+<!-- Recipe template (depth: recipe). Page budget: 1350 prose words, plus 250 for Data path and build. A recipe fills every section and stubs none.
+     For a shorter catalog entry, use templates/use-case-entry.md instead.
      Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status.
      Vale tips: start the text after a bullet label or an H3 colon in lowercase; refer to tables by name, never as "above" or "below". -->
 
@@ -109,6 +109,74 @@ flowchart TD
      If the example mentions NOTIFY, link the decision gate in this H3; the gate-link check runs per section. -->
 
 <One short scenario that walks one request through the gate.>
+
+## Data path and build
+
+<!-- budget: 3 tables, 10 bullets, 10 lines ; purpose: how data reaches each slot and what you build -->
+
+<!-- Six H3s in this order. Add no Mermaid fence here; How it works holds the diagram. Report no results. -->
+
+### Source and feed
+
+<!-- One row per source. Name each collector by its role and the Red Hat product used, or write "your choice". -->
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| <Data source, such as alarms or tickets> | <Format or standard, such as TMF642 or syslog> | <Collector role and the Red Hat product used, or your choice> | <Per event, per minute, or nightly> |
+
+### Preparation
+
+<!-- 3 to 5 bullets: parse, mask identifiers, window or chunk, token budget, and what never reaches the model. -->
+
+- <How each record becomes fields>
+- <Which identifiers you mask before any model call>
+- <How you window or chunk records to fit the token budget>
+- <What never reaches the model>
+
+### Model call
+
+<!-- One lead-in line per slot in otel_slots, in the form "`<slot>`: `POST <endpoint>`, with <fields named>."
+     Slot endpoints: llm and decision use /v1/chat/completions; safety uses /v1/completions; classification uses /classify;
+     reranker uses /rerank only; embedding uses /v1/embeddings.
+     Decision follows its model card: "max_tokens": 1, "temperature": 0, "logprobs": true, "top_logprobs", and
+     "chat_template_kwargs": {"enable_thinking": false}.
+     Safety follows its model card: a "prompt" built from the card template, and the card abstain sentence on thin context.
+     Never name the systemone endpoint, the score endpoint, a latest image tag, or runtime adapter loading.
+     Use addresses from the documentation ranges only: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, and 2001:db8::/32.
+     Then one json request fence and one json response fence. -->
+
+`<slot>`: `POST <endpoint>`, with <the fields the request names>.
+
+```json
+{"model": "<served model name>", "messages": [{"role": "user", "content": "<request text>"}]}
+```
+
+```json
+{"choices": [{"message": {"role": "assistant", "content": "<response text>"}}]}
+```
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| <What the flow produces, such as a draft ticket note> | <Fields it carries> | <Where it goes, such as the ticket system or the approval queue> |
+
+### Safety valves
+
+<!-- 2 to 4 bullets: what stops, slows, or hands the flow to a person. -->
+
+- <When the flow abstains or hands off to a person>
+- <What caps the rate or the size of a request>
+- <What happens when a source or a slot is down>
+
+### Build versus deploy
+
+<!-- At least one Build row (what your team writes) and one Deploy row (what you install). -->
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| <What your team writes, such as prompts, the golden set, or the feed parser> | Build | <Who owns it> |
+| <What you install, such as model serving or the tool gateway> | Deploy | <Red Hat product used, or your choice> |
 
 ## What you need
 

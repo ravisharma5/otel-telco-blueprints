@@ -68,6 +68,53 @@ UC_GLANCE_VALUES = {"One-liner": UC_ONE_LINER, "Autonomy ceiling": "Recommend wi
 PB_GLANCE_VALUES = {"One-liner": PB_ONE_LINER}
 
 
+# A valid minimal "Data path and build" body. Model call names every slot's
+# endpoint, so tests that change otel_slots never trip DA002 by accident.
+DATA_PATH_BODY = """### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Fictional widget alarms | JSON events | Demo gateway | Per alarm |
+
+### Preparation
+
+- The demo gateway masks fictional host names.
+- Each alarm is cut to its last 20 lines.
+
+### Model call
+
+`llm`: `POST /v1/chat/completions`, with the alarm text and the triage instruction.
+`decision`: `POST /v1/chat/completions`, with `max_tokens` 1, `logprobs`, and `top_logprobs`.
+`safety`: `POST /v1/completions`, with the card prompt.
+`classification`: `POST /classify`; `reranker`: `POST /rerank`; `embedding`: `POST /v1/embeddings`.
+
+```json
+{"model": "otel-llm", "messages": [{"role": "user", "content": "Triage wid-0001"}]}
+```
+
+```json
+{"choices": [{"message": {"role": "assistant", "content": "Label: power"}}]}
+```
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| Draft triage label | label, reason | Engineer review queue |
+
+### Safety valves
+
+- An engineer approves every label.
+- No label closes an alarm.
+
+### Build versus deploy
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| Replay set and prompts | Build | Your team |
+| Model serving | Deploy | Demo runtime |"""
+
+
 def use_case_fm(**overrides):
     fm = {
         "id": "UC-DEMO-01",
@@ -120,6 +167,7 @@ def use_case_sections():
         "At a glance": glance_table(UC_AT_A_GLANCE, UC_GLANCE_VALUES),
         "Problem and value": "One line about the problem.",
         "How it works": "1. Step one\n2. Step two",
+        "Data path and build": DATA_PATH_BODY,
         "What you need": "- A model slot\n- A platform blueprint",
         "Governance": "| Control | Owner |\n|---|---|\n| Approval | NOC |",
         "Sources": SOURCES_HEADER + "\n" + SOURCES_ROW,

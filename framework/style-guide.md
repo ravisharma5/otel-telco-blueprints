@@ -41,18 +41,19 @@ Page budget: 1800 prose words (about 4 pages at 450 words per page). Tables don'
 
 ### Use-case blueprint
 
-Page budget: 1350 prose words for a recipe (about 3 pages), 550 prose words for an entry (about 1 page). Front-matter `depth` picks the budget. An idea page may add 150 prose words for its idea block.
+Page budget: 1350 prose words for a recipe (about 3 pages), 850 prose words for an entry (about 2 pages). Front-matter `depth` picks the budget. Every use-case page may add 250 prose words for *Data path and build*, and an idea page may add 150 prose words for its idea block.
 
 | # | Section | Budget |
 |---|---|---|
 | 0 | At a glance | 1 table, 7 rows: One-liner, Problem, Audience, OTel slots, Autonomy ceiling, Placement tier, Agent-school courses |
 | 1 | Problem and value | 5 lines |
 | 2 | How it works | 1 diagram, 8 steps |
-| 3 | What you need | 12 bullets (checklist, including components), then the standard replaceable line |
-| 4 | Governance | 3 tables (gate outcome per action, named parameters, RACI) |
-| 5 | Sources | 1 table (canonical Sources table) |
-| 6 | Deploy and verify | 5 lines, 5 bullets (related-work links) |
-| 7 | Limitations | 6 bullets |
+| 3 | Data path and build | 3 tables, 10 bullets, 10 lines (six fixed H3s, from Source and feed to Build versus deploy) |
+| 4 | What you need | 12 bullets (checklist, including components), then the standard replaceable line |
+| 5 | Governance | 3 tables (gate outcome per action, named parameters, RACI) |
+| 6 | Sources | 1 table (canonical Sources table) |
+| 7 | Deploy and verify | 5 lines, 5 bullets (related-work links) |
+| 8 | Limitations | 6 bullets |
 
 ### Reference page
 
@@ -80,9 +81,11 @@ Use-case pages come in two tiers, set by `depth` in front matter. The linter pic
 | Tier | Template | What it holds |
 |---|---|---|
 | Recipe (`depth: recipe`) | [use-case recipe](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/templates/use-case-blueprint.md) | Every section filled, no stubs. *How it works* holds exactly one Mermaid flowchart with capability names only, then H3 tables such as the slots table and a worked example in prose. *Deploy and verify* holds numbered deploy steps and a `Check \| PB-02 gate or parameter \| Owner` table before the related-work bullets |
-| Entry (`depth: entry`) | [catalog entry](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/templates/use-case-entry.md) | At a glance, Problem and value, What you need, Governance, Sources, and Limitations filled. *How it works* and *Deploy and verify* are stubs whose body starts `_Stub:`. No diagram |
+| Entry (`depth: entry`) | [catalog entry](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/templates/use-case-entry.md) | Every section filled, no stubs, shorter than a recipe. *How it works* holds numbered steps and a worked example in prose, with at most one optional Mermaid flowchart. *Deploy and verify* holds numbered deploy steps and the same verification table as a recipe |
 
 On both tiers, *Governance* holds the action table and a parameter table with no values; recipes add a RACI table, and entries may. A flagship is always a recipe.
+
+On both tiers, *Data path and build* sits between *How it works* and *What you need*. It holds six H3s in this order, *Source and feed*, *Preparation*, *Model call*, *Output and destination*, *Safety valves*, and *Build versus deploy*. *Model call* names the endpoint of each slot and shows a JSON request and response. *Build versus deploy* splits what your team builds from what you install. The linter checks the subheadings, the slot endpoints, and the calls the blueprints never use.
 
 An entry ends *What you need* with a *What you must add* H3: a `Gap | What you add | Source` table. The generated *What you bring* and *Sandbox* H3s come before it. Each row names a gap you fill before production, such as task data, evaluation, integrations, or language scope. Each Source cell repeats a link from the Sources table, and the language-scope row cites the model card.
 

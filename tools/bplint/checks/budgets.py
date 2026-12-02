@@ -27,6 +27,8 @@ def _page_budget(tcfg, fm):
         pw = pw.get("recipe" if fm.get("depth") == "recipe" else "entry")
     if pw is not None and is_idea(fm):
         pw += tcfg.get("idea_block_words", 0)
+    if pw is not None:
+        pw += tcfg.get("data_path_words", 0)  # only the use-case type sets it
     return pw
 
 

@@ -58,7 +58,57 @@ The KPI is time to answer, stated here as a target only.
 
 ## How it works
 
-_Stub: fictional catalog entry; it has no worked example._
+1. A fictional engineer asks a widget question in the demo chat.
+2. The `llm` slot answers from the fictional corpus and names the passage it used.
+3. The decision gate returns LOOK, because the entry only informs and takes no action.
+
+### Worked example: a widget voltage question
+
+A fictional engineer asks for the rated voltage of widget wid-0042.
+The `llm` slot answers from the widget manual and cites the page, and nothing changes in any system.
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Fictional widget manuals | Markdown files | Demo loader | Nightly |
+
+### Preparation
+
+- The demo loader splits each manual into short passages.
+- Questions longer than 200 words are cut before the model call.
+
+### Model call
+
+`llm`: `POST /v1/chat/completions`, with the question and the passages that match it.
+
+```json
+{"model": "otel-llm", "messages": [{"role": "user", "content": "Rated voltage of wid-0042?"}]}
+```
+
+```json
+{"choices": [{"message": {"role": "assistant", "content": "12 V, per the widget manual page 4"}}]}
+```
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| Answer | text, cited passage | Demo chat |
+
+### Safety valves
+
+- The answer names its passage, so an engineer can check it.
+- No answer changes any system.
+
+### Build versus deploy
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| Replay set and prompts | Build | Your team |
+| Model serving | Deploy | Demo runtime |
 
 ## What you need
 
@@ -102,7 +152,18 @@ Each key claim links its source, as set out in [the Sources table](../../../../.
 
 ## Deploy and verify
 
-_Stub: fictional catalog entry; it has no deploy steps._
+Apply these settings in order. Every answer stays at LOOK.
+
+1. Pin the `llm` checkpoint and record its revision.
+2. Deploy the demo runtime with the flags from What you need.
+3. Have the risk owner load the groundedness floor from Governance.
+4. Score the fictional replay set and record the pass or fail.
+
+| Check | PB-02 gate or parameter | Owner |
+|---|---|---|
+| Answers cite the corpus | Answer groundedness floor | Risk owner |
+
+- Agent-school: none for this fictional sample, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

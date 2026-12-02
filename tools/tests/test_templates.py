@@ -325,8 +325,8 @@ def test_use_case_template_budget_comments_match_budgets(section):
     assert match, f"no budget comment in ## {section['title']}"
     comment = match.group(1)
     for unit, limit in section.items():
-        if unit == "title":
-            continue
+        if unit not in UNIT_WORD:
+            continue  # title, and the roll-out `missing` severity key
         pat = rf"\b{limit} {UNIT_WORD[unit]}s?\b"
         assert re.search(pat, comment), f"{section['title']}: '{limit} {unit}' not in '{comment}'"
 
@@ -391,23 +391,71 @@ def test_fixture_within_page_word_budget(name):
     budget = BUDGETS["types"][kind]["page_words"]
     if isinstance(budget, dict):
         budget = budget["recipe" if fm["depth"] == "recipe" else "entry"]
+    budget += BUDGETS["types"][kind].get("data_path_words", 0)
     assert prose_words(body) <= budget
 
 
-def test_catalog_entry_stubs_only_optional_sections():
-    fm, body = split_doc(VALID / "catalog-entry" / "README.md")
+@pytest.mark.parametrize("path", [VALID / "catalog-entry" / "README.md", FIXTURES / "budget/entry-max/README.md"], ids=["catalog-entry", "entry-max"])
+def test_entry_fixture_stubs_nothing(path):
+    fm, body = split_doc(path)
     assert fm["flagship"] is False and fm["depth"] == "entry"
     marker = BUDGETS["stub_marker"]
-    required = BUDGETS["types"]["use-case"]["entry_required"]
     stubbed = []
     for title, toks in sections(body):
         inl = [t for t in toks if t.type == "inline"]
-        is_stub = bool(inl) and inl[0].content.startswith(marker)
-        if is_stub:
+        if inl and inl[0].content.startswith(marker):
             stubbed.append(title)
-        if title in required:
-            assert not is_stub, f"{title} must be filled in a catalog entry"
-    assert stubbed == ["How it works", "Deploy and verify"]
+    assert stubbed == []
+    assert re.search(r"^### Worked example: ", raw_section(body, "How it works"), re.M)
+    dv = section(body, "Deploy and verify")
+    assert any(t.type == "ordered_list_open" for t in dv)
+    assert [tbl[0] for tbl in tables(dv)] == [USE_CASE_VERIFY_HEADER]
+
+
+# ---------- Data path and build ----------
+
+DATA_PATH = "Data path and build"
+DATA_PATH_H3 = [
+    "Source and feed",
+    "Preparation",
+    "Model call",
+    "Output and destination",
+    "Safety valves",
+    "Build versus deploy",
+]
+
+
+def h3_titles(toks: list) -> list[str]:
+    return [toks[i + 1].content for i, t in enumerate(toks) if t.type == "heading_open" and t.tag == "h3"]
+
+
+@pytest.mark.parametrize("path", [TEMPLATES / "use-case-blueprint.md", TEMPLATES / "use-case-entry.md"], ids=lambda p: p.name)
+def test_template_data_path_section_shape(path):
+    _, body = split_doc(path)
+    toks = section(body, DATA_PATH)
+    assert h3_titles(toks) == DATA_PATH_H3
+    fences = [t.info.strip() for t in toks if t.type == "fence"]
+    assert fences == ["json", "json"], fences
+    assert [tbl[0] for tbl in tables(toks)] == [
+        ["Source", "Format or standard", "Collector or tool", "Cadence"],
+        ["Output", "Fields", "Destination"],
+        ["Part", "Build or deploy", "Notes"],
+    ]
+    build = tables(toks)[2][1]
+    assert {r[1] for r in build} == {"Build", "Deploy"}
+    raw = raw_section(body, DATA_PATH)
+    for endpoint in ("/v1/chat/completions", "/v1/completions", "/classify", "/rerank", "/v1/embeddings"):
+        assert endpoint in raw, endpoint
+    for key in ('"max_tokens": 1', '"temperature": 0', '"logprobs": true', '"top_logprobs"', '"enable_thinking": false'):
+        assert key in raw, key
+    assert not re.search(r"/v1/systemone|/v1/score|:latest|VLLM_ALLOW_RUNTIME_LORA_UPDATING", raw)
+
+
+@pytest.mark.parametrize("path", [TEMPLATES / "use-case-blueprint.md", TEMPLATES / "use-case-entry.md"], ids=lambda p: p.name)
+def test_template_page_budget_names_the_data_path_allowance(path):
+    words = BUDGETS["types"]["use-case"]["data_path_words"]
+    text = path.read_text()
+    assert f"plus {words} for {DATA_PATH}" in text
 
 
 # ---------- catalog-entry template and the entry budget ----------
@@ -471,9 +519,17 @@ def test_entry_template_shape():
     assert set(fm) == set(schema["properties"])
     assert fm["depth"] == "entry" and fm["flagship"] is False
     assert [t for t, _ in sections(body)] == section_titles("use-case")
-    for title in ("How it works", "Deploy and verify"):
-        assert visible(raw_section(body, title)).strip().startswith("_Stub:"), title
-    assert "```mermaid" not in ENTRY_TEMPLATE.read_text()
+    text = ENTRY_TEMPLATE.read_text()
+    assert "_Stub:" not in text
+    assert "```mermaid" not in text
+    assert not re.search(r"(?i)stay stubs|carries no diagram|stubs this section", text)
+    how = section(body, "How it works")
+    assert any(t.type == "ordered_list_open" for t in how)
+    assert re.search(r"^### Worked example: ", raw_section(body, "How it works"), re.M)
+    dv = section(body, "Deploy and verify")
+    assert any(t.type == "ordered_list_open" for t in dv)
+    assert [tbl[0] for tbl in tables(dv)] == [USE_CASE_VERIFY_HEADER]
+    assert any(h.endswith("agent-school/blob/main/docs/RoadMap.md") for h in links(body_of(dv)))
     head, rows = must_add_rows(body)
     assert head == MUST_ADD_HEADER and rows == []
     gov = section(body, "Governance")
@@ -514,7 +570,7 @@ def test_entry_template_budget_comments_match_budgets(section):
     match = BUDGET_COMMENT.search(text, start, end if end != -1 else len(text))
     assert match, f"no budget comment in ## {section['title']}"
     for unit, limit in section.items():
-        if unit != "title":
+        if unit in UNIT_WORD:
             assert re.search(rf"\b{limit} {UNIT_WORD[unit]}s?\b", match.group(1)), (section["title"], unit)
 
 
@@ -528,6 +584,11 @@ def test_entry_budget_fixture_is_maximal():
     assert re.search(r"^- \[ \] Decision engine: ", need, re.M)
     assert "```text" in need and "# Decision (card recipe)" in need
     assert len(re.findall(r"^- ", raw_section(body, "Limitations"), re.M)) == 6
+    assert len(re.findall(r"^\d+\. ", raw_section(body, "How it works"), re.M)) == 8
+    assert len(re.findall(r"^- ", raw_section(body, "Deploy and verify"), re.M)) == 5
+    data = raw_section(body, DATA_PATH)
+    assert len(re.findall(r"^- ", data, re.M)) == 10
+    assert len(tables(tokens(data))) == 3
     head, rows = must_add_rows(body)
     assert head == MUST_ADD_HEADER and len(rows) >= 5
     problem = [ln for ln in raw_section(body, "Problem and value").splitlines() if ln.strip()]
@@ -546,7 +607,7 @@ def test_entry_budget_fits_maximal_entry():
 
     assert run_bplint(ENTRY_MAX) == (0, [])
     _, body = split_doc(ENTRY_MAX)
-    assert prose_words(body) <= PAGE_WORDS["entry"]
+    assert prose_words(body) <= PAGE_WORDS["entry"] + BUDGETS["types"]["use-case"]["data_path_words"]
 
 
 def test_style_guide_entry_budget_matches_budgets():

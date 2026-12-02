@@ -23,9 +23,10 @@ from tools.tests.test_frontmatter_checks import (
 )
 
 
-PAGE_WORDS = yaml.safe_load((REPO_ROOT / "tools/bplint/budgets.yaml").read_text())["types"]["use-case"][
-    "page_words"
-]
+UC_BUDGETS = yaml.safe_load((REPO_ROOT / "tools/bplint/budgets.yaml").read_text())["types"]["use-case"]
+PAGE_WORDS = UC_BUDGETS["page_words"]
+DATA_PATH_WORDS = UC_BUDGETS["data_path_words"]
+DATA_PATH = "Data path and build"
 
 
 def words(n):
@@ -44,6 +45,39 @@ def test_missing_section_is_sc001(tmp_path):
     secs.pop("Limitations")
     findings = [f for f in lint(tmp_path, render(use_case_fm(), secs)) if f.code == "SC001"]
     assert len(findings) == 1 and "Limitations" in findings[0].message
+
+
+def test_missing_data_path_section_is_sc001_warning(tmp_path):
+    """Roll-out: a page without the section gets a warning, not an error."""
+    secs = use_case_sections()
+    secs.pop(DATA_PATH)
+    findings = [f for f in lint(tmp_path, render(use_case_fm(), secs)) if f.code == "SC001"]
+    assert len(findings) == 1
+    assert findings[0].severity == "warning"
+    assert findings[0].message == f"missing section '{DATA_PATH}'"
+
+
+def test_missing_data_path_section_exits_zero(tmp_path):
+    from tools.bplint.report import exit_code
+
+    secs = use_case_sections()
+    secs.pop(DATA_PATH)
+    assert exit_code(lint(tmp_path, render(use_case_fm(), secs))) == 0
+
+
+def test_data_path_section_is_ordered_after_how_it_works():
+    titles = [s["title"] for s in UC_BUDGETS["sections"]]
+    i = titles.index(DATA_PATH)
+    assert titles[i - 1] == "How it works" and titles[i + 1] == "What you need"
+    sec = UC_BUDGETS["sections"][i]
+    assert (sec["tables"], sec["bullets"], sec["lines"]) == (3, 10, 10)
+
+
+def test_other_missing_sections_stay_errors(tmp_path):
+    secs = use_case_sections()
+    secs.pop("Governance")
+    findings = [f for f in lint(tmp_path, render(use_case_fm(), secs)) if f.code == "SC001"]
+    assert [f.severity for f in findings] == ["error"]
 
 
 def test_swapped_sections_is_sc001(tmp_path):
@@ -206,7 +240,7 @@ def test_unit_without_budget_is_unlimited(tmp_path):
 
 def test_entry_over_page_words_is_bg001(tmp_path):
     secs = use_case_sections()
-    secs["Problem and value"] = words(PAGE_WORDS["entry"] + 10)
+    secs["Problem and value"] = words(PAGE_WORDS["entry"] + DATA_PATH_WORDS + 10)
     findings = [f for f in lint(tmp_path, render(use_case_fm(), secs)) if f.code == "BG001"]
     assert len(findings) == 1 and "page_words" in findings[0].message
 
@@ -214,15 +248,16 @@ def test_entry_over_page_words_is_bg001(tmp_path):
 def test_recipe_under_page_words_is_within_budget(tmp_path):
     secs = use_case_sections()
     secs["Problem and value"] = words(PAGE_WORDS["recipe"] - 100)
+    assert PAGE_WORDS["recipe"] - 100 > PAGE_WORDS["entry"] + DATA_PATH_WORDS
     assert codes(lint(tmp_path, render(use_case_fm(depth="recipe"), secs)), "BG001") == []
     assert codes(lint(tmp_path, render(use_case_fm(depth="entry"), secs)), "BG001") == ["BG001"]
 
 
 def test_recipe_over_page_words_is_bg001(tmp_path):
     secs = use_case_sections()
-    secs["Problem and value"] = words(PAGE_WORDS["recipe"] + 10)
+    secs["Problem and value"] = words(PAGE_WORDS["recipe"] + DATA_PATH_WORDS + 10)
     findings = [f for f in lint(tmp_path, render(use_case_fm(depth="recipe"), secs)) if f.code == "BG001"]
-    assert len(findings) == 1 and f"budget {PAGE_WORDS['recipe']}" in findings[0].message
+    assert len(findings) == 1 and f"budget {PAGE_WORDS['recipe'] + DATA_PATH_WORDS}" in findings[0].message
 
 
 # ---- idea block allowance ------------------------------------------------
@@ -244,21 +279,41 @@ def test_idea_block_allowance_is_150():
 
 def test_entry_with_idea_gets_the_allowance(tmp_path):
     secs = use_case_sections()
-    secs["Problem and value"] = words(PAGE_WORDS["entry"] + IDEA_WORDS - 50)
+    secs["Problem and value"] = words(PAGE_WORDS["entry"] + DATA_PATH_WORDS + IDEA_WORDS - 150)
     assert _bg001(tmp_path, use_case_fm(idea=IDEA_FM), secs) == []
     findings = _bg001(tmp_path, use_case_fm(), secs)
-    assert len(findings) == 1 and f"budget {PAGE_WORDS['entry']}" in findings[0].message
+    assert len(findings) == 1 and f"budget {PAGE_WORDS['entry'] + DATA_PATH_WORDS}" in findings[0].message
 
 
 def test_entry_with_idea_over_the_allowance_is_bg001(tmp_path):
     secs = use_case_sections()
-    secs["Problem and value"] = words(PAGE_WORDS["entry"] + IDEA_WORDS + 10)
+    secs["Problem and value"] = words(PAGE_WORDS["entry"] + DATA_PATH_WORDS + IDEA_WORDS + 10)
     findings = _bg001(tmp_path, use_case_fm(idea=IDEA_FM), secs)
-    assert len(findings) == 1 and f"budget {PAGE_WORDS['entry'] + IDEA_WORDS}" in findings[0].message
+    want = PAGE_WORDS["entry"] + DATA_PATH_WORDS + IDEA_WORDS
+    assert len(findings) == 1 and f"budget {want}" in findings[0].message
 
 
 def test_recipe_with_idea_gets_the_allowance(tmp_path):
     secs = use_case_sections()
-    secs["Problem and value"] = words(PAGE_WORDS["recipe"] + IDEA_WORDS + 10)
+    secs["Problem and value"] = words(PAGE_WORDS["recipe"] + DATA_PATH_WORDS + IDEA_WORDS + 10)
     findings = _bg001(tmp_path, use_case_fm(depth="recipe", idea=IDEA_FM), secs)
-    assert len(findings) == 1 and f"budget {PAGE_WORDS['recipe'] + IDEA_WORDS}" in findings[0].message
+    want = PAGE_WORDS["recipe"] + DATA_PATH_WORDS + IDEA_WORDS
+    assert len(findings) == 1 and f"budget {want}" in findings[0].message
+
+
+# ---- data path allowance -------------------------------------------------
+
+
+def test_data_path_allowance_is_250():
+    assert DATA_PATH_WORDS == 250
+    assert "data_path_words" not in PAGE_WORDS
+
+
+@pytest.mark.parametrize("depth", ["entry", "recipe"])
+def test_every_use_case_page_gets_the_data_path_allowance(tmp_path, depth):
+    secs = use_case_sections()
+    secs["Problem and value"] = words(PAGE_WORDS[depth] + DATA_PATH_WORDS - 150)
+    assert _bg001(tmp_path, use_case_fm(depth=depth), secs) == []
+    secs["Problem and value"] = words(PAGE_WORDS[depth] + DATA_PATH_WORDS + 10)
+    findings = _bg001(tmp_path, use_case_fm(depth=depth), secs)
+    assert len(findings) == 1 and f"budget {PAGE_WORDS[depth] + DATA_PATH_WORDS}" in findings[0].message

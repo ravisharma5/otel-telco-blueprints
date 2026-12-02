@@ -64,6 +64,50 @@ The target KPI is time to first triage, stated here as a target only.
 3. The `safety` slot abstains when the alarm text is unclear.
 4. The decision gate returns REVIEW, and an engineer approves or rejects the label.
 
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Fictional widget alarms | JSON events | Demo gateway | Per alarm |
+
+### Preparation
+
+- The demo gateway masks fictional host names before any model call.
+- Each alarm is cut to its last 20 lines.
+
+### Model call
+
+`llm`: `POST /v1/chat/completions`, with the alarm text and the triage instruction.
+`safety`: `POST /v1/completions`, with a "prompt" built from the card template; on thin context it answers "I do not have enough information based on the provided context to answer your question."
+
+```json
+{"model": "otel-llm", "messages": [{"role": "user", "content": "Triage fictional alarm wid-0001"}]}
+```
+
+```json
+{"choices": [{"message": {"role": "assistant", "content": "Label: power; reason: fictional supply alarm"}}]}
+```
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| Draft triage label | label, reason | Demo engineer review queue |
+
+### Safety valves
+
+- An engineer approves every label before anyone acts on it.
+- No label closes an alarm.
+
+### Build versus deploy
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| Replay set and prompts | Build | Your team |
+| Model serving | Deploy | Demo runtime |
+
 ## What you need
 
 - [ ] Models: an `llm` slot with tool calling and a `safety` slot

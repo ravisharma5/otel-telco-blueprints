@@ -71,8 +71,8 @@ def test_section_budget_in_style_guide(btype, section):
     assert section["title"] in rows, f"{section['title']} missing from {btype} skeleton"
     cell = rows[section["title"]]
     for unit, limit in section.items():
-        if unit == "title":
-            continue
+        if unit not in UNIT_WORD:
+            continue  # title, and the roll-out `missing` severity key
         pat = rf"\b{limit} {UNIT_WORD[unit]}s?\b"
         assert re.search(pat, cell), f"{btype}/{section['title']}: '{limit} {unit}' not in '{cell}'"
 
