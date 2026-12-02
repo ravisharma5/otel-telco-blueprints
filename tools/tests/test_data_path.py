@@ -1,0 +1,173 @@
+"""Tests for DA001, DA002, DA003: the Data path and build section."""
+
+from __future__ import annotations
+
+import pytest
+
+from tools.tests.test_frontmatter_checks import (
+    codes,
+    lint,
+    platform_fm,
+    platform_sections,
+    render,
+    use_case_fm,
+    use_case_sections,
+)
+
+SECTION = "Data path and build"
+SUBHEADINGS = [
+    "Source and feed",
+    "Preparation",
+    "Model call",
+    "Output and destination",
+    "Safety valves",
+    "Build versus deploy",
+]
+
+CHAT_CALL = (
+    "`POST /v1/chat/completions`\n\n"
+    "```json\n"
+    '{"model": "otel-llm", "messages": [{"role": "user", "content": "Summarise inc-8812"}]}\n'
+    "```\n"
+)
+
+
+def data_body(model_call=CHAT_CALL, subheadings=None, bodies=None):
+    """Render the section body: H3s in order, each with a one-line body."""
+    bodies = dict(bodies or {})
+    parts = []
+    for title in subheadings if subheadings is not None else SUBHEADINGS:
+        body = bodies.get(title, model_call if title == "Model call" else f"Text about {title.lower()}.")
+        parts.append(f"### {title}\n\n{body}\n")
+    return "\n".join(parts)
+
+
+def page(body, slots=("llm",), sections_fn=use_case_sections, fm=None):
+    secs = list(sections_fn().items())
+    idx = [t for t, _ in secs].index("How it works") + 1 if sections_fn is use_case_sections else len(secs)
+    secs.insert(idx, (SECTION, body))
+    return render(fm if fm is not None else use_case_fm(otel_slots=list(slots)), secs)
+
+
+def da(tmp_path, text, code=None):
+    findings = [f for f in lint(tmp_path, text) if f.code.startswith("DA")]
+    return [f for f in findings if code is None or f.code == code]
+
+
+# ---- gating ----------------------------------------------------------------
+
+
+def test_page_without_section_has_no_da(tmp_path):
+    assert da(tmp_path, render(use_case_fm(), use_case_sections())) == []
+
+
+def test_valid_section_has_no_da(tmp_path):
+    assert da(tmp_path, page(data_body())) == []
+
+
+def test_platform_page_never_gets_da(tmp_path):
+    text = page("_Stub: later._ /v1/systemone", sections_fn=platform_sections, fm=platform_fm())
+    assert da(tmp_path, text) == []
+
+
+# ---- DA001 -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "subs",
+    [
+        SUBHEADINGS[:-1],  # missing
+        SUBHEADINGS + ["Appendix"],  # extra
+        ["Source and feed", "Prep"] + SUBHEADINGS[2:],  # renamed
+        [SUBHEADINGS[1], SUBHEADINGS[0]] + SUBHEADINGS[2:],  # reordered
+    ],
+    ids=["missing", "extra", "renamed", "reordered"],
+)
+def test_wrong_subheadings_is_one_da001(tmp_path, subs):
+    findings = da(tmp_path, page(data_body(subheadings=subs)), "DA001")
+    assert len(findings) == 1
+    assert "Source and feed, Preparation, Model call" in findings[0].message
+
+
+# ---- DA002 -----------------------------------------------------------------
+
+
+def test_missing_slot_endpoint_is_da002(tmp_path):
+    call = '`POST /v1/embeddings`\n\n```json\n{"input": ["a"]}\n```\n'
+    findings = da(tmp_path, page(data_body(call), slots=("embedding", "safety")), "DA002")
+    assert len(findings) == 1
+    assert "safety" in findings[0].message and "/v1/completions" in findings[0].message
+
+
+def test_chat_completions_does_not_satisfy_safety(tmp_path):
+    findings = da(tmp_path, page(data_body(CHAT_CALL), slots=("llm", "safety")), "DA002")
+    assert len(findings) == 1 and "safety" in findings[0].message
+
+
+def test_safety_completions_passes(tmp_path):
+    call = '`POST /v1/completions`\n\n```json\n{"prompt": "Is this safe?"}\n```\n'
+    assert da(tmp_path, page(data_body(call), slots=("safety",))) == []
+
+
+def test_decision_without_top_logprobs_is_da002(tmp_path):
+    findings = da(tmp_path, page(data_body(CHAT_CALL), slots=("decision",)), "DA002")
+    assert len(findings) == 1 and "top_logprobs" in findings[0].message
+
+
+def test_decision_with_top_logprobs_passes(tmp_path):
+    call = CHAT_CALL.replace('"messages"', '"top_logprobs": 5, "messages"')
+    assert da(tmp_path, page(data_body(call), slots=("decision",))) == []
+
+
+@pytest.mark.parametrize(
+    "slot,token",
+    [("reranker", "/rerank"), ("classification", "/classify"), ("embedding", "/v1/embeddings")],
+)
+def test_pooling_slots_need_their_endpoint(tmp_path, slot, token):
+    assert len(da(tmp_path, page(data_body(CHAT_CALL), slots=(slot,)), "DA002")) == 1
+    call = f'`POST {token}`\n\n```json\n{{"input": "a"}}\n```\n'
+    assert da(tmp_path, page(data_body(call), slots=(slot,))) == []
+
+
+def test_model_call_without_json_fence_is_da002(tmp_path):
+    findings = da(tmp_path, page(data_body("Calls `POST /v1/chat/completions` with the ticket.")), "DA002")
+    assert len(findings) == 1 and "json" in findings[0].message.lower()
+
+
+# ---- DA003 -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["/v1/systemone", "/v1/score", "vllm-cpu-rhel9:latest", "VLLM_ALLOW_RUNTIME_LORA_UPDATING"],
+)
+def test_forbidden_token_is_da003(tmp_path, token):
+    body = data_body(bodies={"Build versus deploy": f"Deploy with `{token}`."})
+    findings = da(tmp_path, page(body), "DA003")
+    assert len(findings) == 1
+    shown = ":latest" if token.endswith(":latest") else token
+    assert shown in findings[0].message
+
+
+def test_two_forbidden_tokens_are_two_da003(tmp_path):
+    body = data_body(bodies={"Preparation": "Uses /v1/score and /v1/systemone."})
+    assert len(da(tmp_path, page(body), "DA003")) == 2
+
+
+def test_section_stub_is_da003(tmp_path):
+    findings = da(tmp_path, page("_Stub: comes later._"), "DA003")
+    assert any("cannot be a stub" in f.message for f in findings)
+
+
+def test_subheading_stub_is_da003(tmp_path):
+    body = data_body(bodies={"Safety valves": "_Stub: comes later._"})
+    findings = da(tmp_path, page(body), "DA003")
+    assert len(findings) == 1 and "cannot be a stub" in findings[0].message
+
+
+def test_da_findings_carry_line_numbers(tmp_path):
+    text = page(data_body(bodies={"Safety valves": "_Stub: comes later._"}))
+    (finding,) = da(tmp_path, text, "DA003")
+    lines = text.splitlines()
+    # front matter is part of the file, so the line points at the H3 itself
+    assert lines[finding.line - 1] == "### Safety valves"
