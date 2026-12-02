@@ -28,6 +28,9 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 | RF001 | error | Facet (autonomy ceiling or placement tier) missing or invalid |
 | SC001 | error | Sections missing or out of order, or at a glance isn't first |
 | SC002 | error | A recipe has a stub section, or a section a catalog entry must fill is a stub |
+| DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Build versus deploy) |
+| DA002 | error | Model call names no endpoint for a slot in `otel_slots`, or holds no JSON example |
+| DA003 | error | The Data path and build section is a stub, or names an endpoint, flag, or image tag the blueprints never use (`/v1/systemone`, `/v1/score`, runtime adapter loading, `:latest`) |
 | AG001 | error | A required at-a-glance row is missing |
 | DP001 | error | A flagship use case has `depth: entry`; a flagship is always a recipe |
 | AD001 | error | A use case's adaptation field disagrees with its OTel slots |

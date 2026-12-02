@@ -47,7 +47,7 @@ DOC_CHECKS: list = []
 REPO_CHECKS: list = []
 
 # Registration order matters: frontmatter sets the flags later checks read.
-from . import frontmatter, sections, budgets, sources_table  # noqa: E402
+from . import frontmatter, sections, data_path, budgets, sources_table  # noqa: E402
 from . import links, diagrams, clarity  # noqa: E402
 from . import repo  # noqa: E402
 
@@ -56,6 +56,7 @@ DOC_CHECKS.extend(
         frontmatter.check_type_binding,
         frontmatter.check,
         sections.check,
+        data_path.check,
         budgets.check,
         sources_table.check,
         links.check,

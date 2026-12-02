@@ -48,6 +48,7 @@ class Section:
     links: list[tuple[str, int]] = field(default_factory=list)
     headings: list[str] = field(default_factory=list)  # all heading titles (H2 and below)
     body_text: str = ""
+    body_line: int = 0  # file line of the first line of body_text
     _body_start: int = 0  # body line index where the section content starts
 
 
@@ -201,7 +202,10 @@ def parse_doc(path, text: str, *, display: str | None = None, is_blueprint: bool
             if idx + 1 < len(doc.sections)
             else len(body_lines)
         )
-        s.body_text = "\n".join(body_lines[s._body_start : end]).strip("\n")
+        raw = "\n".join(body_lines[s._body_start : end])
+        lead = len(raw) - len(raw.lstrip("\n"))  # blank lines strip() drops
+        s.body_text = raw.strip("\n")
+        s.body_line = fline(s._body_start + lead)
     return doc
 
 
