@@ -25,7 +25,7 @@ placement_tier: ["regional", "core"]
 one_liner: "Finds the likely cause of a 5G core outage from network function logs, traces, and counters, and proposes a fix for approval. Never restarts or fails over a network function on its own. Depends on a Classification head retrained on your core fault taxonomy and on task evaluation with replayed incidents."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [101, 201, 402]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-02"
 card:
   goal: "incidents"
   summary: "Correlates 5G core logs, traces, counters, and alarms to rank likely causes, writes an RCA note, and proposes fixes for approval."
@@ -65,7 +65,7 @@ The KPI is mean time to identify; any gain is a target, measured against the sha
 
 ```mermaid
 flowchart TD
-  TR["Alarm or analytics event opens the incident"] --> AG["RCA agent"]
+  TR["Root-cause alarm or analytics event starts the investigation"] --> AG["RCA agent"]
   AG -- "read tools" --> RD["Network function logs, traces, and counters"]
   RD --> AG
   AG -- "search" --> RT["Retrieval: procedures and past RCA reports"]
@@ -84,11 +84,11 @@ flowchart TD
   NJ --> AU
 ```
 
-1. A TMF642 alarm, or a network data analytics event such as abnormal behaviour or network function load (TS 23.288), opens the incident.
+1. A TMF642 root-cause alarm, or a network data analytics event on network function load (TS 23.288), starts an investigation. Correlated alarms join the open investigation for that network function instead of starting a new one.
 2. The agent calls read tools through the MCP Gateway for network function logs, stored trace records (TS 32.422 and TS 32.423), performance counters (TS 28.552), and NRF status (TS 29.510). The gateway denies each call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
 3. Embedding and Reranker fetch the matching 5G procedures (TS 23.502), runbooks, and past RCA reports from retrieval.
 4. Classification, with its head retrained on your core fault taxonomy, ranks the fault hypotheses.
-5. Safety checks that the evidence supports the top hypothesis. When it doesn't, the agent abstains and lists what is missing.
+5. Safety answers the cause question from the evidence or abstains. An answer that names another network function or class counts as abstain, and the agent lists the missing evidence.
 6. The agent sends the RCA note and any fix proposal as action requests, and the Decision slot answers a fixed label question at the [decision gate](../../../architecture/decision-gate.md).
 
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. Every action class starts at the shadow stage, and a confirmed false ACT drops the use case and its action class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out.
@@ -108,11 +108,148 @@ RCA notes are NOTIFY from the assist stage up, and the [action layer](../../../p
 
 ### Worked example: restarts on one SMF fail PDU sessions
 
-PDU session establishment failures rise in one region, and a TMF642 alarm opens incident `inc-8812`. `core-rca-agent` reads the logs of `smf-2`, which show repeated restarts, and the NRF status, which shows lost heartbeats from `smf-2` before each restart. Retrieval returns the PDU session establishment procedure and a past report on SMF registration loss.
+PDU session establishment failures rise in one region, and a TMF642 root-cause alarm starts investigation `inc-8812`. `core-rca-agent` reads the logs of `smf-2`, which show repeated restarts, and the NRF status, which shows `smf-2` as `SUSPENDED` before each restart. Retrieval returns the PDU session establishment procedure and a past report on SMF registration loss.
 
-Classification ranks an SMF fault first, ahead of a UPF fault, and Safety finds the heartbeat evidence sufficient. The agent sends the RCA note, the gate returns NOTIFY, and a notification job posts the note to the incident, as the [decision gate](../../../architecture/decision-gate.md#policy-table) policy table shows.
+Classification ranks an SMF fault first, ahead of a UPF fault, and Safety answers from the NRF status evidence instead of abstaining. The agent sends the RCA note, the gate returns NOTIFY, and a notification job posts the note to the incident, as the [decision gate](../../../architecture/decision-gate.md#policy-table) policy table shows.
 
-Another restart would not stop the heartbeat loss, so the agent proposes a failover from `smf-2` to its standby SMF set in `req-8812-1`. Fixes are at the recommend stage, so even if the label reads ACT, the outcome is REVIEW. The `approver` role signs off before the action layer runs the failover and its verification job.
+Another restart would not fix the registration loss, so the agent proposes a failover from `smf-2` to its standby SMF set in `req-8812-1`. Fixes are at the recommend stage, so even if the label reads ACT, the outcome is REVIEW. The `approver` role signs off before the action layer runs the failover and its verification job.
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Trigger: a root-cause alarm (`isRootCause` true) or a network function load notification | TMF642 `listener/alarmCreateEvent`; TS 23.288 | Event-Driven Ansible rulebook with a `webhook` source behind mTLS or HMAC, throttled once per alarmed object and deduplicated per network function instance under a concurrency cap | Per root-cause alarm |
+| Network function logs from the core namespaces | `application` logs in your log store | Red Hat OpenShift Logging (`ClusterLogForwarder`) forwards them; a read-only log-search MCP tool returns search results | Per tool call |
+| Trace records | TS 32.423 | Read-only trace MCP tool behind the MCP gateway | Per tool call |
+| Counters | TS 28.552 | Read-only counter MCP tool | Per tool call |
+| NRF status | TS 29.510 `NFStatus` | Read-only NRF MCP tool, or network function load analytics | Per tool call |
+| Procedures, runbooks, and past RCA reports | Masked corpus | Knowledge service and vector store, your choice | At ingestion |
+
+Logs come from the log store rather than O1 or VES. O1 serves RAN managed elements, and the Telco core reference design ships no workload logs, so forwarding them is a deviation you record.
+
+### Preparation
+
+- One masking list runs at four points: the trigger payload, the read tools, corpus ingestion, and the RCA note before its action request. It covers SUPI, SUCI, IMSI, MSISDN, GPSI, PEI, IMEI, IMEISV, UE IP addresses, TAI, and cell id.
+- Read tools fail closed. They return only allow-listed fields that match a schema, drop and count any record they cannot parse, and never return NAS or NGAP message bodies from traces.
+- Each tool caps its results, and a per-round token budget keeps the prompt, tool schemas, and planned rounds inside the served length; Safety contexts stay within its training length.
+- Never reaches the model: full log streams, staff user ids in the alarm, security-classified log lines, and log lines in the retrieval index.
+
+### Model call
+
+`classification`: `POST /classify`, with `model` and `input`; labels come from your taxonomy after retraining.
+
+```json
+{"model": "otel-classification", "input": ["inc-8812: PDU session failures in region north; smf-2 restarted 3 times; NRF status for smf-2 SUSPENDED before each restart"]}
+```
+
+```json
+{"object": "list", "data": [{"index": 0, "label": "smf-registration-loss", "probs": [0.71, 0.12, 0.05, 0.04, 0.03, 0.02, 0.02, 0.01], "num_classes": 8}]}
+```
+
+`embedding`: `POST /v1/embeddings`, with `model`, `input`, and `encoding_format`, for one retrieval query.
+
+```json
+{"model": "otel-embedding", "encoding_format": "float", "input": ["SMF deregistered from NRF before restart"]}
+```
+
+```json
+{"object": "list", "data": [{"index": 0, "embedding": [0.0175, -0.0311, 0.0069]}]}
+```
+
+`reranker`: `POST /rerank`, with `model`, `query`, `documents`, and `top_n`.
+
+```json
+{"model": "otel-reranker", "query": "SMF deregistered from NRF before restart", "documents": ["PDU session establishment procedure", "Past RCA: SMF registration loss before restart"], "top_n": 2}
+```
+
+```json
+{"results": [{"index": 1, "relevance_score": 0.93}, {"index": 0, "relevance_score": 0.21}]}
+```
+
+`llm`: `POST /v1/chat/completions`, with `messages`, `tools`, and `tool_choice`; results go back as `role: "tool"` messages.
+
+```json
+{"model": "otel-llm", "tool_choice": "auto",
+ "messages": [{"role": "system", "content": "<skill text>"},
+              {"role": "user", "content": "Investigation inc-8812: PDU session failures in region north"}],
+ "tools": [{"type": "function", "function": {"name": "search_nf_logs", "description": "Read-only network function log search",
+   "parameters": {"type": "object", "properties": {"nf": {"type": "string"}, "since": {"type": "string"}}, "required": ["nf"]}}}]}
+```
+
+```json
+{"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,
+  "tool_calls": [{"id": "call-1", "type": "function",
+    "function": {"name": "search_nf_logs", "arguments": "{\"nf\": \"smf-2\", \"since\": \"2026-11-30T08:00:00Z\"}"}}]}}]}
+```
+
+```json
+{"role": "tool", "tool_call_id": "call-1", "content": "{\"restarts\": 3, \"last\": \"NRF registration lost\"}"}
+```
+
+`safety`: `POST /v1/completions`, with a `prompt` in the card format; here the contexts hold no NRF evidence, so it returns the card's abstain sentence.
+
+```json
+{"model": "otel-safety", "max_tokens": 256, "temperature": 0,
+ "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhich network function fault explains the PDU session failures in incident inc-8812?\n\nRetrieved Contexts\nCONTEXT 1\nsmf-2 restarted 3 times between 08:02 and 08:40.\nCONTEXT 2\nPDU session establishment involves the AMF, SMF, and UPF.\n\nAnswer:"}
+```
+
+```json
+{"choices": [{"index": 0, "text": " I do not have enough information based on the provided context to answer your question.", "finish_reason": "stop"}]}
+```
+
+With a third context showing `smf-2` as `SUSPENDED` before each restart, an answer naming `smf-2` and an SMF registration fault passes; any other network function or class counts as abstain.
+
+`decision`: `POST /v1/chat/completions`, with `temperature` 0, `max_tokens` 1, `logprobs`, `top_logprobs`, `chat_template_kwargs`, and lettered options for the [decision gate](../../../architecture/decision-gate.md) label question.
+
+```json
+{"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
+ "chat_template_kwargs": {"enable_thinking": false},
+ "messages": [
+  {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
+  {"role": "user", "content": "State:\n{\"evidence_bundle\":{\"incident\":\"inc-8812\",\"tool_results\":[\"call-1\",\"call-2\"]},\"proposed_step\":{\"request_id\":\"req-8812-1\",\"capability\":\"failover\",\"risk_class\":\"write_high\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+```
+
+```json
+{"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "D"},
+  "logprobs": {"content": [{"token": "D", "logprob": -0.4155,
+    "top_logprobs": [{"token": "D", "logprob": -0.4155}, {"token": "C", "logprob": -1.3093},
+                     {"token": "B", "logprob": -3.5066}, {"token": "A", "logprob": -3.912}, {"token": "E", "logprob": -4.6052}]}]}}]}
+```
+
+The gate takes exp(logprob) for each letter, and a label mass below the floor or over 1 plus the sum tolerance is STOP. Otherwise the outcome is the lower of the top label and the policy ceiling: here the mass is 0.99 and the label is ACT, but the `write_high` ceiling is REVIEW, so the outcome is REVIEW.
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| RCA note | Ranked causes, masked text, and evidence references (tool name, call id, result hash) | The ticket, through `submit_action_request` and the gate |
+| Fix proposal, such as `req-8812-1` | Capability, risk class, and the evidence bundle | The orchestrator, through `submit_action_request`, then the gate and the `approver` role |
+| Gate decision record | Label probabilities, policy ceiling, outcome, and approver | The audit record |
+
+### Safety valves
+
+- When Safety abstains, or names another network function or class, the flow takes the abstain path and the agent lists the missing evidence.
+- Malformed Decision output, a label mass outside its bounds, and an unreachable or timed-out label source all give STOP; STOP is absorbing, and `write_high` never goes higher than REVIEW.
+- The MCP gateway denies a tool call unless a role allows it, and returns 403 on deny.
+- Writes go only through `submit_action_request`; the rulebook identity starts investigations and creates no ticket.
+- Text in a log line or alarm can reach the Decision prompt, so the policy ceiling, the `write_high` cap, and the approver are the controls; the evidence bundle carries tool-result references, not agent prose.
+
+### Build versus deploy
+
+| Part | Build or deploy | Notes |
+|---|---|---|
+| Read-only MCP servers for alarms, log search, trace records, counters, and NRF status, with masking, schema validation, and result caps | Build | Platform team |
+| Tool contracts, the per-round token budget, the skill text, and the gate question | Build | SME |
+| Core fault taxonomy, SME-labelled incidents, and the retrained Classification head | Build | SME |
+| Golden set, gate set, policy ceilings, and the Safety pass rule | Build | Risk owner |
+| Inference engine for the six slots, each pinned by revision | Deploy | Red Hat AI Inference (vLLM) |
+| MCP gateway with an authorization policy per tool | Deploy | MCP gateway with Kuadrant `AuthPolicy` |
+| Rulebook with a `webhook` or `kafka` source | Deploy | Event-Driven Ansible |
+| Gate of record: a job template that calls the Decision slot with `uri`; the Automation Orchestrator workflow takes over once a test shows its failure branch ends in STOP | Deploy | Red Hat Ansible Automation Platform |
+| Network function log forwarding to the log store, recorded as a deviation | Deploy | Red Hat OpenShift Logging; log store your choice |
+| Vector store and knowledge service | Deploy | Your choice |
 
 ## What you need
 
@@ -193,6 +330,9 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Gate labels | A gate set of past cases your approvers labelled, weighted toward non-ACT cases, because the Decision slot turns label probabilities into decisions through thresholds you set on your own cases | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
 | Tool contracts | A pinned contract for each read tool: alarms as in TMF642, and counters as in TS 28.552 | [TMF642 Alarm Management repository](https://github.com/tmforum-apis/TMF642_AlarmManagement), [3GPP TS 28.552](https://www.3gpp.org/DynaReport/28552.htm) |
 | Domain corpus | 3GPP procedures, runbooks, and past RCA reports in retrieval, each with a usage-rights entry, because the card's training leaves out 5G core control-plane signalling | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
+| Trigger path | Whether your fault manager exposes the TMF642 hub and sets the optional `isRootCause`, or core faults reach the OSS only through the vendor EMS | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
+| Log path | Where your core network functions send logs (stdout on OpenShift, a vendor EMS, syslog, or Kafka), and the extra collector CPU on the reserved set | [Telco core reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-core-rds.html) |
+| Serving parity | Load tests that compare `/classify`, `/rerank`, and Safety output on vLLM with Transformers output on held-out incidents | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
 | Language scope | Tests in every language your engineers write incidents in, because the card's quality claims cover English text only | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
 
 ## Governance
@@ -246,6 +386,14 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 8 | TS 32.422 covers trace control and configuration, and TS 32.423 defines trace data and its management | project documentation | [3GPP TS 32.422](https://www.3gpp.org/DynaReport/32422.htm), [3GPP TS 32.423](https://www.3gpp.org/DynaReport/32423.htm) |
 | 9 | TS 28.552 defines the 5G performance measurements | project documentation | [3GPP TS 28.552](https://www.3gpp.org/DynaReport/28552.htm) |
 | 10 | TMF642 is the TM Forum Open API for alarm management | project documentation | [TMF642 Alarm Management repository](https://github.com/tmforum-apis/TMF642_AlarmManagement) |
+| 11 | vLLM classification models return a label and class probabilities from `/classify` | project documentation | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
+| 12 | `/rerank` takes a query, documents, and `top_n`, and returns a relevance score for each document | project documentation | [vLLM scoring models](https://docs.vllm.ai/en/latest/models/pooling_models/scoring/) |
+| 13 | vLLM tool calling returns `tool_calls` whose function arguments are a JSON string | project documentation | [vLLM tool calling](https://docs.vllm.ai/en/latest/features/tool_calling/) |
+| 14 | The Safety model answers from the retrieved context, or returns a fixed refusal sentence when the context is missing, irrelevant, or insufficient | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
+| 15 | TMF642 defines a `/hub` for event subscriptions, an `alarmCreateEvent` listener, and an optional `isRootCause` flag on each alarm | project documentation | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
+| 16 | A rulebook throttle with `once_within` and `group_by_attributes` acts on the first match and suppresses the rest until the window expires | project documentation | [Rulebook conditions](https://github.com/ansible/ansible-rulebook/blob/main/docs/conditions.rst) |
+| 17 | The Telco core reference design ships audit and infrastructure logs to a remote archive over Kafka and ships no workload logs | project documentation | [Telco core reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-core-rds.html) |
+| 18 | The MCP router sets the tool-name header, and an authorization policy allows or denies each tool, with a 403 on deny | project documentation | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
 
 ## Deploy and verify
 
