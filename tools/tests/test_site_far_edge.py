@@ -196,11 +196,16 @@ def test_site_log_reduction_roi_measure():
 
 
 def test_site_log_reduction_scope():
+    """Platform logs only, audit and security logs on their own path, the
+    forwarder change named as a deviation, and no raw-retention promise:
+    pod logs rotate on the node, so the page must not promise a site archive."""
     flat = re.sub(r"\s+", " ", body(site_page(SLR)))
-    assert re.search(r"(?i)operational logs only", flat)
-    assert re.search(r"(?i)security logs keep their own retention", flat)
-    assert re.search(r"(?i)raw logs stay (on the site server|local|at the site)[^.]*retention period", flat)
-    assert re.search(r"(?i)never deletes? (a )?(raw )?logs? before", flat)
+    assert re.search(r"(?i)platform logs only", flat)
+    assert re.search(r"(?i)audit and security logs keep their own path", flat)
+    assert re.search(r"(?i)deviation from the RAN DU reference design", flat)
+    assert re.search(r"(?i)no raw archive on site", flat)
+    assert not re.search(r"(?i)raw logs stay (on the site server|local|at the site)", flat)
+    assert not re.search(r"(?i)never deletes? (a )?(raw )?logs? before", flat)
 
 
 def test_site_log_reduction_governance():
