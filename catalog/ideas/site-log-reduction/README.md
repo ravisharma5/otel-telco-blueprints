@@ -21,7 +21,7 @@ autonomy_ceiling: "inform"
 placement_tier: ["far-edge"]
 one_liner: "Groups repeated log lines on the cell-site server and forwards counts, samples, and new-pattern flags instead of every line. Informs only and never changes the network. Depends on the Embedding slot running on CPU at the site."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-08", "PB-10", "PB-11"]
-clarity_reviewed: "2026-12-02"
+clarity_reviewed: "2026-12-05"
 agent_school: []
 card:
   goal: "incidents"
@@ -48,23 +48,27 @@ idea:
 
 ## Problem and value
 
-Site link capacity, hub storage, and NOC log-store costs grow with every site, and a new pattern is buried among lines that repeat all day.
-This entry groups repeated lines on the cell-site server and forwards a sample of each group with its count, and it flags lines that fit no known group.
-The ROI measure is GB per day per site, times the number of sites, times cost per GB; you supply all three, the entry claims no saving, and you measure against a baseline with the [PB-10](../../../platform/compliance-operating-model/README.md#staged-rollout-and-roi) measures.
+Every cell-site server writes platform log lines all day, and many of them repeat.
+Site link capacity, hub storage, and NOC log-store costs grow with every site, and a new pattern is easy to miss among the repeats.
+
+Grouping the repeats on the site server is likely to cut the log traffic that leaves each site and to flag new patterns early.
+To size the benefit, multiply GB per day per site by the number of sites and the cost per GB. You supply all three, the entry claims no saving, and you measure against a baseline with the [PB-10](../../../platform/compliance-operating-model/README.md#staged-rollout-and-roi) measures.
 
 ## How it works
 
-1. The log collector on the cell-site server sends platform log lines to a log-grouper on the same server. The sources are the PTP, SR-IOV, and `kube-system` pods and the kubelet, CRI-O, and kernel journal.
-2. The grouper masks variable fields such as timestamps, IDs, addresses, and numbers. State words such as `s0`, `LOCKED`, and `FREERUN` stay.
-3. A template cache counts repeats. A cached template never reaches the model.
-4. A state-word rule flags state changes without the model. A template that differs from a cached one only in a state word is new, and a template with a non-locked state word is flagged in every window.
-5. The Embedding slot compares the other unseen templates with the group centers. A template below the similarity threshold opens a new group.
-6. The grouper forwards one record per group per window, with a count, samples, and the new-pattern flag.
-7. Error, state, and audit lines never depend on the grouper. They stay on the raw path and reach the NOC when the grouper is down.
+The flow has no LLM, no agent, and no decision gate.
+
+1. The log collector on the cell-site server sends platform log lines to a log-grouper on the same server. The lines come from the PTP, SR-IOV, and `kube-system` pods and from the kubelet, CRI-O, and kernel journal.
+2. The grouper masks variable fields, such as timestamps, IDs, addresses, and numbers, and keeps state words such as `s0`, `LOCKED`, and `FREERUN`. The masked line is a template.
+3. A template cache counts repeats. A template already in the cache never reaches the model.
+4. A state-word rule flags state changes without the model. A template that differs from a cached one only in a state word is new, and a template whose state is not locked is flagged in every time window.
+5. The Embedding slot turns each remaining new template into a vector, and the grouper compares it with the group centers. A template below the similarity threshold starts a new group.
+6. At the end of each time window, the grouper forwards one record per group, with a count, samples, and the new-pattern flag.
+7. Error, state, and audit lines never depend on the grouper. They stay on the raw path and still reach the NOC when the grouper is down.
 
 ### Worked example: a PTP clock leaves the locked state
 
-At `site-0417`, `phc2sys` writes an offset line with servo state `s2` every second; its template is cached, so each window shows one group and a count. Then the lines switch to `s0` and the clock state moves from LOCKED to FREERUN. The grouper flags the `s0` template as a new pattern in every window without an embedding call, and the lines stay raw because they carry a state marker.
+At `site-0417`, `phc2sys` writes an offset line with servo state `s2` every second. Its template is cached, so each window shows one group and a count. Then the lines switch to `s0`, and the clock state moves from LOCKED to FREERUN. The state-word rule flags the `s0` template in every window without an embedding call, and the lines stay on the raw path because they carry a state word.
 
 ## Data path and build
 
@@ -76,18 +80,18 @@ At `site-0417`, `phc2sys` writes an offset line with servo state `s2` every seco
 | SR-IOV Network Operator and `kube-system` pods | Container logs | The same log collector | Continuous |
 | kubelet, CRI-O, and the kernel | Node journal | The same log collector | Continuous |
 
-Logs are read on the site server, not over O-RAN O1, which carries management services. Once DU and CU logs are in scope, the NOC can fetch their files through O1 file management when a new-pattern flag fires.
-The reference forwarder sends `infrastructure` and `audit` logs raw to Kafka, so there is no site-link saving until that pipeline changes. This design adds a drop filter to it and two grouper pipelines to the same `instance`, a deviation from the RAN DU reference design that you record.
+The collector reads the logs on the site server. O-RAN O1 is not the source: it carries management services. Once DU and CU logs are in scope, the NOC can fetch their log files through O1 file management when a new-pattern flag fires.
+The reference forwarder sends `infrastructure` and `audit` logs raw to Kafka, so the site link saves nothing until that changes. This design adds two grouper pipelines and a drop filter to the same forwarder `instance`, a deviation from the RAN DU reference design that you record.
 
 ### Preparation
 
-- Masking runs before the cache and covers timestamps, pod UIDs and name suffixes, the hostname, IP and MAC addresses, PCI bus IDs, hex IDs, interface names, and numbers that are not state words.
+- Masking runs before the cache. It replaces timestamps, pod UIDs and name suffixes, the hostname, IP and MAC addresses, PCI bus IDs, hex IDs, interface names, and numbers that are not state words.
 - State words stay: servo states `s0` to `s2`, `LOCKED`, `HOLDOVER`, `FREERUN`, `ptp4l` port states, the clock class, and link `up` or `down`.
 - Never reaches the model: raw lines, lines at `err` level or higher, audit and security logs, and cached templates.
 
 ### Model call
 
-`embedding`: `POST /v1/embeddings`, with `model`, `input` as a list of masked templates, and `encoding_format`.
+`embedding`: `POST /v1/embeddings`, with `model`, `input` as a list of new masked templates, and `encoding_format`. It returns one vector per template.
 
 ```json
 {"model": "otel-embedding", "encoding_format": "float",
@@ -101,7 +105,7 @@ The reference forwarder sends `infrastructure` and `audit` logs raw to Kafka, so
           {"index": 1, "embedding": [0.0381, -0.0120, 0.0094]}]}
 ```
 
-The grouper compares each vector with every group center by cosine similarity; below the new-pattern similarity threshold, a template opens a new group with `new_pattern: true`. The CPU image `vllm-cpu-rhel9` serves OTel-Embedding-22M in pooling mode, pinned to a commit with `--revision`.
+The grouper compares each vector with every group center by cosine similarity. Below the new-pattern similarity threshold, the template starts a new group with `new_pattern: true`.
 
 ### Output and destination
 
@@ -111,35 +115,32 @@ The grouper compares each vector with every group center by cosine similarity; b
 
 ### Safety valves
 
-- The drop filter takes a line off the raw Kafka path only with a routine level (`warn`, `notice`, `info`, `debug`, `trace`) and no error or state marker, so `err` lines, lines with no level, and state lines keep going raw.
-- Audit and security logs never reach the grouper: its pipelines skip `audit`, and the journal pipeline keeps only kubelet, CRI-O, and kernel records.
-- If `/v1/embeddings` fails, the grouper forwards unseen-template lines raw up to a per-window cap you set, then counts only, and raises a flag.
-- With the site link down, unsent windows wait on a local volume you size; when it fills, the newest windows and counts stay, and a flag goes up.
+- The drop filter removes a line from the raw Kafka path only if it has a routine level (`warn`, `notice`, `info`, `debug`, `trace`) and no error or state marker. Lines at `err`, lines with no level, and state lines stay raw.
+- Audit and security logs never reach the grouper. Its pipelines skip `audit`, and its journal pipeline keeps only kubelet, CRI-O, and kernel records.
+- If `/v1/embeddings` fails, the grouper forwards new-template lines raw up to a per-window cap you set, then sends counts only and raises a flag.
+- If the site link is down, unsent windows wait on a local volume you size. When it fills, the newest windows and counts stay, and a flag goes up.
 - The drop filter goes on only after the grouper output reports ready and receives lines.
 
 ### Components and what you build
 
 | Part | Type | Runs on | What it does |
 |---|---|---|---|
-| Single-node OpenShift | Deploy | Cell-site server | Runs the log collector, the log-grouper, and the inference engine beside the vDU |
-| Red Hat OpenShift Logging with the changed `ClusterLogForwarder`, recorded as a deviation | Deploy | Cell-site server | Collects platform logs and sends them to the grouper and, for lines the drop filter keeps, raw to Kafka |
-| Red Hat AI Inference (vLLM), CPU image `vllm-cpu-rhel9`, with OTel-Embedding-22M pinned by revision | Deploy | Cell-site server | Serves the Embedding slot |
-| NOC log store, your choice | Deploy | NOC | Stores the forwarded group records |
-| Log-grouper: masking, state-word rule, template cache, group store with a center per group, and a windowed forwarder with a raw-forward cap | Build | Cell-site server | Turns platform log lines into one record per group per window; the platform team owns it |
-| Masking rules for each log source: kept state words and level rules | Build | Cell-site server, in the log-grouper | Decides what is masked and which lines stay raw; the operations engineer owns them |
-| A labelled sample of site log lines, a replay set with injected rare fault lines, and the threshold tuned on it | Build | Your lab | Sets and checks the new-pattern similarity threshold; the model owner owns it |
-
-The flow has no LLM, no agent, and no decision gate.
+| Single-node OpenShift | Deploy | Cell-site server | Hosts the collector, the grouper, and the inference engine beside the vDU. You give the grouper and the engine Guaranteed pods on isolated cores the vDU does not use |
+| Red Hat OpenShift Logging (`ClusterLogForwarder`) | Deploy | Cell-site server | Collects platform logs. In the reference `instance` you add the grouper inputs, filters, output, and pipelines, then the drop filter, and record the deviation |
+| Red Hat AI Inference (vLLM), CPU image `vllm-cpu-rhel9` | Deploy | Cell-site server | Serves the Embedding slot. You run OTel-Embedding-22M in pooling mode, pinned to a commit with `--revision` |
+| Kafka topic and NOC log store, your choice | Deploy | NOC | Receive the group records. You add a topic for them, reached over TLS |
+| Log-grouper: masking, state-word rule, template cache, group centers, and a windowed forwarder with a raw-forward cap | Build | Cell-site server | Turns platform log lines into one record per group per window. Owner: platform team |
+| Masking rules, kept state words, and level rules for each log source | Build | Cell-site server, inside the grouper | Decide what is masked and which lines stay raw. Owner: operations engineer |
+| Labelled sample of site log lines, and a replay set with injected rare fault lines | Build | Your lab | Set and check the new-pattern similarity threshold. Owner: model owner |
 
 ## What you need
 
 - [ ] Models: OTel-Embedding-22M, with OTel-Embedding-335M as the fallback if grouping recall is too low, chosen in [PB-01](../../../platform/intake-model-selection/README.md) and pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and placement ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
-- [ ] Integrations: the changed `ClusterLogForwarder` on the site server, recorded as a deviation from the RAN DU reference design, and forwarding to your NOC log store
-- [ ] Tools and data: platform logs only; audit and security logs keep their own path and never pass through this flow
-- [ ] Embedding revision: a new embedding checkpoint changes every group, so record the revision with the group set
-- [ ] Prerequisites: exclusive cores for the grouper and engine on the cell-site single-node OpenShift server, from isolated cores the vDU does not use; reserved cores stay with platform pods ([Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu)); the [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) says CPU inference works best with models under 3 billion parameters, and Red Hat AI publishes the MiniLM base model of [OTel-Embedding-22M](https://huggingface.co/farbodtavakkoli/OTel-Embedding-22M) as a build tagged for CPU servers ([model card](https://huggingface.co/RedHatAI/all-minilm-l6-v2))
-- [ ] Placement: the far edge runs Embedding on the cell-site server.
+- [ ] Scope: platform logs only; audit and security logs keep their own path and never pass through this flow
+- [ ] Embedding revision: a new checkpoint changes every group, so record the revision with the group set
+- [ ] Cores: exclusive cores for the grouper and the engine, taken from isolated cores the vDU does not use; reserved cores stay with platform pods ([Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu))
+- [ ] Model size on CPU: the [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) says CPU inference works best with models under 3 billion parameters, and Red Hat AI publishes the MiniLM base model of [OTel-Embedding-22M](https://huggingface.co/farbodtavakkoli/OTel-Embedding-22M) as a build tagged for CPU servers ([model card](https://huggingface.co/RedHatAI/all-minilm-l6-v2))
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot).
 
@@ -215,12 +216,12 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 ## Deploy and verify
 
-Apply these settings in order; the reference forwarder stays unchanged until the lab checks pass.
+Apply these steps in order. The reference forwarder stays unchanged until the lab checks pass.
 
 1. Pin OTel-Embedding-22M to a commit through intake ([PB-01](../../../platform/intake-model-selection/README.md)), and record the revision with the group set.
-2. Deploy the engine and the grouper as Guaranteed pods on isolated cores the vDU does not use, and check vectors against `sentence-transformers`.
-3. Add the grouper inputs, filters, output, and pipelines to the reference `instance`, so one collector runs.
-4. Run the lab checks in the verification table, then add the drop filter to the reference pipeline and record the deviation.
+2. Deploy the engine and the grouper on the isolated cores, and check served vectors against `sentence-transformers`.
+3. Add the grouper pipelines to the reference `instance`, so one collector runs.
+4. Run the forwarder lab checks below, then add the drop filter and record the deviation.
 5. Replay site logs with injected rare fault lines, set the threshold, and compare with Drain.
 
 | Check | PB-02 gate or parameter |
@@ -239,8 +240,8 @@ Apply these settings in order; the reference forwarder stays unchanged until the
 - It never changes network state; every outcome is LOOK.
 - It keeps no raw archive on site; pod logs rotate on the node.
 - It covers platform logs only; DU, CU, radio unit, and site router logs are open points.
-- CPU and memory use beside a vDU is unmeasured; with no free isolated cores, embedding moves to the regional tier.
-- The models are trained to retrieve English passages, so the Embedding slot may add nothing over Drain; claims cover English only.
+- CPU and memory use beside a vDU is unmeasured. With no free isolated cores, embedding moves to the regional tier.
+- The model is trained to retrieve English document passages, not to group log lines, so it may add nothing over Drain.
 - The AI Act class is your legal team's call, recorded in the classification record.
 
 ## Contribute
