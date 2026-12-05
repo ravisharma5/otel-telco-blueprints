@@ -1267,10 +1267,38 @@ def test_sync_flags_match_serving_page(path):
         prefix = SLOT_BLOCK.get(slot)
         if not prefix:
             continue
-        header = next(h for h in blocks if h.startswith(prefix))
-        assert header in code, (slot, header)
-        for line in blocks[header]:
-            assert line in code, (slot, line)
+        candidates = [h for h in blocks if h.startswith(prefix)]
+        copied = [h for h in candidates if h in code and all(line in code for line in blocks[h])]
+        assert copied, (slot, candidates)
+        if slot == "embedding":
+            want = embedding_blocks_for(path, candidates)
+            assert set(want) <= set(copied), (slot, want)
+
+
+BERT_EMBEDDERS = re.compile(r"OTel-Embedding-(22M|33M|110M|335M)\b")
+QWEN_EMBEDDERS = re.compile(r"OTel-Embedding-(600M|0\.6B|4B|8B)\b")
+
+
+def embedding_blocks_for(path: Path, candidates: list[str]) -> list[str]:
+    """The PB-04 embedding blocks a page must copy for the embedders it names in What you need."""
+    need = section_text(path, "What you need")
+    out = []
+    if BERT_EMBEDDERS.search(need):
+        out += [h for h in candidates if "BERT" in h]
+    if QWEN_EMBEDDERS.search(need):
+        out += [h for h in candidates if "Qwen3" in h]
+    return out
+
+
+def test_embedding_blocks_split_by_family():
+    blocks = pb04_flag_blocks()
+    bert = next(h for h in blocks if h.startswith("# Embedding") and "BERT" in h)
+    qwen = next(h for h in blocks if h.startswith("# Embedding") and "Qwen3" in h)
+    assert not any("--convert" in line for line in blocks[bert]), blocks[bert]
+    assert any("--convert embed" in line for line in blocks[qwen]), blocks[qwen]
+    site_log = REPO_ROOT / "catalog/ideas/site-log-reduction/README.md"
+    code = page_code(site_log)
+    assert bert in code and "--convert embed" not in code
 
 
 @PAGES

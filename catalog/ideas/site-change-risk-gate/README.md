@@ -144,14 +144,14 @@ The action layer holds the change and writes the audit record with the site stat
 - [ ] Components: one product for each role in the components table
 - [ ] Integrations: read-only site state tools; the change system (SMO or EMS, ZTP or TALM policy) receives hold or proceed as action requests through the action layer
 - [ ] Write path: `submit_action_request` is the agent's only write tool, and only the job templates that release or hold a change hold write credentials
-- [ ] Prerequisites: a cell-site single-node OpenShift server with spare non-real-time cores, as [Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu) sets out, and the CPU image of Red Hat AI Inference, `vllm-cpu-rhel9`
+- [ ] Prerequisites: a cell-site single-node OpenShift server with isolated cores the vDU does not use, as [Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu) sets out, and the CPU image of Red Hat AI Inference, `vllm-cpu-rhel9`
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states; this recipe runs it on the CPU image instead, which the card doesn't name, so pass the Decision CPU check before it serves traffic
 - [ ] Decision CPU check: start from the CPU settings the [vLLM Gemma 4 recipe](https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html) lists for the base Gemma 4 26B-A4B model, which cover neither the 4-bit build nor the Red Hat image; then check the shipped W4A16 build on the CPU image, or make a W8A8 or an AWQ or GPTQ W4A16 build with LLM Compressor, and evaluate it on the same gates
 - [ ] Agent identity: a workload identity bound to the read roles and `submit_action_request` only, as PB-08 sets out
 - [ ] Data: recorded past changes with their outcomes, and a gate set weighted toward non-ACT cases
 - [ ] Traces: site-state summaries, gate decisions, approvals, and holds, as PB-09 sets out
 
-CPU serving settings: run the Decision slot only on the spare non-real-time cores for AI, never on the isolated cores the vDU pins. Set `VLLM_CPU_OMP_THREADS_BIND` to that core list, and cap the KV cache with `--kv-cache-memory-bytes` so weights and KV cache stay inside the system memory set aside for AI, as [PB-04 Key settings per setup](../../../platform/serving-routing-placement/README.md#key-settings-per-setup) sets out.
+CPU serving settings: run the Decision slot as a Guaranteed pod on isolated cores the vDU does not use, never on the cores the vDU pins. Set `VLLM_CPU_OMP_THREADS_BIND` to that core list, and cap the KV cache with `--kv-cache-memory-bytes` so weights and KV cache stay inside the system memory set aside for AI, as [PB-04 Key settings per setup](../../../platform/serving-routing-placement/README.md#key-settings-per-setup) sets out.
 
 | Component role | Red Hat product used |
 |---|---|

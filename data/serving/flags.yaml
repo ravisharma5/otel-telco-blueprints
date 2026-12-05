@@ -72,7 +72,7 @@ per_slot:
         trailing_comment: "endpoints /classify, /v1/score, /rerank"
         pad_to: 43
   - id: embedding
-    comment: "Embedding"
+    comment: "Embedding, 0.6B and 8B (Qwen3 base)"
     roles: [embedding]
     sources:
       - https://docs.vllm.ai/en/latest/models/pooling_models/
@@ -83,7 +83,20 @@ per_slot:
             why: "Runs the model as a pooling model that returns vectors, not generated text."
           - flag: "--convert"
             value: "embed"
-            why: "Serves embeddings from the model's pooled output."
+            why: "Serves embeddings from the pooled output of a model built on a generative base."
+        continue: false
+        trailing_comment: "endpoint /v1/embeddings"
+        pad_to: 43
+  - id: embedding-bert
+    comment: "Embedding, 22M to 335M (BERT family; no --convert)"
+    roles: [embedding]
+    sources:
+      - https://docs.vllm.ai/en/latest/models/pooling_models/
+    lines:
+      - args:
+          - flag: "--runner"
+            value: "pooling"
+            why: "Runs a native embedding model in pooling mode; vLLM reads the pooling method from the model's own configuration, so no conversion flag is needed."
         continue: false
         trailing_comment: "endpoint /v1/embeddings"
         pad_to: 43
@@ -122,8 +135,8 @@ per_slot:
 per_setup:
   - setup: far-edge-xeon6-cpu
     setting: "Cores for AI"
-    value: "<spare non-real-time cores>"
-    why: "AI never runs on the isolated cores the vDU pins for real-time work, and the reserved housekeeping cores stay with the platform pods, so plan spare cores for AI when you split the CPUs."
+    value: "<isolated cores the vDU does not use>"
+    why: "AI runs as Guaranteed pods with exclusive CPUs from the isolated pool, never on the cores the vDU pins for real-time work, and the reserved housekeeping cores stay with the platform pods, so set aside isolated cores for AI when you plan the CPU split."
     when_batch: null
     when_roles: [embedding, reranker, classification, llm-small, decision]
     source: "https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/scalability_and_performance/telco-ran-du-ref-design-specs"

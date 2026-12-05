@@ -176,8 +176,8 @@ The flow has no LLM, no agent, and no decision gate.
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot).
 
 ```text
-# Embedding
---runner pooling --convert embed           # endpoint /v1/embeddings
+# Embedding, 22M to 335M (BERT family; no --convert)
+--runner pooling                           # endpoint /v1/embeddings
 ```
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.

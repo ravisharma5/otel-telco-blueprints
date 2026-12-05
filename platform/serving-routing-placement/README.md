@@ -135,8 +135,10 @@ These failures are silent: the endpoint answers, but the output or the build is 
 --revision <sha> --max-logprobs 64 --enable-prefix-caching --max-model-len 16384
 # Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)
 --runner pooling --convert classify        # endpoints /classify, /v1/score, /rerank
-# Embedding
+# Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
+# Embedding, 22M to 335M (BERT family; no --convert)
+--runner pooling                           # endpoint /v1/embeddings
 # Static LoRA only (never runtime hot-load)
 --enable-lora --lora-modules <name>=<path> --max-loras <n> --max-lora-rank <r>
 ```
@@ -171,7 +173,7 @@ These settings come on top of the key flags per slot; values in angle brackets a
 
 | Setup | Setting | Value | Why |
 |---|---|---|---|
-| Far edge, Intel Xeon 6 (Granite Rapids), CPU only | Cores for AI | `<spare non-real-time cores>` | AI never runs on the isolated cores the vDU pins for real-time work, and the reserved housekeeping cores stay with the platform pods, so plan spare cores for AI when you split the CPUs. |
+| Far edge, Intel Xeon 6 (Granite Rapids), CPU only | Cores for AI | `<isolated cores the vDU does not use>` | AI runs as Guaranteed pods with exclusive CPUs from the isolated pool, never on the cores the vDU pins for real-time work, and the reserved housekeeping cores stay with the platform pods, so set aside isolated cores for AI when you plan the CPU split. |
 | Far edge, Intel Xeon 6 (Granite Rapids), CPU only | VLLM_CPU_OMP_THREADS_BIND | `<CPU id list of those cores>` | Binds the vLLM threads to those cores; the default auto binding uses the cores of each NUMA node instead. |
 | Far edge, Intel Xeon 6 (Granite Rapids), CPU only | `--kv-cache-memory-bytes` | `<bytes for the KV cache>` | Caps KV cache memory, so weights plus KV cache stay inside the memory set aside for AI; it replaces the older VLLM_CPU_KVCACHE_SPACE setting. |
 | Far edge, Intel Xeon 6 (Granite Rapids), CPU only | System memory set aside for AI | `<GB you set aside>` | The CPU fit compares the far-edge slot weights with this; a worker whose weights and KV cache exceed its NUMA node's memory is killed. |

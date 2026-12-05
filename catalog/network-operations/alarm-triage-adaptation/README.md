@@ -128,7 +128,7 @@ Train only when every row holds. The parameters belong to [PB-03](../../../platf
 
 The Classification card's head predicts eight root-cause classes from the synthetic TeleLogs drive-test dataset, not your alarm causes. Retrain the Classification head on your own alarm taxonomy, as a full fine-tune of a small head, and gate it on the Classification per-class recall floor with a temporal holdout and on the Classification other-or-abstain recall floor. The Decision card publishes quantized weights only, so the model owner confirms an adaptation path with the card before training the Decision slot.
 
-Site option: at a cell site whose single-node OpenShift server has spare non-real-time cores, Classification can run on CPU and label site events, so the site sends structured incidents upstream instead of raw lines. AI stays off the cores the vDU pins, as [Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu) sets out. Regional triage stays the default.
+Site option: at a cell site whose single-node OpenShift server has isolated cores the vDU does not use, Classification can run on CPU and label site events, so the site sends structured incidents upstream instead of raw lines, as [Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu) sets out. Regional triage stays the default.
 
 ### Slots and checkpoints
 
@@ -182,7 +182,7 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 --revision <sha> --max-logprobs 64 --enable-prefix-caching --max-model-len 16384
 # Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)
 --runner pooling --convert classify        # endpoints /classify, /v1/score, /rerank
-# Embedding
+# Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 # Static LoRA only (never runtime hot-load)
 --enable-lora --lora-modules <name>=<path> --max-loras <n> --max-lora-rank <r>

@@ -89,7 +89,7 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 --limit-mm-per-prompt '{"image": 0, "audio": 0}'
 # Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)
 --runner pooling --convert classify        # endpoints /classify, /v1/score, /rerank
-# Embedding
+# Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 ```
 

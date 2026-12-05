@@ -319,7 +319,8 @@ def test_change_gate_cpu_check():
     for line in pb04_flag_blocks()[header]:
         assert line in code, line
     prose = _flat(_no_fences(need))
-    assert re.search(r"(?i)non-real-time cores", prose) and "isolated" in prose
+    assert re.search(r"(?i)isolated cores the vDU does not use", prose)
+    assert not re.search(r"(?i)non-real-time cores", prose)
     for token in ("`VLLM_CPU_OMP_THREADS_BIND`", "`--kv-cache-memory-bytes`"):
         assert token in prose, token
     assert re.search(r"(?i)memory set aside for AI", prose)

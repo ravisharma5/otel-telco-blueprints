@@ -245,7 +245,7 @@ The gate takes exp(logprob) for each letter, and a label mass below the floor or
 | Core fault taxonomy, SME-labelled incidents, and the retrained Classification head | Build | SME |
 | Golden set, gate set, policy ceilings, and the Safety pass rule | Build | Risk owner |
 | Inference engine for the six slots, each pinned by revision | Deploy | Red Hat AI Inference (vLLM) |
-| MCP gateway with an authorization policy per tool | Deploy | MCP gateway with Kuadrant `AuthPolicy` |
+| MCP gateway with an authorization policy per tool | Deploy | MCP gateway in Red Hat Connectivity Link, with an `AuthPolicy` per tool |
 | Rulebook with a `webhook` or `kafka` source | Deploy | Event-Driven Ansible |
 | Gate of record: a job template that calls the Decision slot with `uri`; the Automation Orchestrator workflow takes over once a test shows its failure branch ends in STOP | Deploy | Red Hat Ansible Automation Platform |
 | Network function log forwarding to the log store, recorded as a deviation | Deploy | Red Hat OpenShift Logging; log store your choice |
@@ -287,7 +287,7 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 --revision <sha> --max-logprobs 64 --enable-prefix-caching --max-model-len 16384
 # Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)
 --runner pooling --convert classify        # endpoints /classify, /v1/score, /rerank
-# Embedding
+# Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 ```
 
@@ -394,6 +394,7 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 16 | A rulebook throttle with `once_within` and `group_by_attributes` acts on the first match and suppresses the rest until the window expires | project documentation | [Rulebook conditions](https://github.com/ansible/ansible-rulebook/blob/main/docs/conditions.rst) |
 | 17 | The Telco core reference design ships audit and infrastructure logs to a remote archive over Kafka and ships no workload logs | project documentation | [Telco core reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-core-rds.html) |
 | 18 | The MCP router sets the tool-name header, and an authorization policy allows or denies each tool, with a 403 on deny | project documentation | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
+| 19 | Red Hat Connectivity Link documents the MCP gateway, whose router writes a structured audit entry for every `tools/call` it handles | Red Hat guidance | [MCP gateway audit log](https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.5/html/observe/mcp-gateway-audit-trail-router-log) |
 
 ## Deploy and verify
 
