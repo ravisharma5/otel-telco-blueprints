@@ -288,10 +288,10 @@ def test_cnf_rollback_design():
     section = h3_text(how(), "On a failed post-check")
     assert FAILED_LEAD in _flat(section)
     rows = table_rows(section)[1:]
-    prefixes = ("Rollback", "Escalate", "Safety abstains", "STOP")
+    prefixes = ("Rollback", "Escalate", "Weak label", "STOP")
     assert len(rows) == 4 and all(r[0].startswith(p) for r, p in zip(rows, prefixes)), [r[0] for r in rows]
-    rollback, escalate, abstain, stop = rows
-    for r in (rollback, abstain):
+    rollback, escalate, weak, stop = rows
+    for r in (rollback, weak):
         assert "paired rollback job" in r[1], r
         assert r[2].startswith("None"), r
     assert re.search(r"(?i)hold the workload in place", escalate[1]), escalate

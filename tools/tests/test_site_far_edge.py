@@ -224,11 +224,12 @@ TMF_AN = "https://www.tmforum.org/wp-content/uploads/2019/05/22553-Autonomous-Ne
 CLOSED_LOOP_FOLDER = "https://github.com/ravisharma5/otel-telco-blueprints-impl/tree/main/closed-loop-incident-handling"
 CODE_FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.M | re.S)
 EXPECTED_H2 = [
-    "Problem and value", "How it works", "What you need",
+    "Problem and value", "How it works", "Data path and build", "What you need",
     "Governance", "Sources", "Deploy and verify", "Limitations",
 ]
-# Idea pages close with the generated Contribute section.
-IDEA_H2 = EXPECTED_H2 + ["Contribute"]
+# Idea pages close with the generated Contribute section. The site change-risk
+# gate gets its Data path and build section in the next roll-out step.
+IDEA_H2 = [h for h in EXPECTED_H2 if h != "Data path and build"] + ["Contribute"]
 
 
 def _flat(text: str) -> str:
