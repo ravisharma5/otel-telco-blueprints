@@ -6,7 +6,7 @@ clarity_reviewed: "2026-11-20"
 
 # Ideas
 
-These are exploration ideas for operators to try, test, and contribute back. They aren't recipes. Each page says why it's an idea and what would promote it to the front page.
+These are exploration ideas for operators to try, test, and contribute back. They aren't recipes. Each page closes with a Contribute section that says why it's an idea and what would promote it to the front page.
 
 Each idea keeps its full page. The earlier catalog, with every entry as it stood before this change, is kept at the [catalog-30-2026-11 tag](https://github.com/ravisharma5/otel-telco-blueprints/tree/catalog-30-2026-11).
 
@@ -28,4 +28,4 @@ Each idea keeps its full page. The earlier catalog, with every entry as it stood
 
 ## Promote an idea
 
-To move an idea back to the front page, open a pull request that addresses the checklist on its page. The pull request must pass lint and the clarity review.
+To move an idea back to the front page, open a pull request that addresses the checklist in the Contribute section of its page. The pull request must pass lint and the clarity review.

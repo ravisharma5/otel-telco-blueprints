@@ -45,18 +45,6 @@ placement:
 
 # Adaptation ladder on alarm and root-cause triage
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Runs triage on RAN and transport alarms and recommends fixes for approval. Starts with retrieval and skills only, and earns a LoRA adapter only when evaluation shows a measured gap. Depends on the acceptance gates and a model registry that binds each adapter to its base revision. |
-| Problem | Alarm storms bury the root cause, and engineers label the same patterns by hand; the KPI is mean time to identify |
-| Audience | Model owners, operations engineers, approvers, and risk owners who run alarm triage |
-| OTel slots | `classification`: labels the likely cause; `llm`: the triage agent and the LoRA target; `safety`: checks the evidence behind a finding; `decision`: the gate label; `embedding` and `reranker`: retrieval |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional for triage by default; optionally far edge, for Classification on CPU; core for data generation, training, and evaluation |
-| Agent-school courses | 101, 401, 402, and 403 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 A site power event can raise dozens of RAN and transport alarms, and engineers sort them by hand to find the one cause.
@@ -152,7 +140,7 @@ The agent then proposes restarting the NG interface in `req-5520-1`. Fixes are a
 ## What you need
 
 - [ ] Models: the six slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-03](../../../platform/adaptation/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
+- [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-03](../../../platform/adaptation/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
 - [ ] Components: one product for each role in the components table
 - [ ] Data: corpora with usage rights, your alarm taxonomy, and replayed tapes with SME labels
 - [ ] Teacher: an open teacher served on site, with its licence chain recorded
@@ -210,16 +198,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Vocabulary and report examples, only after a measured gap | RAN; Transport and IP | LoRA training data | Model owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [Transport and IP](../../../platform/bring-your-own-data/README.md#domain-transport-and-ip) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads alarms and runbooks through read tools; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ## Governance
 
@@ -287,14 +265,14 @@ Apply these settings in order. No fix ever gets an outcome higher than REVIEW.
 9. Serve the adapter statically, pinned by digest, from object storage.
 10. On every new base revision, retrain and re-gate each adapter before it serves.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| The skills-only gap is at least the training minimum | Minimum measured gap to train | Risk owner |
-| Training data holds enough cases that change nothing | Minimum share of non-ACT training cases | Model owner |
-| Each class in your taxonomy meets its recall floor on a temporal holdout | Classification per-class recall floor | Risk owner |
-| Incidents outside the taxonomy land in other or abstain | Classification other-or-abstain recall floor | Risk owner |
-| The adapter is no worse than the skills-only baseline on every other item | Non-inferiority margin | Risk owner |
-| ACT labels on fix proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| The skills-only gap is at least the training minimum | Minimum measured gap to train |
+| Training data holds enough cases that change nothing | Minimum share of non-ACT training cases |
+| Each class in your taxonomy meets its recall floor on a temporal holdout | Classification per-class recall floor |
+| Incidents outside the taxonomy land in other or abstain | Classification other-or-abstain recall floor |
+| The adapter is no worse than the skills-only baseline on every other item | Non-inferiority margin |
+| ACT labels on fix proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 
 - Agent-school: 101 builds the NOC assistant loop, 401 governs skills and capability manifests, 402 builds the knowledge service, and 403 tunes OTel with SDG Hub data and OSFT; it does not cover LoRA. All four are in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [adaptation ladder](../../../architecture/adaptation-ladder.md) for the rungs and the adaptation loop

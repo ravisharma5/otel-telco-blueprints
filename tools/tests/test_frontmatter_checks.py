@@ -45,6 +45,7 @@ def glance_table(labels, values=None):
 
 
 AS001_SENTENCE = "None: no agent-school course covers this use case yet"
+UC_AS001_SENTENCE = "no agent-school course covers this use case yet"
 COURSES_FILE = REPO_ROOT / "tools/bplint/agent-school-courses.yaml"
 UC_CARD = {
     "goal": "incidents",
@@ -107,12 +108,12 @@ DATA_PATH_BODY = """### Source and feed
 - An engineer approves every label.
 - No label closes an alarm.
 
-### Build versus deploy
+### Components and what you build
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| Replay set and prompts | Build | Your team |
-| Model serving | Deploy | Demo runtime |"""
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Replay set and prompts | Build | Your lab | Checks the triage labels; your team owns them |
+| Demo runtime | Deploy | Regional site | Serves the model |"""
 
 
 def use_case_fm(**overrides):
@@ -162,16 +163,19 @@ def platform_fm(**overrides):
     return fm
 
 
+UC_DEPLOY_VERIFY = "Link the how-to steps.\n\n- Agent-school: 301 (fictional link target)"
+
+
 def use_case_sections():
+    """Use-case sections in budget order; use-case pages have no At a glance."""
     return {
-        "At a glance": glance_table(UC_AT_A_GLANCE, UC_GLANCE_VALUES),
         "Problem and value": "One line about the problem.",
         "How it works": "1. Step one\n2. Step two",
         "Data path and build": DATA_PATH_BODY,
         "What you need": "- A model slot\n- A platform blueprint",
         "Governance": "| Control | Owner |\n|---|---|\n| Approval | NOC |",
         "Sources": SOURCES_HEADER + "\n" + SOURCES_ROW,
-        "Deploy and verify": "Link the how-to steps.",
+        "Deploy and verify": UC_DEPLOY_VERIFY,
         "Limitations": "- One limitation",
     }
 
@@ -487,9 +491,20 @@ def test_lora_data_only_with_lora_if_gap(tmp_path):
 # ---- SB001 ----------------------------------------------------------------
 
 
+SANDBOX_SUB = "\n\n### Sandbox\n\n<!-- generated:sandbox start -->\n<!-- generated:sandbox end -->"
+
+
+def sandbox_sections(fit):
+    """use_case_sections with the Sandbox subsection in What you need when the fit is not none (SB002)."""
+    secs = use_case_sections()
+    if fit != "none":
+        secs["What you need"] += SANDBOX_SUB
+    return secs
+
+
 def sb001(tmp_path, fm):
     """The SB001 messages joined; every finding must be SB001."""
-    findings = lint(tmp_path, render(fm, use_case_sections()))
+    findings = lint(tmp_path, render(fm, sandbox_sections(fm["sandbox"]["fit"])))
     assert findings and set(codes(findings)) == {"SB001"}, [f"{f.code} {f.message}" for f in findings]
     return " | ".join(f.message for f in findings)
 
@@ -518,7 +533,22 @@ def test_inform_cannot_be_whole_agent(tmp_path):
 
 @pytest.mark.parametrize("fit", ["none", "execution", "whole-agent"])
 def test_recommend_with_approval_takes_any_fit(tmp_path, fit):
-    assert lint(tmp_path, render(use_case_fm(sandbox=_sb(fit)), use_case_sections())) == []
+    assert lint(tmp_path, render(use_case_fm(sandbox=_sb(fit)), sandbox_sections(fit))) == []
+
+
+@pytest.mark.parametrize("fit", ["execution", "whole-agent"])
+def test_missing_sandbox_subsection_is_sb002(tmp_path, fit):
+    findings = lint(tmp_path, render(use_case_fm(sandbox=_sb(fit)), use_case_sections()))
+    assert codes(findings) == ["SB002"]
+    assert "needs a '### Sandbox' subsection" in findings[0].message
+
+
+def test_sandbox_subsection_with_fit_none_is_sb002(tmp_path):
+    secs = use_case_sections()
+    secs["What you need"] += SANDBOX_SUB
+    findings = lint(tmp_path, render(use_case_fm(sandbox=_sb("none")), secs))
+    assert codes(findings) == ["SB002"]
+    assert "must not have a '### Sandbox' subsection" in findings[0].message
 
 
 def test_sb001_finding_from_the_linter(tmp_path):
@@ -536,37 +566,59 @@ def test_sandbox_why_word_limit_message(tmp_path):
 # ---- AS001 / AS002 --------------------------------------------------------
 
 
-def _glance_with_courses(cell):
+def _deploy_with_courses(bullet):
     secs = use_case_sections()
-    secs["At a glance"] = glance_table(UC_AT_A_GLANCE, {**UC_GLANCE_VALUES, "Agent-school courses": cell})
+    secs["Deploy and verify"] = "Link the how-to steps." + (f"\n\n- Agent-school: {bullet}" if bullet is not None else "")
     return secs
 
 
 def test_empty_agent_school_without_sentence_is_as001(tmp_path):
-    findings = lint(tmp_path, render(use_case_fm(agent_school=[]), _glance_with_courses("None")))
+    findings = lint(tmp_path, render(use_case_fm(agent_school=[]), _deploy_with_courses("none")))
     assert codes(findings) == ["AS001"]
-    assert AS001_SENTENCE in findings[0].message
+    assert UC_AS001_SENTENCE in findings[0].message
 
 
 def test_empty_agent_school_with_sentence_passes(tmp_path):
-    cell = f"{AS001_SENTENCE}; see the [agent-school roadmap](https://example.com/RoadMap.md)"
-    assert lint(tmp_path, render(use_case_fm(agent_school=[]), _glance_with_courses(cell))) == []
+    bullet = f"{UC_AS001_SENTENCE}, in the [agent-school roadmap](https://example.com/RoadMap.md)"
+    assert lint(tmp_path, render(use_case_fm(agent_school=[]), _deploy_with_courses(bullet))) == []
+
+
+def test_missing_agent_school_bullet_is_as001(tmp_path):
+    findings = lint(tmp_path, render(use_case_fm(), _deploy_with_courses(None)))
+    assert codes(findings) == ["AS001"]
+    assert "Deploy and verify" in findings[0].message
+
+
+def test_agent_school_bullet_missing_a_course_is_as001(tmp_path):
+    findings = lint(tmp_path, render(use_case_fm(agent_school=[301, 401]), _deploy_with_courses("301 builds the loop")))
+    assert codes(findings) == ["AS001"]
+    assert "401" in findings[0].message
+
+
+def test_platform_empty_agent_school_still_reads_at_a_glance(tmp_path):
+    secs = platform_sections()
+    secs["At a glance"] = glance_table(PB_AT_A_GLANCE, {**PB_GLANCE_VALUES, "Agent-school courses": "None"})
+    findings = lint(tmp_path, render(platform_fm(agent_school=[]), secs))
+    assert codes(findings) == ["AS001"]
+    assert AS001_SENTENCE in findings[0].message
+    secs["At a glance"] = glance_table(PB_AT_A_GLANCE, {**PB_GLANCE_VALUES, "Agent-school courses": AS001_SENTENCE})
+    assert lint(tmp_path, render(platform_fm(agent_school=[]), secs)) == []
 
 
 def test_unknown_agent_school_course_is_as002(tmp_path):
-    findings = lint(tmp_path, render(use_case_fm(agent_school=[405]), use_case_sections()))
+    findings = lint(tmp_path, render(use_case_fm(agent_school=[405]), _deploy_with_courses("405")))
     assert codes(findings) == ["AS002"]
     assert "405" in findings[0].message
 
 
 def test_known_agent_school_course_passes(tmp_path):
-    assert lint(tmp_path, render(use_case_fm(agent_school=[401]), use_case_sections())) == []
+    assert lint(tmp_path, render(use_case_fm(agent_school=[401]), _deploy_with_courses("401 governs skills"))) == []
 
 
 @pytest.mark.parametrize("alias", [404])
 def test_retired_agent_school_alias_is_as002(tmp_path, alias):
     """Retired ballot aliases (401 to 404 with old meanings) only pass when the number is a real course."""
-    assert codes(lint(tmp_path, render(use_case_fm(agent_school=[alias]), use_case_sections()))) == ["AS002"]
+    assert codes(lint(tmp_path, render(use_case_fm(agent_school=[alias]), _deploy_with_courses(str(alias))))) == ["AS002"]
 
 
 def test_unknown_agent_school_course_on_platform_is_as002(tmp_path):
@@ -587,11 +639,17 @@ def test_courses_file_pinned():
 IDEA = {"why": "Kept as an idea until an operator trial shows the gate works", "promote": ["A public trial"]}
 IDEA_PATH = "catalog/ideas/widget/README.md"
 FRONT_PATH = "catalog/security/widget/README.md"
+IDEA_BLOCK = "<!-- generated:idea start -->\n\n> Banner.\n\n<!-- generated:idea end -->"
+
+
+def idea_sections():
+    """use_case_sections plus the closing Contribute section an idea page carries."""
+    return {**use_case_sections(), "Contribute": IDEA_BLOCK}
 
 
 def test_idea_page_with_idea_object_passes(tmp_path):
-    findings = lint(tmp_path, render(use_case_fm(idea=IDEA), use_case_sections()), name=IDEA_PATH)
-    assert codes(findings, "IDEA001") == []
+    findings = lint(tmp_path, render(use_case_fm(idea=IDEA), idea_sections()), name=IDEA_PATH)
+    assert codes(findings) == []
 
 
 def test_idea_folder_page_without_idea_object_is_idea001(tmp_path):
@@ -601,7 +659,7 @@ def test_idea_folder_page_without_idea_object_is_idea001(tmp_path):
 
 
 def test_idea_object_outside_idea_folder_is_idea001(tmp_path):
-    text = render(use_case_fm(idea=IDEA), use_case_sections())
+    text = render(use_case_fm(idea=IDEA), idea_sections())
     findings = lint(tmp_path, text, name=FRONT_PATH)
     assert codes(findings) == ["IDEA001"]
     assert "only under catalog/ideas/" in findings[0].message
@@ -609,8 +667,8 @@ def test_idea_object_outside_idea_folder_is_idea001(tmp_path):
 
 
 def test_flagship_idea_page_is_idea001(tmp_path):
-    findings = lint(tmp_path, render(use_case_fm(idea=IDEA, flagship=True), use_case_sections()), name=IDEA_PATH)
-    assert codes(findings, "IDEA001") == ["IDEA001"]
+    findings = lint(tmp_path, render(use_case_fm(idea=IDEA, flagship=True), idea_sections()), name=IDEA_PATH)
+    assert codes(findings) == ["IDEA001"]
     assert "cannot be a flagship" in findings[0].message
 
 

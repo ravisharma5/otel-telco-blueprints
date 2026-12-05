@@ -47,31 +47,6 @@ idea:
 
 # Site change-risk gate
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** Rules cover most pre-change checks, and the 26B Decision model has no measured fit on cell-site CPU beside a vDU.
-
-**What would promote it:**
-
-- [ ] Measured CPU fit and latency on a DU server under vDU load
-- [ ] Evidence that the model adds value over rule-based pre-checks
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Checks live site state before a change lands on a cell site and holds risky changes. Acts within policy only on low-risk change types, once that stage is earned; OS and firmware upgrades always need approval. Depends on the Decision slot on CPU at the site and the Decision gate. |
-| Problem | Changes land on busy or degraded cell sites and fail; the KPI is the failed-change rate |
-| Audience | Change managers, approvers, and risk owners for cell-site changes |
-| OTel slots | `decision`: the gate label for each pending change |
-| Autonomy ceiling | Act within policy, for low-risk change types only |
-| Placement tier | Far edge: the Decision slot on CPU on the cell-site single-node OpenShift server; no model at the regional site or core |
-| Agent-school courses | 301 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Changes cause outages and truck rolls when they land on a busy or degraded cell site, whether an SMO or EMS operation, a ZTP or TALM policy, or an OS or firmware upgrade.
@@ -273,13 +248,13 @@ Apply these settings in order. Every change class starts at the shadow stage, an
 4. Have each owner load the parameters from Governance, with every class at the shadow stage in the stage register.
 5. Run PB-02 operator offline acceptance on replayed past changes with stateful mocks, with the false-ACT method for the Decision slot, then promote through the PB-06 stage register.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Shadow outcomes match what people did on past changes | Shadow agreement floor | Risk owner |
-| ACT labels on changes whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
-| The act stage runs alone only when the calibrated ACT probability clears its floor | Minimum ACT probability for the act stage | Risk owner |
-| Only listed change types ever reach ACT | Change types eligible for ACT | Risk owner |
-| Human overrides stay below the ceiling during the canary | Override rate ceiling | Business owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Shadow outcomes match what people did on past changes | Shadow agreement floor |
+| ACT labels on changes whose ground truth is not ACT stay within budget | Decision false-ACT budget |
+| The act stage runs alone only when the calibrated ACT probability clears its floor | Minimum ACT probability for the act stage |
+| Only listed change types ever reach ACT | Change types eligible for ACT |
+| Human overrides stay below the ceiling during the canary | Override rate ceiling |
 
 - Agent-school: 301 adds an approval gate to a closed loop, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Reference implementation: the gate pattern this recipe reuses runs end to end in the [closed-loop offline quickstart](https://github.com/ravisharma5/otel-telco-blueprints-impl/tree/main/closed-loop-incident-handling), which replays incidents, not changes
@@ -294,3 +269,18 @@ Apply these settings in order. Every change class starts at the shadow stage, an
 - The shipped Decision build must pass the CPU check, or you make and evaluate your own build.
 - OTel quality claims cover English only, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit#limitations-and-responsible-use) states.
 - The AI Act class is your legal team's call, recorded in the [classification record](../../../platform/compliance-operating-model/README.md).
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** Rules cover most pre-change checks, and the 26B Decision model has no measured fit on cell-site CPU beside a vDU.
+
+**What would promote it:**
+
+- [ ] Measured CPU fit and latency on a DU server under vDU load
+- [ ] Evidence that the model adds value over rule-based pre-checks
+
+<!-- generated:idea end -->

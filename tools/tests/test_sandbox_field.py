@@ -11,7 +11,8 @@ top of the PB-08 base controls:
   path, so the agent itself runs in the sandbox
 
 These tests derive the fit from the page text and fail when the field
-disagrees. They scan only How it works, What you need, and Limitations, after
+disagrees. The generated "### Sandbox" subsection appears only when a sandbox
+applies: pages with fit none have none, every other page has exactly one. They scan only How it works, What you need, and Limitations, after
 removing URLs, code fences, generated blocks, and the What you must add table.
 """
 
@@ -36,6 +37,16 @@ from tools.tests.test_reference_pages import body, front_matter
 from tools.tests.test_use_case_pages import _id, _raw_section, page_key, use_case_pages
 
 PAGES = pytest.mark.parametrize("path", use_case_pages(), ids=_id)
+SANDBOX_PAGES = pytest.mark.parametrize(
+    "path",
+    [p for p in use_case_pages() if ((front_matter(p) or {}).get("sandbox") or {}).get("fit") != "none"],
+    ids=_id,
+)
+NONE_PAGES = pytest.mark.parametrize(
+    "path",
+    [p for p in use_case_pages() if ((front_matter(p) or {}).get("sandbox") or {}).get("fit") == "none"],
+    ids=_id,
+)
 
 # Runtime verbs from the execution principle: code or binaries run against live
 # gear, or raw bytes and attacker-shapeable files parsed.
@@ -218,7 +229,14 @@ def _need(path) -> str:
     return _raw_section(body(path), "What you need") or ""
 
 
-@PAGES
+@NONE_PAGES
+def test_fit_none_page_has_no_sandbox_block(path):
+    text = body(path)
+    assert not SANDBOX_H3.search(text), "fit none: no '### Sandbox' subsection"
+    assert "<!-- generated:sandbox start -->" not in text and "<!-- generated:sandbox end -->" not in text
+
+
+@SANDBOX_PAGES
 def test_every_page_has_the_sandbox_block(path):
     need = _need(path)
     heads = list(SANDBOX_H3.finditer(need))
@@ -254,7 +272,7 @@ def test_sandbox_blocks_current():
     assert target.group(1).index("render_bring") < target.group(1).index("render_sandbox")
 
 
-@PAGES
+@SANDBOX_PAGES
 def test_sandbox_block_matches_field(path):
     sb = _sandbox(path)
     m = BLOCK.search(body(path))
@@ -267,7 +285,7 @@ def test_sandbox_block_matches_field(path):
     assert f"]({PB08_PAGE_LINK})" in cells[2]
 
 
-@PAGES
+@SANDBOX_PAGES
 def test_sandbox_block_adds_no_prose_words(path):
     from tools.bplint.markdown import parse_doc
 
@@ -286,3 +304,14 @@ def test_every_page_lists_pb08(path):
     listed = (front_matter(path) or {}).get("platform_blueprints") or []
     assert "PB-08" in listed
     assert listed == sorted(listed)
+
+
+def test_render_skips_fit_none_and_rejects_its_markers():
+    from tools.site.render_sandbox import render
+
+    head = '---\ntype: "use-case"\nsandbox:\n  fit: "none"\n  why: "Reads only; runs no code"\n---\n\n# Page\n\n## What you need\n\nText.\n'
+    assert render(head) == head
+    with pytest.raises(SystemExit, match="fit 'none'"):
+        render(head + "\n### Sandbox\n\n<!-- generated:sandbox start -->\n<!-- generated:sandbox end -->\n")
+    filled = render(head.replace('"none"', '"execution"') + "\n### Sandbox\n\n<!-- generated:sandbox start -->\n<!-- generated:sandbox end -->\n")
+    assert FIT_PAGE_TEXT["execution"] in filled

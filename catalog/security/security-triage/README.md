@@ -43,18 +43,6 @@ placement:
 
 # Security alert triage
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Triages alerts from your security detectors, labels each one with your alert taxonomy, and proposes containment to a human approver. Never detects threats or contains them itself. Depends on independently checked detectors, labelled alerts from your network, and a retrained Classification head. |
-| Problem | Security analysts face more detector alerts than they can read, so real attacks wait in the queue; the KPI is time to triage an alert |
-| Audience | Security operations analysts, approvers, and risk owners |
-| OTel slots | `classification`: labels the alert class; `safety`: abstain on weak evidence; `decision`: the gate label; `llm`: writes the triage note |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Detectors raise more alerts on failed authentications, unusual registrations, and suspect radio reports than analysts can read.
@@ -120,16 +108,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 <!-- generated:what-you-bring end -->
 
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads alerts your detectors already raised; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
-
 ### What you must add
 
 | Gap | What you add | Source |
@@ -183,6 +161,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

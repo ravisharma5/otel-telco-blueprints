@@ -42,18 +42,6 @@ placement:
 
 # Revenue assurance triage
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Explains the cases your own fraud or revenue assurance model flags, and proposes a hold or an escalation for approval. Never scores a case itself. Depends on your detection model, called as a tool, and your billing records. |
-| Problem | Detection models flag more billing cases than analysts can explain by hand; the KPI is time to work a flagged case |
-| Audience | Revenue assurance teams, approvers, and risk owners |
-| OTel slots | `llm`: explains each case and drafts proposals; `safety`: abstain on weak evidence; `decision`: the gate label |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | 202 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Your fraud and revenue assurance models flag billing cases faster than analysts can gather the evidence behind each one.
@@ -69,7 +57,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the three slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), and compliance ([PB-10](../../../platform/compliance-operating-model/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Detection model: your own fraud or revenue assurance model scores every case and runs as a tool; the LLM explains its output and never computes a score
 - [ ] Integrations: read-only tools for the detection model and billing records through the MCP gateway, under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization)
@@ -115,16 +103,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Gate set of past cases your analysts labelled | OSS and BSS | Gate and action-layer policy | Risk owner | [OSS and BSS](../../../platform/bring-your-own-data/README.md#domain-oss-and-bss) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads cases your detection model flags; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -178,6 +156,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 202, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

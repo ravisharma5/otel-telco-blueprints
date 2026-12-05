@@ -42,18 +42,6 @@ placement:
 
 # RAN energy saving
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Gates the energy-saving windows your planner, SON, or vendor energy feature proposes for capacity booster cells. Checks each against its simulation, reports the result, and acts within policy only on booster cells, once that stage is earned; coverage cells always need approval. |
-| Problem | Cells stay fully active through low-traffic hours; the KPI is energy used per traffic volume, with service KPIs held |
-| Audience | Operations engineers, approvers, and risk owners who run RAN energy saving |
-| OTel slots | `llm`: writes the energy report; `safety`: checks each plan against its simulation; `decision`: the gate label |
-| Autonomy ceiling | Act within policy, for booster-cell windows only |
-| Placement tier | Regional for the gate and the plan check; core for the energy report |
-| Agent-school courses | 302 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Network energy use doesn't fall in step with traffic, so cells stay fully powered through quiet nights when few users need them.
@@ -252,15 +240,15 @@ Apply these settings in order. Every action class starts at the shadow stage, an
 5. Run PB-02 operator offline acceptance on replayed low-traffic nights with stateful mocks, with trajectory checks that the workflow simulates before it requests, and the false-ACT method for the Decision slot.
 6. Promote through the assist and recommend stages via the PB-06 stage register. Raise the booster-cell class to the act stage only after its Canary window, and keep the rollback job tested.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Shadow outcomes match what people did on past nights | Shadow agreement floor | Risk owner |
-| Every requested window has a simulation result attached, and no write leaves the allowed set | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) | SME |
-| Simulated service KPIs stay inside the band on every window sent | Service KPI guard band | Risk owner |
-| Windows below the saving floor are never proposed | Minimum simulated energy saving | Business owner |
-| ACT labels on windows whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
-| The act stage runs alone only when the calibrated ACT probability clears its floor | Minimum ACT probability for the act stage | Risk owner |
-| Human overrides stay below the ceiling during the canary | Override rate ceiling | Business owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Shadow outcomes match what people did on past nights | Shadow agreement floor |
+| Every requested window has a simulation result attached, and no write leaves the allowed set | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
+| Simulated service KPIs stay inside the band on every window sent | Service KPI guard band |
+| Windows below the saving floor are never proposed | Minimum simulated energy saving |
+| ACT labels on windows whose ground truth is not ACT stay within budget | Decision false-ACT budget |
+| The act stage runs alone only when the calibrated ACT probability clears its floor | Minimum ACT probability for the act stage |
+| Human overrides stay below the ceiling during the canary | Override rate ceiling |
 
 - Agent-school: 302 builds the energy optimizer, with simulate-before-act and a threshold gate in code, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) for labels and policy ceilings

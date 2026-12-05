@@ -1,12 +1,14 @@
 """Render the Sandbox block on every use-case page, and the PB-08 use-case list, from the sandbox field.
 
-Each catalog/*/*/README.md (the demo domain is skipped) holds one generated
-block under "### Sandbox" in What you need:
+Each catalog/*/*/README.md (the demo domain is skipped) whose sandbox fit is not
+"none" holds one generated block under "### Sandbox" in What you need:
 
     <!-- generated:sandbox start -->
     <!-- generated:sandbox end -->
 
-The block is a one-row table built from the page's `sandbox` field: the
+A page with fit "none" has no Sandbox subsection and no block: the subsection
+appears only when a sandbox applies, and a "none" page that still carries the
+markers stops the run. The block is a one-row table built from the page's `sandbox` field: the
 sandbox fit, the trigger on this page (the why line), and a link to the PB-08
 section "When a use case needs a sandbox".
 
@@ -130,8 +132,13 @@ def _replace(page_text: str, name: str, content: str, where: str) -> str:
 
 
 def render(page_text: str, where: str = "page") -> str:
-    """page_text with its sandbox block replaced by the render."""
-    return _replace(page_text, NAME, block(_front_matter(page_text, where), where), where)
+    """page_text with its sandbox block replaced by the render; unchanged for fit "none"."""
+    fm = _front_matter(page_text, where)
+    if _sandbox(fm, where)["fit"] == "none":
+        if _marker(NAME, "start").search(page_text) or _marker(NAME, "end").search(page_text):
+            _fail(f"{where}: sandbox fit 'none', so remove the '### Sandbox' subsection and its markers")
+        return page_text
+    return _replace(page_text, NAME, block(fm, where), where)
 
 
 def render_pb08(pb08_text: str, entries: list[tuple[dict, str]], where: str = "PB-08") -> str:

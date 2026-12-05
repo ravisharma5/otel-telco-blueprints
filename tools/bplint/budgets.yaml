@@ -1,7 +1,9 @@
 # Section order, at-a-glance labels, and size budgets for blueprint templates.
 # Tunable without code changes. Extra topics fold into existing sections; use-case
-# pages have page budgets; platform at-a-glance lists the top 3 decisions; there is
-# no weakest-status row, because components are named by role and Red Hat product.
+# pages have page budgets and no At a glance (they open with Problem and value);
+# platform at-a-glance lists the top 3 decisions; there is no weakest-status row,
+# because components are named by role and Red Hat product.
+# A section with `only: idea` applies to idea pages only and is unexpected elsewhere.
 # sources_section names the section that holds the Sources table
 # (schemas/sources-table.yaml) for that type.
 
@@ -75,28 +77,16 @@ types:
     # Every use-case page adds this for the Data path and build section.
     data_path_words: 250
     sources_section: "Sources"
-    at_a_glance_rows:
-      - One-liner
-      - Problem
-      - Audience
-      - OTel slots
-      - Autonomy ceiling
-      - Placement tier
-      - Agent-school courses
     # Entries (depth: entry) must fill these and may stub only the rest
     # (How it works, Deploy and verify). Recipes may stub nothing. This list
     # stays while entries are filled; it goes when every entry is filled.
     entry_required:
-      - At a glance
       - Problem and value
       - What you need
       - Governance
       - Sources
       - Limitations
     sections:
-      - title: At a glance
-        tables: 1
-        rows: 7
       - title: Problem and value
         lines: 5
       - title: How it works
@@ -120,6 +110,12 @@ types:
         bullets: 5          # related work links
       - title: Limitations
         bullets: 6
+      - title: Contribute
+        # Idea pages only: the generated banner, why it's an idea, and what would
+        # promote it (render_ideas), counted by idea_block_words.
+        only: idea
+        lines: 4
+        bullets: 4
 
   # Reference pages: principles and recipes. No Sources table, so no
   # sources_section key. Mermaid fences are code and are not counted.

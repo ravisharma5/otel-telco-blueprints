@@ -5,12 +5,17 @@ front-matter object (why, promote, optional merged_into). This tool writes two
 kinds of generated block:
 
     <!-- generated:ideas start -->   in catalog/ideas/index.md: one table row per idea
-    <!-- generated:idea start -->    on each idea page, directly after the H1:
-                                     the banner, why it's an idea, and what would promote it
+    <!-- generated:idea start -->    on each idea page, in the closing "## Contribute"
+                                     section: the banner, why it's an idea, and what
+                                     would promote it
 
-Only the text between a start and an end marker is replaced. An idea page with
-no idea markers gets them inserted after its H1. A duplicated marker stops the
-run. With no idea pages and no catalog/ideas/index.md, the run does nothing.
+The block matters only to someone preparing a contribution, so it closes the
+page instead of opening it. Only the text between a start and an end marker is
+replaced. An idea page with no idea markers gets a "## Contribute" section with
+the markers appended at the end of the page; a page whose markers sit outside a
+Contribute section (the old place, after the H1) has them moved there. A
+duplicated marker stops the run. With no idea pages and no
+catalog/ideas/index.md, the run does nothing.
 
 Usage:
     python -m tools.site.render_ideas          # rewrite every block
@@ -37,7 +42,8 @@ BANNER = (
     "> **Exploration idea, not a recipe.** Try it, test it, and contribute back. "
     "[How to promote an idea](../index.md#promote-an-idea)."
 )
-H1_RE = re.compile(r"^# .*\n", re.M)
+SECTION = "Contribute"
+SECTION_RE = re.compile(rf"^## {SECTION}[ \t]*$", re.M)
 
 
 def _fail(msg: str) -> None:
@@ -155,16 +161,36 @@ def _replace(text: str, name: str, content: str, where: str) -> str:
     return text[: start.end()] + content + text[end.start() :]
 
 
+def _block_span(text: str) -> re.Match[str] | None:
+    """The marker pair with its content and the blank lines after it, when exactly one pair exists."""
+    pat = re.compile(
+        rf"^<!-- generated:{PAGE_NAME} start -->[ \t]*\n.*?^<!-- generated:{PAGE_NAME} end -->[ \t]*\n\n*",
+        re.M | re.S,
+    )
+    one_pair = all(len(list(_marker(PAGE_NAME, edge).finditer(text))) == 1 for edge in ("start", "end"))
+    hits = list(pat.finditer(text))
+    return hits[0] if one_pair and len(hits) == 1 else None
+
+
 def render_page(text: str, block: str, where: str = "page") -> str:
-    """text with its idea block replaced; markers are inserted after the H1 when both are missing."""
-    if not _marker(PAGE_NAME, "start").search(text) and not _marker(PAGE_NAME, "end").search(text):
-        fm, body, _ = split_front_matter(text)
-        body_at = len(text) - len(body) if fm is not None else 0
-        h1 = H1_RE.search(text, body_at)
-        if h1 is None:
-            _fail(f"{where}: no H1 to place the idea block after")
-        insert = f"\n<!-- generated:{PAGE_NAME} start -->\n<!-- generated:{PAGE_NAME} end -->\n"
-        text = text[: h1.end()] + insert + text[h1.end() :]
+    """text with its idea block replaced in the closing Contribute section.
+
+    With no markers, a Contribute section holding them is appended. Markers outside
+    a Contribute section are moved into one at the end of the page.
+    """
+    has_start = bool(_marker(PAGE_NAME, "start").search(text))
+    has_end = bool(_marker(PAGE_NAME, "end").search(text))
+    section = SECTION_RE.search(text)
+    if has_start and has_end and section is None:
+        span = _block_span(text)
+        if span is not None:
+            text = text[: span.start()] + text[span.end() :]
+            has_start = has_end = False
+    if not has_start and not has_end:
+        if section is not None:
+            _fail(f"{where}: '## {SECTION}' has no idea markers")
+        insert = f"## {SECTION}\n\n<!-- generated:{PAGE_NAME} start -->\n<!-- generated:{PAGE_NAME} end -->\n"
+        text = text.rstrip("\n") + "\n\n" + insert
     return _replace(text, PAGE_NAME, block, where)
 
 

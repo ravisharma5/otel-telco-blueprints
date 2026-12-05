@@ -166,7 +166,11 @@ def schema_validator(name: str) -> Draft202012Validator:
 
 
 def section_titles(kind: str) -> list[str]:
-    return [s["title"] for s in BUDGETS["types"][kind]["sections"]]
+    """H2 titles a template carries: `only: idea` sections (Contribute) are generated on idea pages only."""
+    return [s["title"] for s in BUDGETS["types"][kind]["sections"] if s.get("only") != "idea"]
+
+
+TEMPLATE_SECTIONS = [s for s in BUDGETS["types"]["use-case"]["sections"] if s.get("only") != "idea"]
 
 
 def sources_section(kind: str) -> str:
@@ -204,7 +208,7 @@ def test_template_has_no_readiness_or_validation_wording(kind):
     assert not re.search(r"E-level|M-level|evidence|validat|not yet|honest", text, re.I)
 
 
-@pytest.mark.parametrize("kind", TEMPLATE_FILES)
+@pytest.mark.parametrize("kind", [k for k in TEMPLATE_FILES if BUDGETS["types"][k].get("at_a_glance_rows")])
 def test_template_at_a_glance_labels(kind):
     _, body = split_doc(TEMPLATE_FILES[kind])
     tbls = tables(section(body, "At a glance"))
@@ -245,7 +249,19 @@ def test_use_case_template_has_mermaid_slot_and_no_tier_field():
 USE_CASE_ACTION_HEADER = ["Action", "Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP)", "Approval", "AI Act class"]
 USE_CASE_PARAM_HEADER = ["Parameter", "What it controls", "Who sets it", "How to calibrate"]
 USE_CASE_RACI_HEADER = ["Activity", "Responsible", "Accountable", "Consulted", "Informed"]
-USE_CASE_VERIFY_HEADER = ["Check", "PB-02 gate or parameter", "Owner"]
+USE_CASE_VERIFY_HEADER = ["Check", "PB-02 gate or parameter"]
+BUILD_HEADER = ["Part", "Type", "Runs on", "What it does"]
+
+
+@pytest.mark.parametrize("path", [TEMPLATE_FILES["use-case"], TEMPLATES / "use-case-entry.md"], ids=lambda p: p.name)
+def test_use_case_templates_open_with_problem_and_value(path):
+    _, body = split_doc(path)
+    titles = [t for t, _ in sections(body)]
+    assert titles[0] == "Problem and value" and "At a glance" not in titles
+    problem = raw_section(body, "Problem and value")
+    paras = [p for p in re.split(r"\n\s*\n", re.sub(r"<!--.*?-->", "", problem, flags=re.S)) if p.strip()]
+    assert len(paras) == 2 and paras[0].startswith("<Problem") and paras[1].startswith("<Value"), paras
+    assert "Contribute" in path.read_text() and "### Sandbox" in path.read_text()
 NO_DEFAULT = "This page gives no default values."
 
 
@@ -272,7 +288,7 @@ def test_use_case_template_deploy_and_verify():
 def test_use_case_template_what_you_need_flags_and_decision():
     _, body = split_doc(TEMPLATE_FILES["use-case"])
     need = section(body, "What you need")
-    assert [tbl[0] for tbl in tables(need)] == [COMPONENT_HEADER]
+    assert [tbl[0] for tbl in tables(need)] == [], "components live in Components and what you build"
     assert any(t.type == "fence" and t.info.strip() == "text" for t in need)
     assert any(h.endswith("serving-routing-placement/README.md#key-flags-per-slot") for h in links(body_of(need)))
     assert any(t.type == "inline" and t.content.startswith("[ ] Decision engine:") for t in need)
@@ -297,7 +313,9 @@ def test_template_components_convention():
     _, ubody = split_doc(TEMPLATE_FILES["use-case"])
     need = section(ubody, "What you need")
     assert STANDARD_LINE in paragraphs(need)
-    assert any(t.type == "inline" and t.content.startswith("[ ] Components:") for t in need)
+    assert not any(t.type == "inline" and t.content.startswith("[ ] Components:") for t in need)
+    build = tables(section(ubody, "Data path and build"))[-1]
+    assert build[0] == BUILD_HEADER
 
 
 @pytest.mark.parametrize("name", ["platform", "use-case"])
@@ -312,7 +330,7 @@ def test_fixture_components_convention(name):
 
 @pytest.mark.parametrize(
     "section",
-    BUDGETS["types"]["use-case"]["sections"],
+    TEMPLATE_SECTIONS,
     ids=lambda s: s["title"],
 )
 def test_use_case_template_budget_comments_match_budgets(section):
@@ -351,8 +369,9 @@ def test_fixture_structure_matches_template(name):
     assert [t for t, _ in sections(fbody)] == [t for t, _ in sections(tbody)]
     vsec = sources_section(kind)
     assert tables(section(fbody, vsec))[0][0] == tables(section(tbody, vsec))[0][0]
-    labels = [r[0] for r in tables(section(fbody, "At a glance"))[0][1]]
-    assert labels == BUDGETS["types"][kind]["at_a_glance_rows"]
+    if BUDGETS["types"][kind].get("at_a_glance_rows"):
+        labels = [r[0] for r in tables(section(fbody, "At a glance"))[0][1]]
+        assert labels == BUDGETS["types"][kind]["at_a_glance_rows"]
 
 
 @pytest.mark.parametrize("name", VALID_FIXTURES)
@@ -421,7 +440,7 @@ DATA_PATH_H3 = [
     "Model call",
     "Output and destination",
     "Safety valves",
-    "Build versus deploy",
+    "Components and what you build",
 ]
 
 
@@ -439,7 +458,7 @@ def test_template_data_path_section_shape(path):
     assert [tbl[0] for tbl in tables(toks)] == [
         ["Source", "Format or standard", "Collector or tool", "Cadence"],
         ["Output", "Fields", "Destination"],
-        ["Part", "Build or deploy", "Notes"],
+        BUILD_HEADER,
     ]
     build = tables(toks)[2][1]
     assert {r[1] for r in build} == {"Build", "Deploy"}
@@ -464,7 +483,7 @@ ENTRY_TEMPLATE = TEMPLATES / "use-case-entry.md"
 ENTRY_MAX = FIXTURES / "budget/entry-max/README.md"
 STYLE_GUIDE = REPO_ROOT / "framework/style-guide.md"
 GATING_PAGE = REPO_ROOT / "platform/safety-autonomy-gating/README.md"
-NO_COURSE_SENTENCE = "None: no agent-school course covers this use case yet"
+UC_NO_COURSE = "no agent-school course covers this use case yet"
 MUST_ADD_HEADER = ["Gap", "What you add", "Source"]
 MAX_SLOTS = {"embedding", "reranker", "safety", "decision", "llm", "classification"}
 PAGE_WORDS = BUDGETS["types"]["use-case"]["page_words"]
@@ -538,7 +557,7 @@ def test_entry_template_shape():
     assert any(NO_DEFAULT in p for p in paragraphs(gov))
     raw = raw_front_matter(ENTRY_TEMPLATE)
     assert 'depth: "entry"' in raw and "flagship: false" in raw
-    assert NO_COURSE_SENTENCE in raw
+    assert UC_NO_COURSE in raw
 
 
 def test_entry_template_framing():
@@ -561,7 +580,7 @@ def test_use_case_template_depth_comment():
         assert stated == {PAGE_WORDS[key]}, (path.name, stated)
 
 
-@pytest.mark.parametrize("section", BUDGETS["types"]["use-case"]["sections"], ids=lambda s: s["title"])
+@pytest.mark.parametrize("section", TEMPLATE_SECTIONS, ids=lambda s: s["title"])
 def test_entry_template_budget_comments_match_budgets(section):
     text = ENTRY_TEMPLATE.read_text()
     heading = f"\n## {section['title']}\n"

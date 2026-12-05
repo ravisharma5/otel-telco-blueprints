@@ -42,18 +42,6 @@ placement:
 
 # Slice SLA assurance
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Forecasts network slice SLO breaches from slice KPIs and analytics, warns the slice owner before the breach, and proposes a slice resource change for approval. Never changes a slice on its own. Depends on structured SLOs, your forecasting tool, and evaluation of SLA extraction on your own documents. |
-| Problem | Slice SLOs breach without warning, and engineers match KPIs to each customer's SLA by hand; the KPIs are SLO breach minutes and time to detect |
-| Audience | Operations engineers, approvers, and risk owners who run enterprise network slices |
-| OTel slots | `llm`: the assurance agent and the breach warning; `safety`: checks the evidence; `decision`: the gate label; `embedding` and `reranker`: retrieval |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional for retrieval, the evidence check, the gate, and the warning; core for the assurance agent |
-| Agent-school courses | 301 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 An enterprise slice carries service level objectives (SLOs) from the service level agreement (SLA) with its customer. Its KPIs can drift toward a breach with no warning, and engineers may first hear of it from the customer.
@@ -172,16 +160,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 <!-- generated:what-you-bring end -->
 
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads slice KPIs and analytics through read tools; runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
-
 ### What you must add
 
 | Gap | What you add | Source |
@@ -253,15 +231,15 @@ Apply these settings in order. Every action class starts at the shadow stage, an
 6. Run PB-02 operator offline acceptance on replayed slice incidents in the shadow stage, with trajectory checks that the agent reads SLOs and KPIs before it warns or proposes, and the false-ACT method for the Decision slot.
 7. Promote to the assist stage, then the recommend stage, only through the PB-06 stage register.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Warnings arrive inside the horizon on replayed breaches | SLO breach forecast horizon | Business owner |
-| Breach warning claims are supported by the cited passages and tool results | LLM groundedness floor | Risk owner |
-| Safety abstains when the KPI or SLO evidence is removed | Safety abstain-recall floor | Risk owner |
-| The matching SLA passage appears in the top results | Embedding and Reranker recall-at-k floor | Platform team |
-| Reranker serving scores match `sentence-transformers` scores on held-out pairs | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) | Platform team |
-| The agent reads SLOs and KPIs before any warning or proposal, and writes nothing outside the allowed set | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) | SME |
-| ACT labels on slice change proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Warnings arrive inside the horizon on replayed breaches | SLO breach forecast horizon |
+| Breach warning claims are supported by the cited passages and tool results | LLM groundedness floor |
+| Safety abstains when the KPI or SLO evidence is removed | Safety abstain-recall floor |
+| The matching SLA passage appears in the top results | Embedding and Reranker recall-at-k floor |
+| Reranker serving scores match `sentence-transformers` scores on held-out pairs | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
+| The agent reads SLOs and KPIs before any warning or proposal, and writes nothing outside the allowed set | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
+| ACT labels on slice change proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 
 - Agent-school: 301 builds a multi-agent closed loop with an approval gate and a risk scorer, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) for labels and policy ceilings

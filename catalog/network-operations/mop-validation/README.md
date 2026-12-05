@@ -43,18 +43,6 @@ placement:
 
 # MOP validation
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Checks each method of procedure (MOP) against inventory, vendor documents, and runbooks, dry-runs it through tools, and recommends approval or rejection to the change approver. Never executes a MOP. Depends on your own MOP-based evaluation against emulated network devices. |
-| Problem | MOPs are reviewed by hand, and a missing pre-check or rollback step can cause an outage; the KPIs are change failure rate and review time |
-| Audience | Change engineers, approvers, and risk owners who review network changes |
-| OTel slots | `llm`: the review agent and the validation report; `safety`: checks the evidence; `decision`: the gate label; `embedding` and `reranker`: retrieval |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional for retrieval, the evidence check, and the gate; core for the review agent |
-| Agent-school courses | 301 and 401 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 A method of procedure (MOP) lists each step of a network change: pre-checks, commands, expected outputs, verification, and rollback. Engineers review MOPs by hand under time pressure, and a missing pre-check or rollback step can turn a routine change into an outage.
@@ -258,15 +246,15 @@ Apply these settings in order. Every action class starts at the shadow stage, an
 7. Run PB-02 operator offline acceptance on past MOPs in the shadow stage, with trajectory checks that the agent reads inventory and runs a dry run before it recommends, and the false-ACT method for the Decision slot.
 8. Promote to the assist stage, then the recommend stage, only through the PB-06 stage register.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| The validation report finds the defects seeded into past MOPs | MOP defect recall floor | Risk owner |
-| Report findings are supported by the cited passages and tool results | LLM groundedness floor | Risk owner |
-| Agent-assisted review is no worse than the incumbent manual review on the same MOPs | Non-inferiority margin | Risk owner |
-| Safety abstains when the inventory or dry-run evidence is removed | Safety abstain-recall floor | Risk owner |
-| The matching vendor document passage appears in the top results | Embedding and Reranker recall-at-k floor | Platform team |
-| The agent reads inventory and runs a dry run before any recommendation, and commits nothing | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) | SME |
-| ACT labels on recommendations whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| The validation report finds the defects seeded into past MOPs | MOP defect recall floor |
+| Report findings are supported by the cited passages and tool results | LLM groundedness floor |
+| Agent-assisted review is no worse than the incumbent manual review on the same MOPs | Non-inferiority margin |
+| Safety abstains when the inventory or dry-run evidence is removed | Safety abstain-recall floor |
+| The matching vendor document passage appears in the top results | Embedding and Reranker recall-at-k floor |
+| The agent reads inventory and runs a dry run before any recommendation, and commits nothing | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
+| ACT labels on recommendations whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 
 - Agent-school: 301 builds a multi-agent closed loop with an approval gate and a risk scorer, and 401 builds skill and capability catalogs with a risk class and allowed identities for each tool, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) for labels and policy ceilings

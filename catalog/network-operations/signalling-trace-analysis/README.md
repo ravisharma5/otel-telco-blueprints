@@ -42,18 +42,6 @@ placement:
 
 # Signalling trace analysis
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Explains failed procedures in 5G and LTE signalling traces and cites the decoded messages and 3GPP clauses. Informs only. Depends on parser tools that decode each message, labelled traces from your network, and a retrained Classification head. |
-| Problem | Engineers read long signalling traces by hand to find the one step where a procedure failed; the KPI is time to find the failing step |
-| Audience | Core and RAN operations engineers, trace analysts, and model owners |
-| OTel slots | `embedding` and `reranker`: retrieval of procedure clauses and runbooks; `safety`: abstain on weak evidence; `classification`: labels the failure class; `llm`: writes the explanation |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | 201 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Registration, session, and handover failures show up as long NAS, NGAP, and S1AP message sequences in subscriber and equipment traces.
@@ -173,6 +161,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 201, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

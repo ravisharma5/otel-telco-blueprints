@@ -41,18 +41,6 @@ placement:
 
 # Network automation review
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Reviews network automation changes and recommends approval to a human approver. Never applies a change itself. Depends on schema checks and dry runs outside the model and on the Safety and Decision slots. |
-| Problem | Playbooks, YANG configurations, and automation packages wait in review queues, and defects slip through; the KPI is defects caught before rollout |
-| Audience | Network automation engineers, change approvers, and risk owners |
-| OTel slots | `embedding` and `reranker`: retrieval of your standards and vendor documents; `safety`: abstain on weak evidence; `decision`: the gate label; `llm`: writes the review note |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | 301 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Network automation changes, such as Ansible playbooks, NETCONF configurations, and intent packages, queue for engineering review.
@@ -183,6 +171,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 301, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

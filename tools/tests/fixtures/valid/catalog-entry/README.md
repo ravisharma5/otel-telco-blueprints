@@ -38,18 +38,6 @@ placement:
 
 # Fictional widget lookup
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Answers fictional widget questions and only informs. Needs an LLM slot. |
-| Problem | Fictional engineers look up widget facts by hand |
-| Audience | Fictional demo engineers and their business owner |
-| OTel slots | `llm`: answers widget questions |
-| Autonomy ceiling | Inform |
-| Placement tier | Core |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Fictional demo engineers look up widget facts by hand.
@@ -103,22 +91,18 @@ The `llm` slot answers from the widget manual and cites the page, and nothing ch
 - The answer names its passage, so an engineer can check it.
 - No answer changes any system.
 
-### Build versus deploy
+### Components and what you build
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| Replay set and prompts | Build | Your team |
-| Model serving | Deploy | Demo runtime |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Demo runtime (fictional) | Deploy | Core | Serves the LLM slot |
+| Replay set and prompts | Build | Your lab | Check the answers; your team owns them |
 
 ## What you need
 
 - [ ] Models: an `llm` slot pinned by revision
 - [ ] Platform blueprints: the fictional platform fixture (PB-99)
 - [ ] Data: the fictional replay set in the Sources table
-
-| Component role | Red Hat product used |
-|---|---|
-| Inference engine for the LLM slot | Demo runtime (fictional) |
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
 
@@ -159,11 +143,11 @@ Apply these settings in order. Every answer stays at LOOK.
 3. Have the risk owner load the groundedness floor from Governance.
 4. Score the fictional replay set and record the pass or fail.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Answers cite the corpus | Answer groundedness floor | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Answers cite the corpus | Answer groundedness floor |
 
-- Agent-school: none for this fictional sample, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

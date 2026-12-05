@@ -11,7 +11,7 @@ clarity_reviewed: "2026-11-10"
 | Field | Value |
 |---|---|
 | Purpose | One shape and one voice for every blueprint, so an operator finds the same answer in the same place |
-| Rule 1 | The at-a-glance table comes first, before any prose |
+| Rule 1 | Platform and reference pages open with the at-a-glance table; use-case pages open with Problem and value |
 | Rule 2 | Use tables instead of prose for comparisons, components, decisions, and risks |
 | Rule 3 | Every factual claim links its source |
 | Who it's for | Authors and reviewers of blueprints and reference pages |
@@ -20,7 +20,7 @@ clarity_reviewed: "2026-11-10"
 
 ## Page skeletons
 
-Every page opens with an at-a-glance table of at most 7 rows. Sections appear in the order below. Budgets are maximums.
+Platform and reference pages open with an at-a-glance table of at most 7 rows. Use-case pages have no at-a-glance table: they open with the problem, then the value. Sections appear in the order below. Budgets are maximums.
 
 ### Platform blueprint
 
@@ -45,15 +45,15 @@ Page budget: 1350 prose words for a recipe (about 3 pages), 850 prose words for 
 
 | # | Section | Budget |
 |---|---|---|
-| 0 | At a glance | 1 table, 7 rows: One-liner, Problem, Audience, OTel slots, Autonomy ceiling, Placement tier, Agent-school courses |
-| 1 | Problem and value | 5 lines |
+| 1 | Problem and value | 5 lines (two short paragraphs: the problem, then the value) |
 | 2 | How it works | 1 diagram, 8 steps |
-| 3 | Data path and build | 3 tables, 10 bullets, 10 lines (six fixed H3s, from Source and feed to Build versus deploy) |
-| 4 | What you need | 12 bullets (checklist, including components), then the standard replaceable line |
+| 3 | Data path and build | 3 tables, 10 bullets, 10 lines (six fixed H3s, from Source and feed to Components and what you build) |
+| 4 | What you need | 12 bullets (checklist), then the standard replaceable line |
 | 5 | Governance | 3 tables (gate outcome per action, named parameters, RACI) |
 | 6 | Sources | 1 table (canonical Sources table) |
-| 7 | Deploy and verify | 5 lines, 5 bullets (related-work links) |
+| 7 | Deploy and verify | 5 lines, 5 bullets (related-work links, including the Agent-school line) |
 | 8 | Limitations | 6 bullets |
+| 9 | Contribute | 4 lines, 4 bullets (idea pages only: the generated banner, why it's an idea, and what would promote it) |
 
 ### Reference page
 
@@ -80,14 +80,14 @@ Use-case pages come in two tiers, set by `depth` in front matter. The linter pic
 
 | Tier | Template | What it holds |
 |---|---|---|
-| Recipe (`depth: recipe`) | [use-case recipe](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/templates/use-case-blueprint.md) | Every section filled, no stubs. *How it works* holds exactly one Mermaid flowchart with capability names only, then H3 tables such as the slots table and a worked example in prose. *Deploy and verify* holds numbered deploy steps and a `Check \| PB-02 gate or parameter \| Owner` table before the related-work bullets |
+| Recipe (`depth: recipe`) | [use-case recipe](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/templates/use-case-blueprint.md) | Every section filled, no stubs. *How it works* holds exactly one Mermaid flowchart with capability names only, then H3 tables such as the slots table and a worked example in prose. *Deploy and verify* holds numbered deploy steps and a `Check \| PB-02 gate or parameter` table, with no Owner column, before the related-work bullets |
 | Entry (`depth: entry`) | [catalog entry](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/templates/use-case-entry.md) | Every section filled, no stubs, shorter than a recipe. *How it works* holds numbered steps and a worked example in prose, with at most one optional Mermaid flowchart. *Deploy and verify* holds numbered deploy steps and the same verification table as a recipe |
 
 On both tiers, *Governance* holds the action table and a parameter table with no values; recipes add a RACI table, and entries may. A flagship is always a recipe.
 
-On both tiers, *Data path and build* sits between *How it works* and *What you need*. It holds six H3s in this order, *Source and feed*, *Preparation*, *Model call*, *Output and destination*, *Safety valves*, and *Build versus deploy*. *Model call* names the endpoint of each slot and shows a JSON request and response. *Build versus deploy* splits what your team builds from what you install. The linter checks the subheadings, the slot endpoints, and the calls the blueprints never use.
+On both tiers, *Data path and build* sits between *How it works* and *What you need*. It holds six H3s in this order, *Source and feed*, *Preparation*, *Model call*, *Output and destination*, *Safety valves*, and *Components and what you build*. *Model call* names the endpoint of each slot and shows a JSON request and response; with more than one call, it numbers them in runtime order. *Components and what you build* is one `Part \| Type \| Runs on \| What it does` table: Deploy rows name the components you install and configure, and Build rows name your code, config, and data. It replaces the components table in *What you need*. The linter checks the subheadings, the slot endpoints, and the calls the blueprints never use.
 
-An entry ends *What you need* with a *What you must add* H3: a `Gap | What you add | Source` table. The generated *What you bring* and *Sandbox* H3s come before it. Each row names a gap you fill before production, such as task data, evaluation, integrations, or language scope. Each Source cell repeats a link from the Sources table, and the language-scope row cites the model card.
+An entry ends *What you need* with a *What you must add* H3: a `Gap | What you add | Source` table. The generated *What you bring* H3 comes before it, and so does the generated *Sandbox* H3 when the `sandbox` fit is not `none`; a page with fit `none` has no *Sandbox* H3. Each row names a gap you fill before production, such as task data, evaluation, integrations, or language scope. Each Source cell repeats a link from the Sources table, and the language-scope row cites the model card.
 
 There's no Sandbox, Tested, or Maintained tier and no readiness level. The `sandbox` front-matter field is not a tier: it names the sandbox layer a use case needs, as PB-08 sets out. Blueprints are recipes: each key claim names its basis and links its source.
 

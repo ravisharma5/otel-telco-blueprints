@@ -40,18 +40,6 @@ placement:
 
 # OSS and BSS architecture guidance
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Answers OSS and BSS architecture questions with citations to TM Forum material and your own designs, or abstains. Informs only and never changes the network. Depends on retrieval plus the Safety slot. |
-| Problem | Architects search TM Forum frameworks, Open API specifications, and internal designs by hand; the KPI is time to a cited answer |
-| Audience | OSS and BSS architects, solution designers, and integration engineers |
-| OTel slots | `embedding`: retrieval; `reranker`: passage order; `safety`: abstain on weak evidence; `llm`: answers with citations |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | 402 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 An OSS or BSS change touches TM Forum processes, data models, Open APIs, and your own integration designs.
@@ -67,7 +55,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), and quality operations ([PB-09](../../../platform/quality-operations/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Corpora: the TM Forum material, Open API specifications, and architecture documents you index each have a filled usage-rights entry in the corpus register before indexing, as [PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) requires
 - [ ] Embedding revision: a new embedding checkpoint forces a full re-index, so record the revision with the index
@@ -110,16 +98,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Your architecture documents and integration designs | OSS and BSS | RAG corpus | Business owner | [OSS and BSS](../../../platform/bring-your-own-data/README.md#domain-oss-and-bss) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads retrieved TM Forum and design passages; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -166,6 +144,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 402, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

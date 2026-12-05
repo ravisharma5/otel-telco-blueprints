@@ -40,18 +40,6 @@ placement:
 
 # RAN and core code assistant
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Answers questions about your RAN and core code with citations to files and specifications, or abstains. Informs only and never changes code or the network. Depends on a code index you build and evaluate. |
-| Problem | Engineers trace protocol procedures through large RAN and core codebases by hand; the KPI is time to locate the code |
-| Audience | RAN and core software engineers and code reviewers |
-| OTel slots | `embedding`: code and specification retrieval; `reranker`: passage order; `safety`: abstain on weak evidence; `llm`: answers with citations |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 RAN and core software implements long 3GPP protocol specifications, such as NGAP and F1AP, across large codebases.
@@ -67,7 +55,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), and safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Code index: your repositories and the specifications they implement, each with a filled usage-rights entry in the corpus register, as [PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) requires
 - [ ] Integrations: read-only access to your code hosts; the assistant writes nothing to a repository
@@ -110,16 +98,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Internal design documents | RAN; 5G core CNFs | RAG corpus | RAN: Operations engineer; 5G core CNFs: Platform team | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [5G core CNFs](../../../platform/bring-your-own-data/README.md#domain-5g-core-cnfs) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads code index passages; the agent runs no code itself | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -168,6 +146,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

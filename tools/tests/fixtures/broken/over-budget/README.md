@@ -38,19 +38,6 @@ placement:
 
 # Fictional widget triage
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Drafts fictional triage labels with human approval. Needs a tool-calling LLM slot. |
-| Problem | Fictional widget alarms pile up faster than the demo team can sort them |
-| Audience | Fictional demo NOC engineers |
-| OTel slots | `llm`: triage summary; `safety`: abstain on unclear alarms |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional |
-| Agent-school courses | 301 |
-| Owner | Fictional demo team |
-
 ## Problem and value
 
 Fictional demo engineers sort widget alarms by hand.
@@ -108,12 +95,12 @@ The target KPI is time to first triage, stated here as a target only.
 - An engineer approves every label before anyone acts on it.
 - No label closes an alarm.
 
-### Build versus deploy
+### Components and what you build
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| Replay set and prompts | Build | Your team |
-| Model serving | Deploy | Demo runtime |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Replay set and prompts | Build | Your lab | Your team |
+| Model serving | Deploy | Regional site | Demo runtime |
 
 ## What you need
 
@@ -154,3 +141,7 @@ Run the fictional replay set in row 2 to check the gate labels.
 - This fictional use case never closes an alarm on its own.
 - The safety slot abstains on unclear alarms instead of guessing.
 - The replay set holds 20 fictional cases only.
+- The demo runtime serves one fictional site only.
+- The fictional taxonomy has four classes only.
+- The fictional alarms carry no subscriber data.
+- The fictional replay set has no multilingual cases.

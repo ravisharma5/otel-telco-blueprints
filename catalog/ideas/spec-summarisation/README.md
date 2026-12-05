@@ -46,33 +46,6 @@ idea:
 
 # Standards and change-request summaries
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** The grounded knowledge assistant already answers from versioned standards with citations, so summaries fit there rather than on a page of their own.
-
-**What would promote it:**
-
-- [ ] A clause-level citation check on versioned change requests
-- [ ] Evidence of an audience beyond standards delegates
-
-Its scope now sits in [UC-KNOW-01 Grounded knowledge assistant](../../standards-knowledge/grounded-knowledge-assistant/README.md).
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Summarises 3GPP specifications and change requests with a citation for each clause, or abstains. Informs only and never changes the network. Depends on retrieval plus the Safety and Decision slots. |
-| Problem | Engineers read long specifications and change requests by hand to see what changed; the KPI is time to a reviewed summary |
-| Audience | Standards engineers, architects, and operations engineers who track releases |
-| OTel slots | `embedding`: retrieval; `reranker`: passage order; `safety`: abstain on weak evidence; `decision`: picks the LLM size; `llm`: writes the cited summary |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | 103 and 402 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 3GPP publishes new specification versions four times a year, each folding in the change requests the plenary approved.
@@ -88,7 +61,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the five slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), and compliance ([PB-10](../../../platform/compliance-operating-model/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Corpora: each specification set and change-request archive has a filled usage-rights entry in the corpus register before indexing, as [PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) requires
 - [ ] Versions: index each specification with its release and version, so every summary names the version it read
@@ -135,16 +108,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Routing threshold and summary-only ceiling | RAN; 5G core CNFs; Transport and IP | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [5G core CNFs](../../../platform/bring-your-own-data/README.md#domain-5g-core-cnfs); [Transport and IP](../../../platform/bring-your-own-data/README.md#domain-transport-and-ip) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads retrieved specification clauses; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -195,6 +158,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 _Stub: this catalog entry has no deploy steps yet._
 
+- Agent-school: 103 and 402, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+
 ## Limitations
 
 - The entry never changes network state. It informs only, and every outcome is LOOK.
@@ -203,3 +168,20 @@ _Stub: this catalog entry has no deploy steps yet._
 - It draws no conclusion on patents or licensing; those questions go to your legal team.
 - The Decision label probabilities count as uncalibrated until you calibrate them on your own documents.
 - The quality claims cover English only, so summaries in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** The grounded knowledge assistant already answers from versioned standards with citations, so summaries fit there rather than on a page of their own.
+
+**What would promote it:**
+
+- [ ] A clause-level citation check on versioned change requests
+- [ ] Evidence of an audience beyond standards delegates
+
+Its scope now sits in [UC-KNOW-01 Grounded knowledge assistant](../../standards-knowledge/grounded-knowledge-assistant/README.md).
+
+<!-- generated:idea end -->

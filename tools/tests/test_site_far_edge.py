@@ -124,9 +124,8 @@ def test_alarm_triage_site_option_text():
     assert "structured incidents" in para
     assert re.search(r"(?i)regional triage stays the default", para)
     assert VDU_LINK in para
-    glance = section_text(ALARM_TRIAGE, "At a glance")
-    row = next(line for line in glance.splitlines() if line.startswith("| Placement tier"))
-    assert "by default" in row and "far edge" in row
+    fm = front_matter(ALARM_TRIAGE) or {}
+    assert "far-edge" in fm["placement_tier"] and "regional" in fm["placement_tier"]
 
 
 def test_alarm_triage_site_option_sourced():
@@ -225,9 +224,11 @@ TMF_AN = "https://www.tmforum.org/wp-content/uploads/2019/05/22553-Autonomous-Ne
 CLOSED_LOOP_FOLDER = "https://github.com/ravisharma5/otel-telco-blueprints-impl/tree/main/closed-loop-incident-handling"
 CODE_FENCE = re.compile(r"^```[^\n]*\n(.*?)^```", re.M | re.S)
 EXPECTED_H2 = [
-    "At a glance", "Problem and value", "How it works", "What you need",
+    "Problem and value", "How it works", "What you need",
     "Governance", "Sources", "Deploy and verify", "Limitations",
 ]
+# Idea pages close with the generated Contribute section.
+IDEA_H2 = EXPECTED_H2 + ["Contribute"]
 
 
 def _flat(text: str) -> str:
@@ -264,7 +265,7 @@ def test_change_gate_front_matter():
 def test_change_gate_sections():
     path = site_page(SCG)
     h2 = re.findall(r"^## (.+?)\s*$", body(path), re.M)
-    assert h2 == EXPECTED_H2, h2
+    assert h2 == IDEA_H2, h2
     how = section_text(path, "How it works")
     assert "```mermaid" in how
     first_list = re.findall(r"^\d+\. ", how.split("### ")[0], re.M)

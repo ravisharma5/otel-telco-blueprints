@@ -77,7 +77,7 @@ Blueprints make no product support claims, so labels like `GA`, `TP`, `DP`, `com
 
 ## One-liner
 
-Every blueprint and catalog card has a one-line summary. It goes in the front matter `one_liner` field and in the at-a-glance `One-liner` row, and it says what the design does and what it mainly depends on. Use-case lines also state the autonomy ceiling in words. The line carries no readiness codes.
+Every blueprint and catalog card has a one-line summary. It goes in the front matter `one_liner` field, and on platform pages also in the at-a-glance `One-liner` row, and it says what the design does and what it mainly depends on. Use-case lines also state the autonomy ceiling in words. The line carries no readiness codes.
 
 | Blueprint | Example |
 |---|---|

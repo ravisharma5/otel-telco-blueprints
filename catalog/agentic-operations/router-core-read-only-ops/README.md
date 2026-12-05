@@ -41,18 +41,6 @@ placement:
 
 # Read-only router and 5G core operations
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Answers operations questions about routers and the 5G core by calling read-only tools and citing what each tool returned. Informs only and holds no write tools. Depends on read-only tool manifests and the deny-unless-allowed rule at the tool gateway. |
-| Problem | Engineers log in to routers, analytics, and subscriber systems one by one to answer a simple state question; the KPI is time to answer |
-| Audience | Router and 5G core operations engineers, platform teams, and data protection officers |
-| OTel slots | `llm`: calls the read tools and writes the answer; `decision`: routes each question to the small or large LLM; `safety`: abstain when the tool output doesn't answer the question |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | 101 and 401 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Engineers answer questions such as "is this BGP session up" or "what does analytics say about this slice" by logging in to each system.
@@ -114,16 +102,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 <!-- generated:what-you-bring end -->
 
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Calls read-only router and core tools; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
-
 ### What you must add
 
 | Gap | What you add | Source |
@@ -172,6 +150,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 101 and 401, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

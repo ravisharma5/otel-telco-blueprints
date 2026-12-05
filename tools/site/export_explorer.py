@@ -20,8 +20,14 @@ the far edge outside the setup's cpu.roles stops the run.
 Each use case also carries its story, read from the recipe body at build time:
 the problem (the Problem and value paragraph up to its KPI sentence), the How it
 works steps (first sentence of each numbered step), and the Worked example (its
-title and up to three sentences of its first paragraph). A catalog entry stubs
-How it works and has no worked example, so those blocks are left out, never invented.
+title and up to three sentences of its first paragraph). A catalog entry that still
+stubs How it works has no steps and no worked example, so those blocks are left out,
+never invented.
+
+The platform rows (component role and product) come from the Deploy rows of the
+"Components and what you build" table in Data path and build (What it does as the
+role, Part as the product). A page that does not carry that section yet still has
+the What you need components table, and the rows come from there.
 
 Each use case carries its goal (card.goal, one id from data/explorer/goals.yaml)
 and its recipe depth. The top-level goals list holds only goals that at least
@@ -79,6 +85,8 @@ EXPORTER_TABLE_HEADERS = {
     "parameters": ("Parameter", "What it controls", "Who sets it", "How to calibrate"),
 }
 TABLE_SECTIONS = {"components": "What you need", "actions": "Governance", "parameters": "Governance"}
+DATA_PATH_SECTION = "Data path and build"
+BUILD_TABLE_HEADER = ("Part", "Type", "Runs on", "What it does")
 
 DOMAIN_LABELS = {
     "standards-knowledge": "Standards and knowledge",
@@ -575,6 +583,24 @@ def _table(doc, rel: str, key: str) -> list[list[str]]:
     return rows
 
 
+def _platform_rows(doc, rel: str) -> list[list[str]]:
+    """[role, product] pairs: Deploy rows of Components and what you build, else the What you need table."""
+    section = doc.section(DATA_PATH_SECTION)
+    if section is None:
+        return [row[:2] for row in _table(doc, rel, "components")]
+    hits = [t for t in section.tables if tuple(t.header) == BUILD_TABLE_HEADER]
+    if len(hits) != 1:
+        raise SystemExit(
+            f"{rel}: {DATA_PATH_SECTION} needs one table with header {' | '.join(BUILD_TABLE_HEADER)}"
+        )
+    part, kind, what = (BUILD_TABLE_HEADER.index(c) for c in ("Part", "Type", "What it does"))
+    rows = [[_plain(c) for c in r.cells] for r in hits[0].rows]
+    deploy = [[r[what], r[part]] for r in rows if len(r) == len(BUILD_TABLE_HEADER) and r[kind] == "Deploy"]
+    if not deploy:
+        raise SystemExit(f"{rel}: {DATA_PATH_SECTION} components table has no Deploy row")
+    return deploy
+
+
 def _load(repo_root: Path, name: str) -> dict:
     path = repo_root / "data/serving" / name
     if not path.is_file():
@@ -805,7 +831,7 @@ def _use_case(path: Path, repo_root: Path, data: dict) -> dict | None:
         if slot not in SLOT_NAMES:
             raise SystemExit(f"{rel}: otel_slots has unknown slot {slot}")
     stage_id = STAGE_IDS[fm["autonomy_ceiling"]]
-    components = _table(doc, rel, "components")
+    platform_rows = _platform_rows(doc, rel)
     actions = _table(doc, rel, "actions")
     params = _table(doc, rel, "parameters")
     who = EXPORTER_TABLE_HEADERS["parameters"].index("Who sets it")
@@ -838,7 +864,7 @@ def _use_case(path: Path, repo_root: Path, data: dict) -> dict | None:
             "tiers": len(fm["placement_tier"]),
         },
         "slot_names": [SLOT_NAMES[s] for s in fm["otel_slots"]],
-        "platform_rows": [row[:2] for row in components],
+        "platform_rows": platform_rows,
         "approvals": [row[:3] for row in actions],
         "parameters": [[row[0], row[who]] for row in params],
         "states": states,

@@ -46,33 +46,6 @@ idea:
 
 # 5G mobility failure analysis
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** Signalling trace analysis covers the same traces, and most of the work is in the tools that rebuild events.
-
-**What would promote it:**
-
-- [ ] Event rebuild tools and labelled failed procedures
-- [ ] Measured value beyond signalling trace analysis
-
-Its scope now sits in [UC-OPS-02 Signalling trace analysis](../../network-operations/signalling-trace-analysis/README.md).
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Explains a failed 5G handover or registration from rebuilt signalling and the 3GPP procedures, with citations. Informs only. Depends on your tools that rebuild each mobility event and your own failure cases. |
-| Problem | A failed handover spans several interfaces and nodes, and engineers piece it together by hand; the KPI is time to locate the failed step |
-| Audience | Mobility and core signalling engineers |
-| OTel slots | `embedding` and `reranker`: find the procedure clauses; `safety`: abstain on weak evidence; `llm`: writes the explanation |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 A failed handover or registration leaves messages on several interfaces and nodes, and engineers rebuild the sequence by hand.
@@ -188,9 +161,28 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 _Stub: this catalog entry has no deploy steps yet._
 
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+
 ## Limitations
 
 - The entry never changes network state. It informs only, and every outcome is LOOK.
 - It explains what your event tools rebuild; it doesn't replace them or read raw traces.
 - It explains only from specifications in the corpus register, so a procedure nobody indexed ends in an abstention.
 - The quality claims cover English only, so explanations in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** Signalling trace analysis covers the same traces, and most of the work is in the tools that rebuild events.
+
+**What would promote it:**
+
+- [ ] Event rebuild tools and labelled failed procedures
+- [ ] Measured value beyond signalling trace analysis
+
+Its scope now sits in [UC-OPS-02 Signalling trace analysis](../../network-operations/signalling-trace-analysis/README.md).
+
+<!-- generated:idea end -->

@@ -1,8 +1,9 @@
 """The ideas index (catalog/ideas/index.md) and each idea page's idea block are generated.
 
 tools/site/render_ideas.py writes a table of every idea page between the
-generated:ideas markers, and a banner, reason, and promote checklist directly
-after the H1 of every idea page, between the generated:idea markers. These
+generated:ideas markers, and a banner, reason, and promote checklist in the
+closing "## Contribute" section of every idea page, between the generated:idea
+markers. These
 tests run the generator on small tmp catalogs and on the live repository.
 """
 
@@ -25,7 +26,7 @@ INDEX_TEXT = (
 )
 
 
-def _page(uc_id: str, title: str, domain: str, idea: str = "", body: str = "") -> str:
+def _page(uc_id: str, title: str, domain: str, idea: str = "", body: str = "", fit: str = "none") -> str:
     lines = [
         "---",
         f'id: "{uc_id}"',
@@ -34,13 +35,13 @@ def _page(uc_id: str, title: str, domain: str, idea: str = "", body: str = "") -
         f'domain: "{domain}"',
         'depth: "entry"',
         "sandbox:",
-        '  fit: "none"',
+        f'  fit: "{fit}"',
         '  why: "Reads only"',
     ]
     if idea:
         lines.append(idea.rstrip("\n"))
     lines += ["---", "", f"# {title}", ""]
-    return "\n".join(lines) + "\n" + (body or "Intro line.\n\n## At a glance\n\nText.\n")
+    return "\n".join(lines) + "\n" + (body or "Intro line.\n\n## Problem and value\n\nText.\n\n## Limitations\n\n- One limit.\n")
 
 
 def _write(path: Path, text: str) -> Path:
@@ -207,18 +208,19 @@ def test_index_table_rows(catalog: Path):
     assert len(rows) == 4
 
 
-def test_idea_block_after_h1(catalog: Path):
+def test_idea_block_in_closing_contribute(catalog: Path):
     render_ideas.main([], catalog=catalog)
     plain = (catalog / "ideas/alpha-log/README.md").read_text(encoding="utf-8")
-    assert "# Site log reduction\n\n<!-- generated:idea start -->\n" in plain
-    assert plain.index("<!-- generated:idea end -->") < plain.index("Intro line.")
+    assert "# Site log reduction\n\nIntro line." in plain
+    assert "- One limit.\n\n## Contribute\n\n<!-- generated:idea start -->\n" in plain
+    assert plain.endswith("<!-- generated:idea end -->\n")
+    assert plain.index("## Limitations") < plain.index("## Contribute") < plain.index("<!-- generated:idea start -->")
     assert _block(plain, "idea") == (
         f"\n\n{BANNER}\n\n"
         "**Why it's an idea.** Template mining is the usual baseline\n\n"
         "**What would promote it:**\n\n"
         "- [ ] A measured comparison on your own logs\n\n"
     )
-    assert "<!-- generated:idea end -->\n\nIntro line." in plain
     merged = (catalog / "ideas/zeta-merged/README.md").read_text(encoding="utf-8")
     block = _block(merged, "idea")
     assert "- [ ] A distinct operator need\n- [ ] Measured gain over the host\n" in block
@@ -226,6 +228,29 @@ def test_idea_block_after_h1(catalog: Path):
         "Its scope now sits in [UC-OPS-01 Host recipe](../../network-operations/host-page/README.md).\n\n"
     )
     assert "Its scope now sits in" not in _block(plain, "idea")
+
+
+def test_old_block_after_h1_moves_to_contribute(catalog: Path):
+    page = catalog / "ideas/alpha-log/README.md"
+    old = page.read_text(encoding="utf-8").replace(
+        "# Site log reduction\n\n",
+        "# Site log reduction\n\n<!-- generated:idea start -->\n\nOld text.\n\n<!-- generated:idea end -->\n\n",
+    )
+    page.write_text(old, encoding="utf-8")
+    assert render_ideas.main(["--check"], catalog=catalog) == 1
+    render_ideas.main([], catalog=catalog)
+    text = page.read_text(encoding="utf-8")
+    assert "# Site log reduction\n\nIntro line." in text
+    assert "Old text." not in text
+    assert text.count("<!-- generated:idea start -->") == 1
+    assert text.index("## Contribute") < text.index("<!-- generated:idea start -->")
+
+
+def test_contribute_without_markers_fails(catalog: Path):
+    page = catalog / "ideas/alpha-log/README.md"
+    page.write_text(page.read_text(encoding="utf-8") + "\n## Contribute\n\nHand text.\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="has no idea markers"):
+        render_ideas.main([], catalog=catalog)
 
 
 def test_render_is_idempotent_and_check_catches_drift(catalog: Path, capsys):
@@ -322,7 +347,10 @@ SANDBOX_BODY = "Intro line.\n\n### Sandbox\n\n<!-- generated:sandbox start -->\n
 @pytest.fixture
 def one_idea(tmp_path: Path) -> Path:
     cat = tmp_path / "catalog"
-    _write(cat / "ideas/alpha-log/README.md", _page("UC-AGOPS-09", "Site log reduction", "agentic-operations", IDEA_PLAIN, SANDBOX_BODY))
+    _write(
+        cat / "ideas/alpha-log/README.md",
+        _page("UC-AGOPS-09", "Site log reduction", "agentic-operations", IDEA_PLAIN, SANDBOX_BODY, fit="execution"),
+    )
     return cat
 
 
@@ -353,7 +381,10 @@ def test_render_sandbox_keeps_idea_block_but_skips_pb08(one_idea: Path, monkeypa
     from tools.site import render_bring, render_sandbox
 
     root = one_idea.parent
-    _write(one_idea / "network-operations/host-page/README.md", _page("UC-OPS-01", "Host recipe", "network-operations", body=SANDBOX_BODY))
+    _write(
+        one_idea / "network-operations/host-page/README.md",
+        _page("UC-OPS-01", "Host recipe", "network-operations", body=SANDBOX_BODY, fit="execution"),
+    )
     pb08 = _write(
         root / "platform/security-identity-sandbox/README.md",
         "# PB-08\n\n<!-- generated:sandbox-fit start -->\n<!-- generated:sandbox-fit end -->\n",
@@ -373,7 +404,7 @@ def test_render_sandbox_keeps_idea_block_but_skips_pb08(one_idea: Path, monkeypa
     assert render_sandbox.main([]) == 0
     assert seen == [["UC-OPS-01"]]
     idea_text = (one_idea / "ideas/alpha-log/README.md").read_text(encoding="utf-8")
-    assert "| Base sandbox only" in _block(idea_text, "sandbox")
+    assert "| Sandbox the tools and code" in _block(idea_text, "sandbox")
     assert "alpha-log" not in pb08.read_text(encoding="utf-8")
 
 
@@ -397,7 +428,8 @@ def test_dashes_in_a_value_do_not_end_front_matter(tmp_path: Path):
     text = page.read_text(encoding="utf-8")
     fm, body = text.split("\n---\n", 1)
     assert "generated:idea" not in fm  # the YAML comment line is not taken for the H1
-    assert body.lstrip("\n").startswith("# Dash idea\n\n<!-- generated:idea start -->\n")
+    assert body.lstrip("\n").startswith("# Dash idea\n\nIntro line.")
+    assert "\n## Contribute\n\n<!-- generated:idea start -->\n" in body
 
 
 def test_dashes_in_a_value_do_not_break_proposal_or_serving(tmp_path: Path):

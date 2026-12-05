@@ -43,18 +43,6 @@ placement:
 
 # Cross-domain OSS correlation
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Correlates RAN, transport, and core alarms into one incident using topology and inventory, and recommends the grouping to a human approver. Never changes an OSS record itself. Depends on your alarm, inventory, and performance APIs and a retrained Classification head. |
-| Problem | One fault raises alarms in several domain tools, and each team chases its own share; the KPI is alarms per incident |
-| Audience | Operations engineers, OSS owners, change approvers, and risk owners |
-| OTel slots | `classification`: labels the likely cause; `embedding` and `reranker`: retrieval of runbooks and past incidents; `safety`: abstain on weak evidence; `decision`: the gate label; `llm`: writes the incident summary |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | 301 and 402 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 A fibre cut or a power event raises alarms in RAN, transport, and core tools at once.
@@ -70,7 +58,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the six slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), and quality operations ([PB-09](../../../platform/quality-operations/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Integrations: alarm, inventory, and performance APIs as read-only tools under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization)
 - [ ] Topology: a current map of which RAN, transport, and core resources depend on each other
@@ -121,16 +109,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Grouping ceilings and approver roles | OSS and BSS | Gate and action-layer policy | Risk owner | [OSS and BSS](../../../platform/bring-your-own-data/README.md#domain-oss-and-bss) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads alarms, topology, and inventory through read tools; runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -183,6 +161,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 301 and 402, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

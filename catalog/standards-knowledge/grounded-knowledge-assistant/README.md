@@ -42,18 +42,6 @@ placement:
 
 # Grounded knowledge assistant
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Answers standards and runbook questions with citations, or abstains and lists what it searched. Informs only and never changes the network. Depends on retrieval plus the Safety and Decision slots. |
-| Problem | Engineers search 3GPP, IETF, TM Forum, and vendor documents by hand; the KPI is time to a cited answer |
-| Audience | Operations engineers and support staff who ask standards and runbook questions |
-| OTel slots | `embedding`: retrieval; `reranker`: passage order; `safety`: abstain on weak evidence; `decision`: picks the LLM size; `llm`: answers with citations |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | 103, 201, 203, and 402 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Engineers search 3GPP, IETF, TM Forum, vendor documents, and runbooks by hand, and an answer without citations can send a change down the wrong path.
@@ -114,7 +102,7 @@ A second engineer asks about the same timers in a vendor's new software release.
 ## What you need
 
 - [ ] Models: the five slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), and compliance ([PB-10](../../../platform/compliance-operating-model/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Corpora: each source, such as 3GPP and IETF specifications, TM Forum documents, vendor manuals, and runbooks, has a filled usage-rights entry in the corpus register before indexing, as [PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) requires
 - [ ] Reranker check: compare the Reranker slot's `/rerank` scores with `sentence-transformers` scores on held-out pairs before it serves retrieval, because the OTel rerankers are Qwen3 fine-tunes with a one-label head, not Qwen3-Reranker
@@ -164,16 +152,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Routing threshold and answer-only ceiling | OSS and BSS | Gate and action-layer policy | Risk owner | [OSS and BSS](../../../platform/bring-your-own-data/README.md#domain-oss-and-bss) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads retrieved standards and runbook passages; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ## Governance
 
@@ -236,16 +214,16 @@ Apply these settings in order, and run the whole flow in the shadow stage first.
 6. Have each owner set the routing threshold and the abstention parameters in the Governance table.
 7. Run the PB-02 operator offline acceptance on your golden set, then run the shadow stage beside your engineers.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Answers are grounded in the cited passages | LLM groundedness floor | Risk owner |
-| Each citation points to the passage that holds the claim | LLM citation-correctness floor | Risk owner |
-| The Safety slot abstains on items with the evidence removed | Safety abstain-recall floor | Risk owner |
-| The Safety slot answers items with full evidence | Safety false-abstention ceiling | Business owner |
-| A correct passage is in the top results, and the reranker beats retriever-only | Embedding and Reranker recall-at-k floor | Platform team |
-| Reranker serving scores match `sentence-transformers` scores on held-out pairs | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) | Platform team |
-| Small-LLM answers are no worse than large-LLM answers for questions routed to the small LLM | Non-inferiority margin, at the Decision routing threshold | Model owner |
-| The large LLM identifies itself correctly after each deploy | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) | Platform team |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Answers are grounded in the cited passages | LLM groundedness floor |
+| Each citation points to the passage that holds the claim | LLM citation-correctness floor |
+| The Safety slot abstains on items with the evidence removed | Safety abstain-recall floor |
+| The Safety slot answers items with full evidence | Safety false-abstention ceiling |
+| A correct passage is in the top results, and the reranker beats retriever-only | Embedding and Reranker recall-at-k floor |
+| Reranker serving scores match `sentence-transformers` scores on held-out pairs | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
+| Small-LLM answers are no worse than large-LLM answers for questions routed to the small LLM | Non-inferiority margin, at the Decision routing threshold |
+| The large LLM identifies itself correctly after each deploy | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
 
 - Agent-school: 103 rebuilds the Telco-SME assistant, 201 teaches small-vs-large routing and a grounding judge, 203 covers routing, and 402 builds a knowledge service, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [grounded-answer flow](../../../architecture/index.md#flow-grounded-answer) this recipe builds on

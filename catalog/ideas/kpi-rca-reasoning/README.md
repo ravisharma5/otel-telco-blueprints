@@ -47,33 +47,6 @@ idea:
 
 # KPI root-cause reasoning
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** RAN and RF health checks already cover KPI degradations, and open reasoning models struggled on TeleLogs without domain adaptation.
-
-**What would promote it:**
-
-- [ ] Your own labelled KPI degradations
-- [ ] A measured gain over RAN and RF health checks
-
-Its scope now sits in [UC-OPS-04 RAN and RF health checks](../../network-operations/ran-rf-health-checks/README.md).
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Reasons from a detected KPI degradation to its likely root cause, and recommends parameter changes to a human approver. Never changes the network itself. Depends on your KPI data, a retrained Classification head, and your own evaluation set. |
-| Problem | Finding why a KPI degraded takes an expert many steps across counters and configuration; the KPI is time to a confirmed root cause |
-| Audience | Network performance engineers, change approvers, and risk owners |
-| OTel slots | `classification`: labels the likely root cause; `llm`: writes the reasoning and proposals; `safety`: abstain on weak evidence; `decision`: the gate label |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | 201 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Your monitoring finds that a KPI such as accessibility or throughput has degraded, but finding why takes an expert many steps.
@@ -89,7 +62,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), and the action layer ([PB-07](../../../platform/action-layer/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] KPI data: your KPI series, counters, and configuration for the degraded scope, computed by your own tested tools; the LLM never computes the numbers
 - [ ] Classification head: retrained on your root-cause taxonomy, as [PB-03](../../../platform/adaptation/README.md) sets out
@@ -133,16 +106,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Parameter change ceilings and approver roles | RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reasons from KPI counters you already hold; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -195,6 +158,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 _Stub: this catalog entry has no deploy steps yet._
 
+- Agent-school: 201, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+
 ## Limitations
 
 - The entry never changes the network on its own; an approver accepts every parameter change through the action layer.
@@ -202,3 +167,20 @@ _Stub: this catalog entry has no deploy steps yet._
 - The shipped Classification head knows synthetic drive-test classes only, so it needs your root-cause taxonomy first.
 - The Decision label probabilities count as uncalibrated until you calibrate them on your own changes.
 - The quality claims cover English only, so reasoning in another language needs its own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** RAN and RF health checks already cover KPI degradations, and open reasoning models struggled on TeleLogs without domain adaptation.
+
+**What would promote it:**
+
+- [ ] Your own labelled KPI degradations
+- [ ] A measured gain over RAN and RF health checks
+
+Its scope now sits in [UC-OPS-04 RAN and RF health checks](../../network-operations/ran-rf-health-checks/README.md).
+
+<!-- generated:idea end -->

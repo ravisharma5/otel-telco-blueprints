@@ -46,18 +46,6 @@ placement:
 
 # CNF upgrade pre- and post-checks
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Checks live workload state before and after a CNF upgrade, and sends every upgrade through the Decision gate. Acts within policy only on low-risk change classes, once that stage is earned; minor and major upgrades always need approval. Depends on the Decision gate and automation-platform jobs. |
-| Problem | Vendor CNF upgrades fail on live state nobody checked; the KPIs are delivery-to-production time and the first-time post-check pass rate |
-| Audience | Change managers, approvers, and risk owners for CNF upgrades |
-| OTel slots | `llm`: the agent; `decision`: the gate label and the rollback-or-escalate label; `safety`: abstains on weak evidence; `classification`: labels failures; `embedding` and `reranker`: retrieval |
-| Autonomy ceiling | Act within policy, for low-risk change classes only |
-| Placement tier | Regional for the gate, checks, and retrieval; core for the agent; nothing at the far edge |
-| Agent-school courses | 301 and 401 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Vendor CNF upgrades fail on live state that nobody checked, such as an expiring certificate, a quota, a drifted configuration, or a missing dependency.
@@ -337,14 +325,14 @@ Apply these settings in order. Every change class starts at the shadow stage, an
 4. Run PB-02 operator offline acceptance on replayed past upgrades with stateful mocks, trajectory checks, and the false-ACT method, then promote through the PB-06 stage register.
 5. Swap: take OTel 2.5 through intake when its model cards are published, and re-run the ladder in paired runs on identical items against the Non-inferiority margin.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| ACT labels on upgrades whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
-| Shadow outcomes match what people did on past upgrades | Shadow agreement floor | Risk owner |
-| Only listed change classes ever reach ACT | Change types eligible for ACT | Risk owner |
-| Gate label mass stays over the floor, and a weak post-check label falls back to rollback | Label-mass floor | Platform team |
-| Each replayed upgrade passes the trajectory checks, such as no unnecessary writes and a post-check after every upgrade | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) | Model owner |
-| A candidate checkpoint is no worse than the pinned baseline on identical items | Non-inferiority margin | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| ACT labels on upgrades whose ground truth is not ACT stay within budget | Decision false-ACT budget |
+| Shadow outcomes match what people did on past upgrades | Shadow agreement floor |
+| Only listed change classes ever reach ACT | Change types eligible for ACT |
+| Gate label mass stays over the floor, and a weak post-check label falls back to rollback | Label-mass floor |
+| Each replayed upgrade passes the trajectory checks, such as no unnecessary writes and a post-check after every upgrade | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
+| A candidate checkpoint is no worse than the pinned baseline on identical items | Non-inferiority margin |
 
 - Agent-school: 301 adds an approval gate to a closed loop, and 401 governs skills and capability manifests, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Reference implementation: the gate pattern this recipe reuses runs end to end in the [closed-loop offline quickstart](https://github.com/ravisharma5/otel-telco-blueprints-impl/tree/main/closed-loop-incident-handling), which replays incidents, not upgrades

@@ -46,32 +46,6 @@ idea:
 
 # Site log reduction
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** Template mining such as Drain is the usual baseline for log reduction, and embedding clusters can hide the rare line that matters in an outage.
-
-**What would promote it:**
-
-- [ ] A measured comparison with template mining on your own site logs
-- [ ] Evidence that no rare fault line is hidden, on replayed incidents
-- [ ] Measured CPU and memory use on a DU server under vDU load
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Groups repeated log lines on the cell-site server and forwards counts, samples, and new-pattern flags instead of every line. Informs only and never changes the network. Depends on the Embedding slot running on CPU at the site. |
-| Problem | Every site ships every log line upstream, and new patterns hide in the repeats; the KPI is log GB forwarded per site per day |
-| Audience | Operations engineers, platform teams, and risk owners who run cell sites |
-| OTel slots | `embedding`: turns each log line into a vector so repeated lines group together |
-| Autonomy ceiling | Inform |
-| Placement tier | Far edge |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Site link capacity, hub storage, and NOC log-store costs grow with every site, and a new pattern is buried among lines that repeat all day.
@@ -143,35 +117,29 @@ The grouper compares each vector with every group center by cosine similarity; b
 - With the site link down, unsent windows wait on a local volume you size; when it fills, the newest windows and counts stay, and a flag goes up.
 - The drop filter goes on only after the grouper output reports ready and receives lines.
 
-### Build versus deploy
+### Components and what you build
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| Log-grouper: masking, state-word rule, template cache, group store with a center per group, and a windowed forwarder with a raw-forward cap | Build | Platform team |
-| Masking rules for each log source: kept state words and level rules | Build | Operations engineer |
-| A labelled sample of site log lines, a replay set with injected rare fault lines, and the threshold tuned on it | Build | Model owner |
-| Log collector with the changed `ClusterLogForwarder`, recorded as a deviation | Deploy | Red Hat OpenShift Logging |
-| CPU inference engine with OTel-Embedding-22M pinned by revision | Deploy | Red Hat AI Inference (vLLM), image `vllm-cpu-rhel9` |
-| NOC log store | Deploy | Your choice |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Single-node OpenShift | Deploy | Cell-site server | Runs the log collector, the log-grouper, and the inference engine beside the vDU |
+| Red Hat OpenShift Logging with the changed `ClusterLogForwarder`, recorded as a deviation | Deploy | Cell-site server | Collects platform logs and sends them to the grouper and, for lines the drop filter keeps, raw to Kafka |
+| Red Hat AI Inference (vLLM), CPU image `vllm-cpu-rhel9`, with OTel-Embedding-22M pinned by revision | Deploy | Cell-site server | Serves the Embedding slot |
+| NOC log store, your choice | Deploy | NOC | Stores the forwarded group records |
+| Log-grouper: masking, state-word rule, template cache, group store with a center per group, and a windowed forwarder with a raw-forward cap | Build | Cell-site server | Turns platform log lines into one record per group per window; the platform team owns it |
+| Masking rules for each log source: kept state words and level rules | Build | Cell-site server, in the log-grouper | Decides what is masked and which lines stay raw; the operations engineer owns them |
+| A labelled sample of site log lines, a replay set with injected rare fault lines, and the threshold tuned on it | Build | Your lab | Sets and checks the new-pattern similarity threshold; the model owner owns it |
 
 The flow has no LLM, no agent, and no decision gate.
 
 ## What you need
 
 - [ ] Models: OTel-Embedding-22M, with OTel-Embedding-335M as the fallback if grouping recall is too low, chosen in [PB-01](../../../platform/intake-model-selection/README.md) and pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and placement ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), and compliance ([PB-10](../../../platform/compliance-operating-model/README.md))
-- [ ] Components: one product for each role in the components table
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and placement ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Integrations: the changed `ClusterLogForwarder` on the site server, recorded as a deviation from the RAN DU reference design, and forwarding to your NOC log store
 - [ ] Tools and data: platform logs only; audit and security logs keep their own path and never pass through this flow
 - [ ] Embedding revision: a new embedding checkpoint changes every group, so record the revision with the group set
 - [ ] Prerequisites: exclusive cores for the grouper and engine on the cell-site single-node OpenShift server, from isolated cores the vDU does not use; reserved cores stay with platform pods ([Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu)); the [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) says CPU inference works best with models under 3 billion parameters, and Red Hat AI publishes the MiniLM base model of [OTel-Embedding-22M](https://huggingface.co/farbodtavakkoli/OTel-Embedding-22M) as a build tagged for CPU servers ([model card](https://huggingface.co/RedHatAI/all-minilm-l6-v2))
 - [ ] Placement: the far edge runs Embedding on the cell-site server.
-
-| Component role | Red Hat product used |
-|---|---|
-| Site server platform | Single-node OpenShift |
-| Inference engine for the Embedding slot | Red Hat AI Inference (vLLM), CPU image `vllm-cpu-rhel9` |
-| Log store at the NOC | Your choice; this design names no product |
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot).
 
@@ -197,16 +165,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Known log patterns your engineers already track | RAN; vRAN and O-RAN | RAG corpus | RAN: Operations engineer; vRAN and O-RAN: Platform team | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Groups log lines on site; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -265,16 +223,16 @@ Apply these settings in order; the reference forwarder stays unchanged until the
 4. Run the lab checks in the verification table, then add the drop filter to the reference pipeline and record the deviation.
 5. Replay site logs with injected rare fault lines, set the threshold, and compare with Drain.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Serving vectors match `sentence-transformers` vectors on held-out masked lines | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) | Platform team |
-| Every audit record reaches Kafka, and no security line reaches the grouper | Forwarder lab test | Platform team |
-| Error and state lines keep reaching Kafka with normal delay while the grouper is down | Forwarder lab test | Platform team |
-| DU timing with the flow running matches a run without it | Platform latency tests | Platform team |
-| Every injected rare fault line is flagged as a new pattern on a held-out replay set | New-pattern similarity threshold | Model owner |
-| Grouping beats Drain with the same masking and state-word rule | [Operator offline acceptance](../../../platform/evaluation-acceptance/README.md) | Model owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Serving vectors match `sentence-transformers` vectors on held-out masked lines | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
+| Every audit record reaches Kafka, and no security line reaches the grouper | Forwarder lab test |
+| Error and state lines keep reaching Kafka with normal delay while the grouper is down | Forwarder lab test |
+| DU timing with the flow running matches a run without it | Platform latency tests |
+| Every injected rare fault line is flagged as a new pattern on a held-out replay set | New-pattern similarity threshold |
+| Grouping beats Drain with the same masking and state-word rule | [Operator offline acceptance](../../../platform/evaluation-acceptance/README.md) |
 
-- Agent-school: no course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 
@@ -284,3 +242,19 @@ Apply these settings in order; the reference forwarder stays unchanged until the
 - CPU and memory use beside a vDU is unmeasured; with no free isolated cores, embedding moves to the regional tier.
 - The models are trained to retrieve English passages, so the Embedding slot may add nothing over Drain; claims cover English only.
 - The AI Act class is your legal team's call, recorded in the classification record.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** Template mining such as Drain is the usual baseline for log reduction, and embedding clusters can hide the rare line that matters in an outage.
+
+**What would promote it:**
+
+- [ ] A measured comparison with template mining on your own site logs
+- [ ] Evidence that no rare fault line is hidden, on replayed incidents
+- [ ] Measured CPU and memory use on a DU server under vDU load
+
+<!-- generated:idea end -->

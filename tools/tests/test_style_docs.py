@@ -34,7 +34,7 @@ EXPECTED_CODES = {
     "FM001", "FM002", "RF001", "SC001", "SC002", "AG001", "BG001",
     "VT001", "VT002", "VT004", "VT007", "LK001", "LK002",
     "DG001", "CR001", "CR002", "ID001", "XR001",
-    "DP001", "AS001", "AS002", "AD001", "SB001",
+    "DP001", "AS001", "AS002", "AD001", "SB001", "SB002",
     "DA001", "DA002", "DA003",
 }  # fmt: skip
 
@@ -84,7 +84,7 @@ def test_skeleton_has_no_extra_sections(btype):
     assert list(rows) == titles
 
 
-@pytest.mark.parametrize("btype", list(BUDGETS["types"]))
+@pytest.mark.parametrize("btype", [t for t, spec in BUDGETS["types"].items() if spec.get("at_a_glance_rows")])
 def test_at_a_glance_labels_in_style_guide(btype):
     cell = _skeleton_rows(SKELETON_HEADING[btype])["At a glance"]
     for label in BUDGETS["types"][btype]["at_a_glance_rows"]:
@@ -153,3 +153,10 @@ def test_style_guide_has_no_readiness_levels():
 
 def test_checklist_lists_validation_status_rule():
     assert "Blueprints.ValidationStatus" in CHECKLIST
+
+
+def test_use_case_skeleton_opens_with_problem_and_value():
+    rows = _skeleton_rows(SKELETON_HEADING["use-case"])
+    assert list(rows)[0] == "Problem and value" and "At a glance" not in rows
+    assert "idea pages only" in rows["Contribute"]
+    assert "Components and what you build" in STYLE and "Build versus deploy" not in STYLE

@@ -44,18 +44,6 @@ placement:
 
 # Governed closed-loop incident handling
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Handles router incidents from alarm to ticket with read-only tools, and sends every write through the Decision gate. Acts within policy only for low-risk classes, once that stage is earned. Depends on the Decision gate and the automation workflow. |
-| Problem | Engineers triage router alarms and open tickets by hand; the KPI is mean time to identify |
-| Audience | Operations engineers, approvers, and risk owners who run incident handling |
-| OTel slots | `llm`: the agent; `decision`: the gate label; `safety`: checks the evidence behind a finding; `classification`: labels the likely cause |
-| Autonomy ceiling | Act within policy, for low-risk classes only |
-| Placement tier | Regional and core |
-| Agent-school courses | 101, 301, 302, and 403 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Engineers triage router alarms and open tickets by hand, and under load they open duplicates and skip checks.
@@ -272,16 +260,16 @@ Apply these settings in order. No class rises past its stage until the gates pas
 5. Swap: when OTel 2.5 ships, take it through intake. The regression trigger for a new checkpoint version or base family re-runs the full ladder in paired runs on identical items against the Non-inferiority margin, and you retrain any adapter on the new base.
 6. Promote or roll back: run the passing version in shadow beside people, then as a weighted canary, capped at REVIEW, for the Canary window. Any zero-tolerance event or missed gate rolls back to the pinned prior revision, and a ceiling rises only through the stage register.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| ACT labels on state-changing proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
-| Stated label probabilities match observed outcomes | Decision calibration error ceiling | Platform team |
-| The scenario set holds enough incidents where the right answer changes nothing | Minimum share of no-write scenarios | SME |
-| Each replayed incident passes the trajectory checks, such as no unnecessary writes, ticket ID reuse, and verification after a fix | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) | Model owner |
-| Gate label mass stays over the floor, and a request under it ends as STOP | Label-mass floor | Platform team |
-| Shadow outcomes match what people did | Shadow agreement floor | Risk owner |
-| Human overrides stay below the ceiling during the canary | Override rate ceiling | Business owner |
-| OTel 2.5 is no worse than the 2.0 baseline on identical items | Non-inferiority margin | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| ACT labels on state-changing proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget |
+| Stated label probabilities match observed outcomes | Decision calibration error ceiling |
+| The scenario set holds enough incidents where the right answer changes nothing | Minimum share of no-write scenarios |
+| Each replayed incident passes the trajectory checks, such as no unnecessary writes, ticket ID reuse, and verification after a fix | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
+| Gate label mass stays over the floor, and a request under it ends as STOP | Label-mass floor |
+| Shadow outcomes match what people did | Shadow agreement floor |
+| Human overrides stay below the ceiling during the canary | Override rate ceiling |
+| OTel 2.5 is no worse than the 2.0 baseline on identical items | Non-inferiority margin |
 
 - Agent-school: 101 builds the NOC assistant loop, 301 adds an approval gate, 302 adds MCP gateway policies and a judge suite, and 403 measures OTel 2.0 on the course tapes, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) page for the policy table and message examples

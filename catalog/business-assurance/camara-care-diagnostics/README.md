@@ -44,18 +44,6 @@ placement:
 
 # CAMARA customer-care diagnostics
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Suggests answers to a care agent from CAMARA device diagnostics, with the customer's consent checked before any tool call. Recommends only; the care agent decides. Depends on the operator's consent service and the MCP gateway. |
-| Problem | Care agents can't see network state on "no service" calls; the KPIs are average handling time and first-contact resolution |
-| Audience | Care agents, care operations, the data protection officer, and the risk owner |
-| OTel slots | `llm`: drafts the suggestion, small at the regional site and large at the core; `safety`: abstains when evidence is missing; `embedding` and `reranker`: search the care knowledge base; `decision`: picks the LLM size, and the gate label for case notes and tickets |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | 303 and 304 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md); no course covers CAMARA |
-
 ## Problem and value
 
 "No service" calls take long because the care agent can't see whether the device is roaming, reachable, or on which network type.
@@ -200,16 +188,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 <!-- generated:what-you-bring end -->
 
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads consented CAMARA device diagnostics; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
-
 ## Governance
 
 Each action request passes the [decision gate](../../../architecture/decision-gate.md). Suggestions to the care agent send no action request.
@@ -277,14 +255,14 @@ Apply these settings in order. No action class rises past its stage until the ga
 6. Have each owner set the ceilings, the approver role, and the Safety parameters.
 7. Run the [PB-02](../../../platform/evaluation-acceptance/README.md) acceptance in the shadow stage on replayed care cases with fictitious subscribers.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| The Safety slot abstains when the evidence is missing | Safety abstain-recall floor | Risk owner |
-| The Safety slot answers when the evidence is enough | Safety false-abstention ceiling | Business owner |
-| Each suggestion's claims are supported by the cited passages | LLM groundedness floor | Risk owner |
-| Case notes stay within the notify ceiling | Ceiling for notify requests | Risk owner |
-| Care agents override few suggestions | Override rate ceiling | Business owner |
-| No token or phone number appears in model context or traces | [Zero-tolerance rules](../../../platform/evaluation-acceptance/README.md#zero-tolerance-rules) | Security |
+| Check | PB-02 gate or parameter |
+|---|---|
+| The Safety slot abstains when the evidence is missing | Safety abstain-recall floor |
+| The Safety slot answers when the evidence is enough | Safety false-abstention ceiling |
+| Each suggestion's claims are supported by the cited passages | LLM groundedness floor |
+| Case notes stay within the notify ceiling | Ceiling for notify requests |
+| Care agents override few suggestions | Override rate ceiling |
+| No token or phone number appears in model context or traces | [Zero-tolerance rules](../../../platform/evaluation-acceptance/README.md#zero-tolerance-rules) |
 
 - Agent-school: no course covers CAMARA or customer care; 303 has the MCP gateway authorize tool calls by workload identity, and 304 attacks that authorization with prompt-injected tool escalation, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) page for the policy table

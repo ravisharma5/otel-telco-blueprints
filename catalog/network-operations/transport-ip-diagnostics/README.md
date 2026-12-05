@@ -42,18 +42,6 @@ placement:
 
 # Transport and IP diagnostics
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Diagnoses transport and IP faults from read-only probe results and recommends fixes to a human approver. Never changes a router itself. Depends on IETF RFCs and vendor documents in retrieval and on read-only diagnostic tools. |
-| Problem | Path, session, and delay faults in the transport network take long to locate across many devices; the KPI is mean time to locate a fault |
-| Audience | Transport and IP engineers, change approvers, and risk owners |
-| OTel slots | `embedding` and `reranker`: retrieval of RFCs and vendor documents; `safety`: abstain on weak evidence; `decision`: the gate label; `llm`: writes the diagnosis |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional and core |
-| Agent-school courses | 301 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Transport faults show up as flapping BFD sessions, broken MPLS paths, or rising delay and loss between sites.
@@ -180,6 +168,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 ## Deploy and verify
 
 _Stub: this catalog entry has no deploy steps yet._
+
+- Agent-school: 301, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 

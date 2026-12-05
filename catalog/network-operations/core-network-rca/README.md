@@ -43,18 +43,6 @@ placement:
 
 # Core network root-cause analysis
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Finds the likely cause of a 5G core outage from network function logs, traces, and counters, and proposes a fix for approval. Never restarts or fails over a network function on its own. Depends on a Classification head retrained on your core fault taxonomy and on task evaluation with replayed incidents. |
-| Problem | 5G core faults spread across network functions, and engineers correlate logs, signalling, and alarms by hand; the KPI is mean time to identify |
-| Audience | Operations engineers, approvers, and risk owners who run the 5G core |
-| OTel slots | `classification`: ranks fault hypotheses; `llm`: the RCA agent; `safety`: checks the evidence; `decision`: the gate label; `embedding` and `reranker`: retrieval |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional for retrieval, cause ranking, and the gate; core for the RCA agent |
-| Agent-school courses | 101, 201, and 402 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 When an AMF, SMF, or UPF restarts, an NRF or UDM stops answering, or an N2 or N3 interface degrades, sessions fail across a region, and the cause hides in the logs and signalling of several network functions.
@@ -236,26 +224,28 @@ The gate takes exp(logprob) for each letter, and a label mass below the floor or
 - Writes go only through `submit_action_request`; the rulebook identity starts investigations and creates no ticket.
 - Text in a log line or alarm can reach the Decision prompt, so the policy ceiling, the `write_high` cap, and the approver are the controls; the evidence bundle carries tool-result references, not agent prose.
 
-### Build versus deploy
+### Components and what you build
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| Read-only MCP servers for alarms, log search, trace records, counters, and NRF status, with masking, schema validation, and result caps | Build | Platform team |
-| Tool contracts, the per-round token budget, the skill text, and the gate question | Build | SME |
-| Core fault taxonomy, SME-labelled incidents, and the retrained Classification head | Build | SME |
-| Golden set, gate set, policy ceilings, and the Safety pass rule | Build | Risk owner |
-| Inference engine for the six slots, each pinned by revision | Deploy | Red Hat AI Inference (vLLM) |
-| MCP gateway with an authorization policy per tool | Deploy | MCP gateway in Red Hat Connectivity Link, with an `AuthPolicy` per tool |
-| Rulebook with a `webhook` or `kafka` source | Deploy | Event-Driven Ansible |
-| Gate of record: a job template that calls the Decision slot with `uri`; the Automation Orchestrator workflow takes over once a test shows its failure branch ends in STOP | Deploy | Red Hat Ansible Automation Platform |
-| Network function log forwarding to the log store, recorded as a deviation | Deploy | Red Hat OpenShift Logging; log store your choice |
-| Vector store and knowledge service | Deploy | Your choice |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional tier for Embedding, Reranker, Safety, Decision, and Classification; core for the LLM | Serves the six slots, each pinned by revision |
+| Training Hub in Red Hat OpenShift AI | Deploy | Your choice | Retrains the Classification head on your core fault taxonomy |
+| Model Registry in Red Hat OpenShift AI | Deploy | Your choice | Records each checkpoint version and its pass |
+| MCP gateway in Red Hat Connectivity Link, with an `AuthPolicy` per tool | Deploy | Your choice | Authorizes each tool call, denies with a 403 unless a role allows it, and audits each call |
+| NeMo Guardrails in Red Hat OpenShift AI | Deploy | Your choice | Screens input and tool responses |
+| Event-Driven Ansible rulebook with a `webhook` or `kafka` source | Deploy | Your choice | Opens the investigation from the trigger |
+| Red Hat Ansible Automation Platform job template that calls the Decision slot with `uri`; the Automation Orchestrator workflow takes over once a test shows its failure branch ends in STOP | Deploy | Your choice | Runs the gate of record, approval, job, verification, and rollback |
+| Red Hat OpenShift Logging with network function log forwarding, recorded as a deviation; log store your choice | Deploy | Core cluster | Sends network function logs to the log store that log search reads |
+| Vector store and knowledge service, your choice | Deploy | Your choice | Holds the corpora for retrieval |
+| Read-only MCP servers for alarms, log search, trace records, counters, and NRF status, with masking, schema validation, and result caps | Build | Behind the MCP gateway | Give the agent masked, capped reads; the platform team owns them |
+| Tool contracts, the per-round token budget, the skill text, and the gate question | Build | Agent runtime and the decision gate | Shape each tool call and the gate request; the SME owns them |
+| Core fault taxonomy, SME-labelled incidents, and the retrained Classification head | Build | Classification slot | Label each incident with your fault classes; the SME owns them |
+| Golden set, gate set, policy ceilings, and the Safety pass rule | Build | Evaluation and the decision gate | Decide what passes and how far the agent may go; the risk owner owns them |
 
 ## What you need
 
 - [ ] Models: the six slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-03](../../../platform/adaptation/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
-- [ ] Components: one product for each role in the components table
 - [ ] Task evaluation first: the [31B model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) states that 5G core control-plane and inter-network-function signalling data is not in its training, so evaluate the agent on your replayed incidents before it serves
 - [ ] Classification head: retrained on your core fault taxonomy with Training Hub, because the card's head predicts eight synthetic drive-test classes, not core faults ([PB-03](../../../platform/adaptation/README.md))
 - [ ] Read tools: read-only access to TMF642 alarms, network data analytics events, log search, stored trace records, performance counters, and NRF status, each behind the MCP Gateway, which denies a call unless a role allows it
@@ -265,17 +255,6 @@ The gate takes exp(logprob) for each letter, and a label mass below the floor or
 - [ ] Agent identity: a workload identity bound to the read roles and `submit_action_request` only, as PB-08 sets out
 - [ ] Data: replayed core incidents with SME labels, and a gate set weighted toward non-ACT cases
 - [ ] Traces: tool calls, gate decisions, and approvals, as PB-09 sets out
-
-| Component role | Red Hat product used |
-|---|---|
-| Inference engine for every slot | Red Hat AI Inference (vLLM) |
-| Serving platform | Red Hat OpenShift AI with KServe |
-| Training for the Classification head | Training Hub in Red Hat OpenShift AI |
-| Version record for each checkpoint and its pass | Model Registry in Red Hat OpenShift AI |
-| Tool gateway for per-tool authorization | MCP gateway in Red Hat Connectivity Link |
-| Action orchestration for the gate, approval, job, verification, and rollback | Automation Orchestrator for Red Hat Ansible Automation Platform |
-| Input and tool-response guardrails | NeMo Guardrails in Red Hat OpenShift AI |
-| Knowledge service and vector store | Your choice; this design names no product |
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 
@@ -310,16 +289,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Restart and failover ceilings with approver roles | 5G core CNFs | Gate and action-layer policy | Risk owner | [5G core CNFs](../../../platform/bring-your-own-data/README.md#domain-5g-core-cnfs) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads network function logs and counters through read tools; runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -408,16 +377,16 @@ Apply these settings in order. Every action class starts at the shadow stage, an
 6. Run PB-02 operator offline acceptance on replayed core incidents in the shadow stage, with trajectory checks that the agent reads before it proposes a write, and the false-ACT method for the Decision slot.
 7. Promote to the assist stage, then the recommend stage, only through the PB-06 stage register.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Each class in your core fault taxonomy meets its recall floor on a temporal holdout | Classification per-class recall floor | Risk owner |
-| Incidents outside the taxonomy land in other or abstain | Classification other-or-abstain recall floor | Risk owner |
-| RCA note claims are supported by the cited passages and tool results | LLM groundedness floor | Risk owner |
-| Safety abstains when the evidence is removed | Safety abstain-recall floor | Risk owner |
-| The matching procedure appears in the top results | Embedding and Reranker recall-at-k floor | Platform team |
-| Reranker serving scores match `sentence-transformers` scores on held-out pairs | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) | Platform team |
-| The agent reads evidence before any proposal, and writes nothing outside the allowed set | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) | SME |
-| ACT labels on fix proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Each class in your core fault taxonomy meets its recall floor on a temporal holdout | Classification per-class recall floor |
+| Incidents outside the taxonomy land in other or abstain | Classification other-or-abstain recall floor |
+| RCA note claims are supported by the cited passages and tool results | LLM groundedness floor |
+| Safety abstains when the evidence is removed | Safety abstain-recall floor |
+| The matching procedure appears in the top results | Embedding and Reranker recall-at-k floor |
+| Reranker serving scores match `sentence-transformers` scores on held-out pairs | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
+| The agent reads evidence before any proposal, and writes nothing outside the allowed set | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
+| ACT labels on fix proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 
 - Agent-school: 101 builds the NOC assistant loop, 201 builds the RCA investigator with its two-phase loop and grounding judge, and 402 builds the knowledge service, all in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) for labels and policy ceilings

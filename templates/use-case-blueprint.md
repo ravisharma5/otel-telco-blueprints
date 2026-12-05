@@ -13,7 +13,7 @@ adaptation:  # required; how far up the adaptation ladder (PB-03) and what the o
     - {item: "<Read-only tool contracts>", domains: ["transport-ip"], mechanism: "tool-contract"}  # domains: ran | vran-oran | core-cnf | vnf | transport-ip | oss-bss | customer-care
     - {item: "<Triage skill and capability manifests>", domains: ["transport-ip"], mechanism: "skill-manifest"}  # mechanism: rag-corpus | skill-manifest | tool-contract | gate-policy | classification-labels | lora-data
     - {item: "<Approval ceilings for change actions>", domains: ["transport-ip"], mechanism: "gate-policy"}
-sandbox:  # required; none | execution | whole-agent, the sandbox layer on top of the PB-08 base controls; why: 12 words or fewer naming the trigger; bplint SB001 checks it against autonomy_ceiling
+sandbox:  # required; none | execution | whole-agent, the sandbox layer on top of the PB-08 base controls; why: 12 words or fewer naming the trigger; bplint SB001 checks it against autonomy_ceiling; SB002 requires the Sandbox subsection in What you need when fit is not none and forbids it when fit is none
   fit: "none"
   why: "<Reads tickets and runbooks through read-only tools; runs no code>"
 otel_slots: ["llm", "safety"]  # llm | embedding | reranker | safety | decision | classification
@@ -22,11 +22,11 @@ tmf_an_level_target: 3  # optional; 0-5; a target, never a claim
 placement_tier: ["regional"]  # far-edge | regional | core
 one_liner: "Recommends fixes with human approval. Needs a tool-calling LLM slot."  # what the use case does, its autonomy ceiling in words, then its main dependency
 platform_blueprints: ["PB-04"]  # PB-<nn> ids this use case depends on
-agent_school: [301]  # agent-school course numbers (100-999)
+agent_school: [301]  # agent-school course numbers (100-999); the Agent-school bullet in Deploy and verify names each one; when none fits, write [] and say "no agent-school course covers this use case yet" in that bullet (AS001)
 clarity_reviewed: "2026-11-07"  # set after the humanizer pass; quoted ISO date
 source: ["<source-id>"]  # optional; where the use case came from
 also_covers: ["<merged application>"]  # optional; applications merged into this page, each 12 words or fewer; the Recipes overview lists them
-idea: {why: "<Why this stays an idea, in 30 words or fewer>", promote: ["<What would promote it, in 15 words or fewer>"]}  # optional; only on pages under catalog/ideas/: why, promote (1 to 4 items), merged_into (the recipe whose also_covers names it)
+idea: {why: "<Why this stays an idea, in 30 words or fewer>", promote: ["<What would promote it, in 15 words or fewer>"]}  # optional; only on pages under catalog/ideas/: why, promote (1 to 4 items), merged_into (the recipe whose also_covers names it); make render writes them into a closing Contribute section
 card:  # required; the summary card on the explorer home page, in plain words
   goal: "incidents"  # one goal id from data/explorer/goals.yaml: answer | incidents | sla-energy | change | secure | software | customers
   summary: "<What it does, in 25 words or fewer>"
@@ -45,27 +45,15 @@ placement:  # required; one key per tier (far-edge | regional | core); runs list
 
 # <Use case title>
 
-## At a glance
-
-<!-- budget: 1 table, 7 rows ; purpose: the whole use case before any prose -->
-
-| Field | Value |
-|---|---|
-| One-liner | Recommends fixes with human approval. Needs a tool-calling LLM slot. |
-| Problem | <One line: the operator pain and the KPI it moves> |
-| Audience | <Who reads and runs this, for example NOC engineers> |
-| OTel slots | <slot: role, for example `llm: tool-calling`; `safety: abstain`> |
-| Autonomy ceiling | <inform, notify, recommend with approval, or act within policy> |
-| Placement tier | <far-edge, regional, or core> |
-| Agent-school courses | <Course numbers with links> |
-
 ## Problem and value
 
-<!-- budget: 5 lines ; purpose: what the operator gets and the measurable outcome; label any ROI figure as a target -->
+<!-- budget: 5 lines ; purpose: the page opens here: the problem, then the value; label any ROI figure as a target -->
 
-<!-- One paragraph of at most 3 sentences: the paragraph rule binds before the line budget. -->
+<!-- Two short paragraphs. Problem: who has it, what it costs today, and why it matters. Value: the likely benefit and the KPI it moves, without overselling; claim no measured saving. -->
 
-<Who has the problem, what it costs today, and the KPI this use case moves.>
+<Problem: who has it, what it costs today, and why it matters.>
+
+<Value: the likely benefit and the KPI this use case moves, measured against a baseline you set.>
 
 ## How it works
 
@@ -143,7 +131,8 @@ flowchart TD
      Safety follows its model card: a "prompt" built from the card template, and the card abstain sentence on thin context.
      Never name the systemone endpoint, the score endpoint, a latest image tag, or runtime adapter loading.
      Use addresses from the documentation ranges only: 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24, and 2001:db8::/32.
-     Then one json request fence and one json response fence. -->
+     Then one json request fence and one json response fence. When the page makes more than one model call,
+     number the calls in runtime order, each with its lead-in, request, and response. -->
 
 `<slot>`: `POST <endpoint>`, with <the fields the request names>.
 
@@ -169,33 +158,30 @@ flowchart TD
 - <What caps the rate or the size of a request>
 - <What happens when a source or a slot is down>
 
-### Build versus deploy
+### Components and what you build
 
-<!-- At least one Build row (what your team writes) and one Deploy row (what you install). -->
+<!-- One table that replaces a separate components table. Deploy rows: the components you install and configure, each named by
+     its role and the Red Hat product used, or "your choice". Build rows: your code, config, and data. At least one of each. -->
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| <What your team writes, such as prompts, the golden set, or the feed parser> | Build | <Who owns it> |
-| <What you install, such as model serving or the tool gateway> | Deploy | <Red Hat product used, or your choice> |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| <Component you install, with the Red Hat product used, such as model serving or the tool gateway> | Deploy | <Tier or host, such as the regional site> | <What it does in this flow> |
+| <What your team writes, such as prompts, the golden set, or the feed parser> | Build | <Where it runs, or your lab for data> | <What it does, and who owns it> |
 
 ## What you need
 
 <!-- budget: 12 bullets ; purpose: checklist of models, platform blueprints, integrations, tools and data, adaptation, prerequisites -->
 
-<!-- Start the text after each label in lowercase. The components table and the flags fence don't count as bullets. -->
+<!-- Start the text after each label in lowercase. The flags fence doesn't count as bullets. Components live in the
+     Components and what you build table in Data path and build, not here. -->
 
 - [ ] Models: <the slots in the slots table, each pinned by revision with its licence chain recorded>
 - [ ] Platform blueprints: <the pages for PB-nn, with links>
-- [ ] Components: one product for each role in the components table
 - [ ] Integrations: <MCP capabilities with risk class; standards such as TMF, CAMARA, 3GPP>
 - [ ] Tools and data: <data sources, consent and privacy notes>
 - [ ] Data and adaptation: <task data, SDG recipe, adapter strategy, license and sovereignty>
 - [ ] Prerequisites: <cluster, accelerators, access>
 - [ ] Decision engine: <copy the Decision slot engine prerequisite from PB-04 word for word; keep this bullet only when `otel_slots` includes `decision`>
-
-| Component role | Red Hat product used |
-|---|---|
-| <Role in this design> | <Red Hat product used> |
 
 <!-- Copy the PB-04 "Key flags per slot" blocks line for line, only for this page's slots, and add no flag PB-04 or PB-03 lacks.
      For a slot PB-04 has no block for, such as Safety, say how to start it (its own pinned revision, no tool-calling flags). -->
@@ -208,6 +194,9 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 ```
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
+
+<!-- make render adds the generated What you bring block here. Add a "### Sandbox" subsection holding the
+     generated:sandbox markers only when sandbox.fit is not none; a page with fit none has no Sandbox subsection. -->
 
 ## Governance
 
@@ -254,7 +243,7 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 <!-- budget: 5 lines, 5 bullets ; purpose: numbered deploy steps, a verification table tied to gates, then related-work links -->
 
 <!-- Numbered steps in order: pin through intake, deploy with the flags from What you need, load the owners' settings, then run the PB-02 ladder.
-     Each verification row names a PB-02 gate or a parameter from Governance and its owner. Report no results. -->
+     Each verification row names a PB-02 gate or a parameter from Governance; the table has no Owner column. Report no results. -->
 
 Apply these settings in order. <State the starting ceiling, such as every action class at REVIEW.>
 
@@ -263,9 +252,9 @@ Apply these settings in order. <State the starting ceiling, such as every action
 3. <Have each owner load the parameters from Governance>
 4. <Run the PB-02 ladder and record the pass or fail on each registry version>
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| <What the check confirms> | <PB-02 gate or Governance parameter> | <Owner from the parameter table> |
+| Check | PB-02 gate or parameter |
+|---|---|
+| <What the check confirms> | <PB-02 gate or Governance parameter> |
 
 - Agent-school: <courses and what each adds>, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - NVIDIA or Databricks equivalent: <link>
@@ -280,3 +269,6 @@ Apply these settings in order. <State the starting ceiling, such as every action
 - <What this use case never does on its own>
 - <What this design does not cover>
 - <Known gap or open question>
+
+<!-- Idea pages only (front matter has an idea object): make render appends a closing "## Contribute" section
+     after Limitations with the banner, why it's an idea, and what would promote it. Don't write it by hand. -->

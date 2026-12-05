@@ -25,7 +25,7 @@ SUBHEADINGS = (
     "Model call",
     "Output and destination",
     "Safety valves",
-    "Build versus deploy",
+    "Components and what you build",
 )
 MODEL_CALL = "Model call"
 

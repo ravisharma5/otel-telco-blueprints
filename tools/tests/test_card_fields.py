@@ -442,7 +442,12 @@ def test_exported_tables_exporter_shape(path):
         assert len(hits[0]) > 1, f"{path}: table {key} has no data rows"
         return hits[0]
 
-    one(need, "components")
+    if "Data path and build" in sections(body(path)):
+        build = [t for t in section_tables(path, "Data path and build") if t[0] == ["Part", "Type", "Runs on", "What it does"]]
+        assert len(build) == 1 and any(r[1] == "Deploy" for r in build[0][1:]), f"{path}: no Deploy row"
+        assert not [t for t in need if tuple(t[0]) == EXPORTER_TABLE_HEADERS["components"]]
+    else:
+        one(need, "components")
     one(gov, "actions")
     params = one(gov, "parameters")
     who = EXPORTER_TABLE_HEADERS["parameters"].index("Who sets it")

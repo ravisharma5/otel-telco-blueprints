@@ -45,31 +45,6 @@ idea:
 
 # O-RAN RIC xApp assistant
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** Most operators buy xApps from vendors rather than write them, so few teams need a code assistant for them.
-
-**What would promote it:**
-
-- [ ] Operators who build xApps in-house and want an assistant
-- [ ] A code-navigation evaluation beyond multiple-choice benchmark scores
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Answers xApp development questions with citations to O-RAN specifications and your RIC code, or abstains. Informs only and never changes code or the network. Depends on a specification and code index you build and evaluate. |
-| Problem | xApp developers search the O-RAN E2AP and E2SM specifications and RIC framework code by hand; the KPI is time to a cited answer |
-| Audience | xApp developers and RAN software engineers working on a near-real-time RIC |
-| OTel slots | `embedding`: specification and code retrieval; `reranker`: passage order; `safety`: abstain on weak evidence; `llm`: answers with citations |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 An xApp talks to the RAN through E2AP messages and E2SM service models on a near-real-time RIC, so developers work from the O-RAN specifications and a RIC framework at once.
@@ -85,7 +60,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), and safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Index: the O-RAN specifications you use, your xApp code, and the RIC framework you build on, each with a filled usage-rights entry in the corpus register, as [PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) requires
 - [ ] Integrations: read-only access to your code hosts; the assistant writes nothing to a repository or a RIC
@@ -127,16 +102,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Read-only ceiling: no writes to code or the RIC | vRAN and O-RAN | Gate and action-layer policy | Risk owner | [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads specification and code index passages; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 
@@ -184,6 +149,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 _Stub: this catalog entry has no deploy steps yet._
 
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+
 ## Limitations
 
 - The assistant never changes code, a RIC, or network state. It informs only, and every outcome is LOOK.
@@ -191,3 +158,18 @@ _Stub: this catalog entry has no deploy steps yet._
 - ORANBench covers specification knowledge, not your xApps.
 - It doesn't build, test, or deploy xApps; your pipelines keep doing that.
 - The quality claims cover English only, so questions in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** Most operators buy xApps from vendors rather than write them, so few teams need a code assistant for them.
+
+**What would promote it:**
+
+- [ ] Operators who build xApps in-house and want an assistant
+- [ ] A code-navigation evaluation beyond multiple-choice benchmark scores
+
+<!-- generated:idea end -->

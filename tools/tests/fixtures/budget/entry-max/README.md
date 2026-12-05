@@ -46,18 +46,6 @@ placement:
 
 # Fictional widget fault triage
 
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Triages fictional widget faults and recommends fixes for approval. Depends on retrieval, the decision gate, and read-only widget tools. |
-| Problem | Widget fault storms bury the cause, and engineers sort alerts by hand; the KPI is mean time to identify |
-| Audience | Fictional operations engineers, approvers, and risk owners |
-| OTel slots | `classification`: labels the likely cause; `llm`: the triage agent; `safety`: abstains on thin evidence; `decision`: the gate label; `embedding` and `reranker`: retrieval |
-| Autonomy ceiling | Recommend with approval |
-| Placement tier | Regional for triage; core for retrieval and long fault histories |
-| Agent-school courses | 301 and 401 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 A fictional power dip can raise dozens of widget alerts at one site.
@@ -142,25 +130,27 @@ Each output carries the window id, so the trace links it to its alerts.
 - More than 200 alerts in a window skips the model and pages a person.
 - When a slot is down, the flow writes the alerts to the fault record unchanged.
 
-### Build versus deploy
+### Components and what you build
 
-| Part | Build or deploy | Notes |
-|---|---|---|
-| Alert window parser, prompts, and golden set | Build | Your team |
-| Runbook index | Build | Rebuilt when the Embedding checkpoint changes |
-| Model serving for all six slots | Deploy | Red Hat AI Inference (vLLM) |
-| Tool gateway | Deploy | MCP gateway in Red Hat Connectivity Link |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Red Hat AI Inference (vLLM) | Deploy | Regional site and core | Serves all six slots, each pinned by revision |
+| Model Registry in Red Hat OpenShift AI | Deploy | Core | Pins each revision |
+| MCP gateway in Red Hat Connectivity Link | Deploy | Regional site | Authorizes each tool call |
+| EvalHub in Red Hat OpenShift AI | Deploy | Core | Runs the acceptance suite |
+| Demo vector store (fictional) | Deploy | Core | Holds the retrieval index |
+| Alert window parser, prompts, and golden set | Build | Your lab | Your team writes and owns them |
+| Runbook index | Build | Core | Rebuilt when the Embedding checkpoint changes |
 
 Your team owns each Build row, and the platform team each Deploy row.
-
 
 ## What you need
 
 - [ ] Models: the six slots, chosen from the family in [PB-01](../../../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: the pages for [PB-02](../../../../../platform/evaluation-acceptance/README.md), [PB-04](../../../../../platform/serving-routing-placement/README.md), [PB-05](../../../../../platform/integration/README.md), [PB-06](../../../../../platform/safety-autonomy-gating/README.md), and [PB-07](../../../../../platform/action-layer/README.md)
-- [ ] Components: one product for each role in the components table
 - [ ] Integrations: read-only widget inventory and alert tools, denied unless allowed, as [PB-05](../../../../../platform/integration/README.md) sets out
 - [ ] Tools and data: widget alert history and runbooks with usage rights
+- [ ] Data: replayed fictional incidents with labels from your own engineers
 - [ ] Data and adaptation: retrieval and skills first; an adapter only when the acceptance suite shows a gap
 - [ ] Retrieval: an index built with the Embedding slot, rebuilt whenever that checkpoint changes
 - [ ] Gate: the Decision slot labels each action request, and the Safety slot abstains on thin evidence
@@ -168,14 +158,6 @@ Your team owns each Build row, and the platform team each Deploy row.
 - [ ] Core: a GPU pool for the large LLM, Embedding, and Reranker
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
 - [ ] Placement: the regional site runs the small LLM, Safety, Decision, and Classification. The core runs the large LLM, Embedding, and Reranker.
-
-| Component role | Red Hat product used |
-|---|---|
-| Inference engine for every slot | Red Hat AI Inference (vLLM) |
-| Model registry that pins each revision | Model Registry in Red Hat OpenShift AI |
-| Tool gateway for per-tool authorization | MCP gateway in Red Hat Connectivity Link |
-| Evaluation runs for the acceptance suite | EvalHub in Red Hat OpenShift AI |
-| Vector store for the retrieval index | Demo vector store (fictional) |
 
 Key flags for each slot, copied from [PB-04](../../../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 
@@ -253,11 +235,11 @@ Run the whole flow in the shadow stage before any fix goes to the approver.
 4. Have each owner load the parameters from Governance.
 5. Run the [PB-02](../../../../../platform/evaluation-acceptance/README.md) ladder and record the pass or fail on each registry version.
 
-| Check | PB-02 gate or parameter | Owner |
-|---|---|---|
-| Each cause class meets its floor | Classification per-class recall floor | Risk owner |
-| The Safety slot abstains on unclear faults | Safety abstention threshold | Risk owner |
-| False ACT labels stay within budget | Decision false-ACT budget | Risk owner |
+| Check | PB-02 gate or parameter |
+|---|---|
+| Each cause class meets its floor | Classification per-class recall floor |
+| The Safety slot abstains on unclear faults | Safety abstention threshold |
+| False ACT labels stay within budget | Decision false-ACT budget |
 
 - Agent-school: 301 builds the triage agent and 401 the gate, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../../../architecture/decision-gate.md) this entry sends requests through

@@ -26,16 +26,17 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 | FM001 | error | No front matter |
 | FM002 | error | Front matter fails its schema, or its `type` does not belong in the folder it sits in |
 | RF001 | error | Facet (autonomy ceiling or placement tier) missing or invalid |
-| SC001 | error | Sections missing or out of order, or at a glance isn't first |
+| SC001 | error | Sections missing or out of order, or the first section is wrong (at a glance on platform and reference pages, Problem and value on use-case pages), or a Contribute section sits on a page that is not an idea |
 | SC002 | error | A recipe has a stub section, or a section a catalog entry must fill is a stub |
-| DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Build versus deploy) |
+| DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Components and what you build) |
 | DA002 | error | Model call names no endpoint for a slot in `otel_slots`, or holds no JSON example |
 | DA003 | error | The Data path and build section is a stub, or names an endpoint, flag, or image tag the blueprints never use (`/v1/systemone`, `/v1/score`, runtime adapter loading, `:latest`) |
-| AG001 | error | A required at-a-glance row is missing |
+| AG001 | error | A required at-a-glance row is missing (platform and reference pages) |
 | DP001 | error | A flagship use case has `depth: entry`; a flagship is always a recipe |
 | AD001 | error | A use case's adaptation field disagrees with its OTel slots |
 | SB001 | error | A use case's sandbox fit disagrees with its autonomy ceiling |
-| AS001 | error | `agent_school` is empty, but the at-a-glance Agent-school courses cell lacks "None: no agent-school course covers this use case yet" |
+| SB002 | error | What you need has a Sandbox subsection although the sandbox fit is `none`, or lacks one although the fit is not `none` |
+| AS001 | error | Platform page: `agent_school` is empty, but the at-a-glance Agent-school courses cell lacks "None: no agent-school course covers this use case yet"; on a use-case page, Deploy and verify has no Agent-school bullet, the bullet misses a listed course, or the list is empty and the bullet lacks "no agent-school course covers this use case yet" |
 | AS002 | error | An agent-school course number is not in the pinned course list (`tools/bplint/agent-school-courses.yaml`) |
 | BG001 | error | A section or page is over budget |
 | VT001 | error | Sources table missing |
@@ -49,7 +50,7 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 | CR002 | error | `clarity_reviewed` on a non-blueprint doc is not an ISO date |
 | ID001 | error | Two blueprints share an id |
 | XR001 | error | `platform_blueprints` names a platform with no blueprint (full-repo runs) |
-| IDEA001 | error | A page under `catalog/ideas/` has no `idea` object, an `idea` object sits outside that folder, or an idea page is a flagship |
+| IDEA001 | error | A page under `catalog/ideas/` has no `idea` object, an `idea` object sits outside that folder, an idea page is a flagship, or the generated idea block sits outside the closing Contribute section |
 | IDEA002 | error | An idea's `merged_into` names a use case that does not exist, is itself an idea, or has an empty `also_covers` (full-repo runs) |
 | IO001 | error | File cannot be read as UTF-8 text |
 | `Blueprints.OTelTracing` | error | "OTel" used to mean tracing, for example `OTel collector` or `OTLP` |
@@ -62,7 +63,7 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 
 1. Run the `humanizer` skill on the doc and accept or reject each change.
 2. Answer the reader questions:
-   - [ ] Can a reader state the decision and the next action after the at-a-glance table?
+   - [ ] Can a reader state the decision and the next action after the at-a-glance table, or on a use-case page after Problem and value?
    - [ ] Is there any paragraph that could be a table?
    - [ ] Is there any sentence that adds no action?
    - [ ] Are AI-writing tells removed (inflated significance, rule-of-three padding, em-dash overuse, promotional tone)?

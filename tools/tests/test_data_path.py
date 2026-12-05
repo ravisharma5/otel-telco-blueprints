@@ -21,7 +21,7 @@ SUBHEADINGS = [
     "Model call",
     "Output and destination",
     "Safety valves",
-    "Build versus deploy",
+    "Components and what you build",
 ]
 
 CHAT_CALL = (
@@ -144,7 +144,7 @@ def test_model_call_without_json_fence_is_da002(tmp_path):
     ["/v1/systemone", "/v1/score", "vllm-cpu-rhel9:latest", "VLLM_ALLOW_RUNTIME_LORA_UPDATING"],
 )
 def test_forbidden_token_is_da003(tmp_path, token):
-    body = data_body(bodies={"Build versus deploy": f"Deploy with `{token}`."})
+    body = data_body(bodies={"Components and what you build": f"Deploy with `{token}`."})
     findings = da(tmp_path, page(body), "DA003")
     assert len(findings) == 1
     shown = ":latest" if token.endswith(":latest") else token

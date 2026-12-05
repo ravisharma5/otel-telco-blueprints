@@ -9,13 +9,21 @@ item go together; LoRA training data only with the lora-if-gap rung; a golden
 set always.
 SB001: a use case's sandbox fit must agree with its autonomy ceiling: a use
 case that can act within policy needs whole-agent, and an inform-only use case
-cannot be whole-agent. The page-text rules for the fit live in the tests.
-AS001: an empty agent_school list needs the no-course sentence in the
-At a glance Agent-school courses cell. AS002: every course number must be in
+cannot be whole-agent. SB002: the "### Sandbox" subsection of What you need
+appears only when a sandbox applies: required when the fit is not 'none',
+absent when it is 'none'. The other page-text rules for the fit live in the
+tests.
+AS001: on a platform page, an empty agent_school list needs the no-course
+sentence in the At a glance Agent-school courses cell. A use-case page has no
+At a glance, so its Deploy and verify section needs one "Agent-school:" bullet
+that names every listed course, or says that no agent-school course covers
+the use case yet when the list is empty. AS002: every course number must be in
 the pinned list in tools/bplint/agent-school-courses.yaml (read locally, no
 network).
 IDEA001: a page under catalog/ideas/ needs an idea object, an idea object is
-allowed only there, and an idea page is never a flagship.
+allowed only there, and an idea page is never a flagship. The generated idea
+block (banner, why it's an idea, what would promote it) sits in the closing
+Contribute section of an idea page, and nowhere else on the page.
 """
 
 from __future__ import annotations
@@ -32,6 +40,10 @@ from ._paths import repo_relative
 COURSES_FILE = Path(__file__).resolve().parents[1] / "agent-school-courses.yaml"
 NO_COURSE_SENTENCE = "None: no agent-school course covers this use case yet"
 COURSES_ROW = "Agent-school courses"
+# Use-case pages: the related-work bullet in Deploy and verify.
+COURSES_SECTION = "Deploy and verify"
+COURSES_BULLET = "- Agent-school:"
+USE_CASE_NO_COURSE = "no agent-school course covers this use case yet"
 
 _REQUIRED = re.compile(r"^'([^']+)' is a required property")
 _QUOTED = re.compile(r"'([^']+)'")
@@ -141,6 +153,39 @@ def _courses_cell(doc) -> str | None:
     return None
 
 
+def _courses_bullet(doc) -> str | None:
+    """The text of the Deploy and verify "Agent-school:" bullet on a use-case page, else None."""
+    sec = doc.section(COURSES_SECTION)
+    if sec is None:
+        return None
+    for ln in sec.body_text.splitlines():
+        if ln.startswith(COURSES_BULLET):
+            return ln[len(COURSES_BULLET) :]
+    return None
+
+
+def _use_case_course_findings(doc, fm, courses, line) -> list[Finding]:
+    """AS001 on a use-case page: the Agent-school bullet in Deploy and verify."""
+    bullet = _courses_bullet(doc)
+    where = f"'{COURSES_SECTION}' needs an '{COURSES_BULLET[2:]}' bullet"
+    if bullet is None:
+        text = f"$.agent_school: {where} that " + (
+            f"says '{USE_CASE_NO_COURSE}'" if not courses else "names every listed course"
+        )
+        return [Finding(doc.path, line, 1, "error", "AS001", text)]
+    if not courses:
+        if USE_CASE_NO_COURSE not in bullet.lower():
+            text = f"$.agent_school: empty, so the {COURSES_BULLET[2:]} bullet must say '{USE_CASE_NO_COURSE}'"
+            return [Finding(doc.path, line, 1, "error", "AS001", text)]
+        return []
+    missing = [n for n in courses if not re.search(rf"\b{n}\b", bullet)]
+    if missing:
+        names = ", ".join(str(n) for n in missing)
+        text = f"$.agent_school: the {COURSES_BULLET[2:]} bullet in '{COURSES_SECTION}' does not name course {names}"
+        return [Finding(doc.path, line, 1, "error", "AS001", text)]
+    return []
+
+
 def _depth_findings(doc, fm) -> list[Finding]:
     if fm.get("flagship") is True and fm.get("depth") != "recipe":
         text = f"$.depth: a flagship use case must have depth 'recipe', found '{fm.get('depth')}'"
@@ -220,15 +265,55 @@ def _sandbox_messages(fm) -> list[str]:
     return out
 
 
+SANDBOX_H3 = re.compile(r"^### Sandbox[ \t]*$", re.M)
+
+
+def _sandbox_page_findings(doc, fm) -> list[Finding]:
+    """SB002: the Sandbox subsection exists if and only if the fit is not 'none'."""
+    sb = fm.get("sandbox")
+    if not isinstance(sb, dict):
+        return []
+    need = doc.section("What you need")
+    has = bool(need and SANDBOX_H3.search(need.body_text))
+    fit = sb.get("fit")
+    line = _key_line(doc, "sandbox")
+    if fit == "none" and has:
+        text = "$.sandbox: fit 'none', so What you need must not have a '### Sandbox' subsection; remove it"
+    elif fit != "none" and not has and need is not None:
+        text = f"$.sandbox: fit '{fit}', so What you need needs a '### Sandbox' subsection with the generated block"
+    else:
+        return []
+    return [Finding(doc.path, line, 1, "error", "SB002", text)]
+
+
 def _sandbox_findings(doc, fm) -> list[Finding]:
     line = _key_line(doc, "sandbox")
     return [
         Finding(doc.path, line, 1, "error", "SB001", f"$.sandbox: {text}")
         for text in _sandbox_messages(fm)
-    ]
+    ] + _sandbox_page_findings(doc, fm)
 
 
 IDEAS_PREFIX = f"catalog/{IDEAS_DIR}/"
+
+
+IDEA_SECTION = "Contribute"
+IDEA_MARKER = "<!-- generated:idea start -->"
+
+
+def _idea_block_placement(doc) -> list[tuple[int, str]]:
+    """(line, message) when the generated idea block is missing from Contribute or sits elsewhere."""
+    out = []
+    for sec in doc.sections:
+        if IDEA_MARKER in sec.body_text and sec.title != IDEA_SECTION:
+            where = f"'{sec.title}'" if sec.title else "the top of the page"
+            out.append(
+                (sec.line, f"the generated idea block belongs in the closing '{IDEA_SECTION}' section, not in {where}")
+            )
+    contribute = doc.section(IDEA_SECTION)
+    if contribute is not None and IDEA_MARKER not in contribute.body_text:
+        out.append((contribute.line, f"'{IDEA_SECTION}' needs the generated idea block; run `make render`"))
+    return out
 
 
 def _idea_findings(doc, fm, ctx) -> list[Finding]:
@@ -242,6 +327,8 @@ def _idea_findings(doc, fm, ctx) -> list[Finding]:
         out.append((_key_line(doc, "idea"), "an idea object is allowed only under catalog/ideas/"))
     if (in_ideas or has_idea) and fm.get("flagship") is True:
         out.append((_key_line(doc, "flagship"), "an idea page cannot be a flagship"))
+    if has_idea:
+        out.extend(_idea_block_placement(doc))
     return [Finding(doc.path, line, 1, "error", "IDEA001", text) for line, text in out]
 
 
@@ -250,6 +337,11 @@ def _course_findings(doc, fm) -> list[Finding]:
     if not isinstance(courses, list):
         return []
     line = _key_line(doc, "agent_school")
+    out = _use_case_course_findings(doc, fm, courses, line) if fm.get("type") == "use-case" else []
+    if out:
+        return out
+    if not courses and fm.get("type") == "use-case":
+        return []
     if not courses:
         cell = _courses_cell(doc)
         if cell is None or NO_COURSE_SENTENCE not in cell:

@@ -46,33 +46,6 @@ idea:
 
 # Signalling attack classification
 
-<!-- generated:idea start -->
-
-> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
-
-**Why it's an idea.** The Classification head knows only TeleLogs root causes, no public labelled signalling-attack set exists to retrain it, and security alert triage already covers the flow.
-
-**What would promote it:**
-
-- [ ] A labelled signalling-attack set with usage rights
-- [ ] A measured Classification head on that set
-
-Its scope now sits in [UC-SEC-01 Security alert triage](../../security/security-triage/README.md).
-
-<!-- generated:idea end -->
-
-## At a glance
-
-| Field | Value |
-|---|---|
-| One-liner | Labels suspect 5G core signalling that your detectors flag, such as unusual subscriber-data queries, and explains each label with the messages behind it. Informs only. Depends on labelled attack traffic from your network and a retrained Classification head. |
-| Problem | Detectors flag suspect signalling faster than analysts can sort it by attack type; the KPI is time to label a flagged sequence |
-| Audience | Security operations analysts, core engineers, and risk owners |
-| OTel slots | `classification`: labels the attack class; `safety`: abstain on weak evidence; `llm`: writes the explanation |
-| Autonomy ceiling | Inform |
-| Placement tier | Regional and core |
-| Agent-school courses | None: no agent-school course covers this use case yet. See the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
-
 ## Problem and value
 
 Attacks on the 5G core can show up as unusual queries to subscriber data or repeated failed authentications.
@@ -131,16 +104,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 <!-- generated:what-you-bring end -->
 
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Base sandbox only: the agent reads through the gateways, so the six sandbox controls and the gateway screen are enough | Reads records your detectors already flagged; the agent runs no code | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
-
 ### What you must add
 
 | Gap | What you add | Source |
@@ -186,6 +149,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 
 _Stub: this catalog entry has no deploy steps yet._
 
+- Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+
 ## Limitations
 
 - The entry never blocks or changes signalling; it informs only, and every outcome is LOOK.
@@ -194,3 +159,20 @@ _Stub: this catalog entry has no deploy steps yet._
 - The shipped Classification head knows drive-test classes only, so it needs your attack taxonomy first.
 - Signalling records hold subscriber identities, so handle them under your data protection rules.
 - The quality claims cover English only, so explanations in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** The Classification head knows only TeleLogs root causes, no public labelled signalling-attack set exists to retrain it, and security alert triage already covers the flow.
+
+**What would promote it:**
+
+- [ ] A labelled signalling-attack set with usage rights
+- [ ] A measured Classification head on that set
+
+Its scope now sits in [UC-SEC-01 Security alert triage](../../security/security-triage/README.md).
+
+<!-- generated:idea end -->

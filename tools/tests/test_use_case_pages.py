@@ -15,7 +15,9 @@ longer a stub) runs the worked example, deploy steps, verification table, and
 roadmap link checks, so each entry is guarded as soon as it is filled.
 ENTRY_PAGES runs the entry checks. DATA_PATH_PAGES (pages that carry "## Data
 path and build") runs the payload hygiene guards: json fences parse, addresses
-sit in documentation ranges, Build versus deploy has Build and Deploy rows, and
+sit in documentation ranges, the "Components and what you build" table (Part,
+Type, Runs on, What it does) has Deploy and Build rows and replaces the What
+you need components table, and
 Decision and Safety calls follow their model cards. Empty parameter sets skip
 (pyproject.toml sets empty_parameter_set_mark to skip). The entry and data path
 checks also run on synthetic text through pure helpers.
@@ -330,7 +332,11 @@ PLATFORM_LINK = re.compile(r"\.\./\.\./\.\./platform/([a-z0-9-]+)/README\.md")
 EVALUATION_LINK = "../../../platform/evaluation-acceptance/README.md"
 INTEGRATION_LINK = "../../../platform/integration/README.md"
 RACI_HEADER = ["Activity", "Responsible", "Accountable", "Consulted", "Informed"]
-VERIFY_HEADER = ["Check", "PB-02 gate or parameter", "Owner"]
+VERIFY_HEADER = ["Check", "PB-02 gate or parameter"]  # no Owner column: readers' roles differ
+BUILD_H3 = "Components and what you build"
+BUILD_HEADER = ["Part", "Type", "Runs on", "What it does"]
+COMPONENTS_HEADER_LINE = "| Component role | Red Hat product used |"
+UC_NO_COURSE = "no agent-school course covers this use case yet"
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
 # Ids from the platform worked example; each recipe uses its own.
 REUSED_EXAMPLE_IDS = ("inc-2041", "noc-triage-agent", "req-0001", "dec-0001")
@@ -511,7 +517,7 @@ def evaluation_gate_targets() -> tuple[set[str], set[str]]:
 
 def verification_table(path: Path) -> list[list[str]]:
     for table in tables(sections(body(path)).get("Deploy and verify", [])):
-        if table[0][: len(VERIFY_HEADER)] == VERIFY_HEADER:
+        if table[0] == VERIFY_HEADER:
             return table
     raise AssertionError(f"{_id(path)}: no verification table {VERIFY_HEADER} in Deploy and verify")
 
@@ -695,18 +701,21 @@ def doc_address_problems(section: str) -> list[str]:
 
 
 def build_deploy_problems(section: str) -> list[str]:
-    sub = h3_raw(section, "Build versus deploy")
+    """The Components and what you build table: exact header, at least one Deploy row and one Build row."""
+    sub = h3_raw(section, BUILD_H3)
     if sub is None:
-        return ["no '### Build versus deploy' H3"]
+        return [f"no '### {BUILD_H3}' H3"]
     found = tables(sections("## X\n" + sub).get("X", []))
     if not found:
-        return ["Build versus deploy has no table"]
-    rows = found[0][1:]
-    for col in range(len(found[0][0])):
-        cells = [r[col].strip().strip("*") for r in rows if col < len(r)]
-        if any(c.startswith("Build") for c in cells) and any(c.startswith("Deploy") for c in cells):
-            return []
-    return ["Build versus deploy needs a column with at least one Build row and one Deploy row"]
+        return [f"{BUILD_H3} has no table"]
+    if found[0][0] != BUILD_HEADER:
+        return [f"{BUILD_H3} header must be {' | '.join(BUILD_HEADER)}, found {' | '.join(found[0][0])}"]
+    kinds = [r[1].strip() for r in found[0][1:] if len(r) > 1]
+    if not set(kinds) <= {"Deploy", "Build"}:
+        return [f"{BUILD_H3} Type must be Deploy or Build, found {sorted(set(kinds) - {'Deploy', 'Build'})}"]
+    if "Deploy" in kinds and "Build" in kinds:
+        return []
+    return [f"{BUILD_H3} needs at least one Deploy row and one Build row"]
 
 
 def model_call_problems(section: str, slots: set[str]) -> list[str]:
@@ -949,11 +958,9 @@ def test_shared_runtime_adapter_rule(path):
 def test_shared_deploy_steps_and_checks(path):
     assert len(_ordered_steps(section_text(path, "Deploy and verify"))) >= 3
     table = verification_table(path)
-    owner = table[0].index("Owner")
     assert len(table) > 1, "verification table has no rows"
     for row in table[1:]:
-        roles = role_tokens(row[owner])
-        assert roles and all(r in ALLOWED_ROLES for r in roles), row
+        assert all(cell.strip() for cell in row), row
 
 
 @FILLED_PAGES
@@ -974,12 +981,15 @@ def test_links_platform_blueprints_and_agent_school(path):
     linked = set(PLATFORM_LINK.findall(text))
     listed_slugs = {PB_SLUG[pb] for pb in listed}
     assert linked <= listed_slugs, sorted(linked - listed_slugs)
-    glance = section_text(path, "At a glance")
-    if not fm.get("agent_school"):
-        assert NO_COURSE_SENTENCE in glance, "agent_school is empty, so At a glance needs the no-course sentence"
-    assert ROADMAP_URL in glance
-    if depth_of(path) == "recipe" or is_filled(path):
-        assert ROADMAP_URL in section_text(path, "Deploy and verify")
+    deploy = section_text(path, "Deploy and verify")
+    bullet = next((ln for ln in deploy.splitlines() if ln.startswith("- Agent-school:")), None)
+    assert bullet is not None, "Deploy and verify needs the Agent-school bullet"
+    assert ROADMAP_URL in bullet
+    courses = fm.get("agent_school") or []
+    if not courses:
+        assert UC_NO_COURSE in bullet, "agent_school is empty, so the Agent-school bullet needs the no-course sentence"
+    for n in courses:
+        assert re.search(rf"\b{n}\b", bullet), n
 
 
 # ---------- entry-only checks ----------
@@ -1088,10 +1098,10 @@ POST /v1/completions
 When the context is too thin, the card says it answers "{SAFETY_ABSTAIN}"
 """
 GOOD_BUILD_TABLE = """
-| Item | Build or deploy | Who |
-|---|---|---|
-| Golden set | Build | Your team |
-| Model serving | Deploy | Platform |
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Model serving | Deploy | Regional site | Serves the slots |
+| Golden set | Build | Your lab | Gates each release |
 """
 
 
@@ -1099,7 +1109,7 @@ def data_path_text(call: str = GOOD_DECISION_CALL, table: str = GOOD_BUILD_TABLE
     return (
         "### Source and feed\n\nAlarms arrive from 192.0.2.10 and 2001:db8::7.\n\n"
         f"### Model call\n{call}\n{extra}\n"
-        f"### Build versus deploy\n{table}\n"
+        f"### Components and what you build\n{table}\n"
     )
 
 
@@ -1133,10 +1143,16 @@ def test_data_path_documentation_addresses(snippet, ok):
     assert (doc_address_problems(text) == []) is ok, doc_address_problems(text)
 
 
-def test_data_path_build_versus_deploy_needs_both_rows():
-    no_deploy = "| Item | Build or deploy |\n|---|---|\n| Golden set | Build |\n| Prompts | Build |\n"
-    assert build_deploy_problems(data_path_text(table=no_deploy)) != []
-    assert build_deploy_problems("### Model call\n\nText.\n") == ["no '### Build versus deploy' H3"]
+def test_data_path_components_table_needs_both_rows():
+    no_deploy = "| Part | Type | Runs on | What it does |\n|---|---|---|---|\n| Golden set | Build | Lab | Gates |\n"
+    assert build_deploy_problems(data_path_text(table=no_deploy)) == [
+        "Components and what you build needs at least one Deploy row and one Build row"
+    ]
+    assert build_deploy_problems("### Model call\n\nText.\n") == ["no '### Components and what you build' H3"]
+    old_header = "| Part | Build or deploy | Notes |\n|---|---|---|\n| Golden set | Build | x |\n| Serving | Deploy | y |\n"
+    assert "header must be" in build_deploy_problems(data_path_text(table=old_header))[0]
+    bad_type = GOOD_BUILD_TABLE.replace("| Deploy |", "| Install |")
+    assert "Type must be Deploy or Build" in build_deploy_problems(data_path_text(table=bad_type))[0]
 
 
 def test_data_path_decision_call_follows_the_card():
@@ -1169,6 +1185,30 @@ def test_data_path_documentation_ip_ranges(path):
 @DATA_PATH_PAGES
 def test_data_path_build_and_deploy_rows(path):
     assert build_deploy_problems(data_path_section(path)) == []
+
+
+@PAGES
+def test_one_components_table_per_page(path):
+    """With the data path section, its table replaces the What you need components table; until then the page keeps it."""
+    need = section_text(path, "What you need")
+    has_data_path = "Data path and build" in sections(body(path))
+    if has_data_path:
+        assert COMPONENTS_HEADER_LINE not in need, "the Components and what you build table replaces this table"
+        assert "- [ ] Components:" not in need
+    else:
+        assert COMPONENTS_HEADER_LINE in need, "keep the components table until the page gets Data path and build"
+
+
+@PAGES
+def test_no_at_a_glance_and_problem_first(path):
+    titles = list(sections(body(path)))
+    assert "At a glance" not in titles
+    assert titles[0] == "Problem and value", titles[:2]
+
+
+@FILLED_PAGES
+def test_verification_table_has_no_owner_column(path):
+    assert "Owner" not in verification_table(path)[0]
 
 
 @DATA_PATH_PAGES
@@ -2032,8 +2072,7 @@ ENERGY_PLANNER_VERB = re.compile(r"(?i)(LLM|agent).{0,40}(plans|proposes|picks).
 
 def test_energy_planner_proposes():
     """The operator's planner proposes windows; OTel gates, checks, and reports."""
-    glance = table_with_header(ENERGY, "At a glance", ["Field", "Value"])
-    one_liner = next(r[1] for r in glance[1:] if r[0] == "One-liner")
+    one_liner = (front_matter(ENERGY) or {})["one_liner"]
     assert ENERGY_SOURCES in one_liner, one_liner
     assert ENERGY_SOURCES in flat(section_text(ENERGY, "Problem and value"))
     steps = re.findall(r"^\d+\. .*$", section_text(ENERGY, "How it works"), re.M)
