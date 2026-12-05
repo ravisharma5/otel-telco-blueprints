@@ -640,7 +640,8 @@ def entry_problems(text: str) -> list[str]:
 # ---------- Data path and build: payload hygiene ----------
 
 DATA_PATH = "Data path and build"
-JSON_BLOCK = re.compile(r"^```json[ \t]*\n(.*?)^```[ \t]*$", re.M | re.S)
+# Fences may sit inside a numbered list item (Model call with several calls), so allow indentation.
+JSON_BLOCK = re.compile(r"^[ \t]*```json[ \t]*\n(.*?)^[ \t]*```[ \t]*$", re.M | re.S)
 IPV4_LIKE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 IPV6_LIKE = re.compile(r"(?i)\b(?:[0-9a-f]{1,4}:){2,}[0-9a-f:]*|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4})*")
 DOC_V4 = [ipaddress.ip_network(n) for n in ("192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
@@ -1124,6 +1125,8 @@ def test_data_path_guards_pass_on_good_text():
 def test_data_path_json_fence_must_parse():
     bad = data_path_text('```json\n{"model": "otel-decision", }\n```\n')
     assert any("does not parse" in p for p in json_fence_problems(bad))
+    in_list = data_path_text('1. **Call.** Text.\n\n    ```json\n    {"model": "otel-decision", }\n    ```\n')
+    assert any("does not parse" in p for p in json_fence_problems(in_list))
 
 
 @pytest.mark.parametrize(
