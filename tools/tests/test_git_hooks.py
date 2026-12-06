@@ -115,12 +115,17 @@ def _copy_tree(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
 
 
-@pytest.fixture
-def scratch(tmp_path):
-    env = _env(tmp_path)
-    root = tmp_path / "repo"
+@pytest.fixture(scope="session")
+def _seeded_repo(tmp_path_factory):
+    """One seeded scratch repository per process; each test gets its own copy.
+
+    The guards are installed (core.hooksPath is relative) and the seed commit
+    went through the pre-commit hook, so a copy behaves like a fresh setup.
+    """
+    tmp = tmp_path_factory.mktemp("seed")
+    root = tmp / "repo"
     root.mkdir()
-    s = Scratch(root, env, tmp_path)
+    s = Scratch(root, _env(tmp), tmp)
     s.git("init", "-q", "-b", "main", check=True)
     _copy_tree(REPO_ROOT / "tools/guards", root / "tools/guards")
     _copy_tree(REPO_ROOT / "tools/git-hooks", root / "tools/git-hooks")
@@ -129,7 +134,15 @@ def scratch(tmp_path):
     s.write("README.md", "# Scratch\n\nA clean seed file.\n")
     s.git("add", "README.md", "tools", check=True)
     s.git("commit", "-q", "-m", "docs: seed", check=True)
-    return s
+    return root
+
+
+@pytest.fixture
+def scratch(tmp_path, _seeded_repo):
+    env = _env(tmp_path)
+    root = tmp_path / "repo"
+    shutil.copytree(_seeded_repo, root, symlinks=True)
+    return Scratch(root, env, tmp_path)
 
 
 # Forbidden paths, nested, case-variant, register-era.

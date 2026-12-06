@@ -28,13 +28,13 @@ lint-prose:
 
 # Runs the whole suite in parallel (pytest-xdist), facts-stamp tests included.
 test:
-	uv run pytest -q -n auto
+	uv run pytest -q -n auto --dist worksteal
 
 # The per-task check for executors: parallel, stops at the first failure, and
 # deselects the three facts-stamp tests (they go stale between re-stamps).
 # `make test` still runs the facts-stamp tests.
 test-fast:
-	uv run pytest -q -n auto -x \
+	uv run pytest -q -n auto --dist worksteal -x \
 		--deselect tools/tests/test_proposal.py::test_facts_digest \
 		--deselect "tools/tests/test_proposal.py::test_cli_offline_modes[--check]" \
 		--deselect tools/tests/test_platform_pages.py::test_security_sources_unchanged

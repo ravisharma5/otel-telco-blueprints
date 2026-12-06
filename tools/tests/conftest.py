@@ -1,18 +1,27 @@
-"""Shared test helpers: run the linter, locate Vale, and list catalog pages."""
+"""Shared test helpers: run the linter, locate Vale, and list catalog pages.
+
+Pages are read and parsed once per process (once per pytest-xdist worker):
+read_page() and page_parts() cache on (path, mtime, size, inode), so a file a
+test rewrites under tmp_path is read again, never served stale.
+"""
 
 from __future__ import annotations
 
+import contextlib
+import copy
+import functools
+import io
 import json
 import os
 import pathlib
 import shutil
-import subprocess
-import sys
 
 import pytest
 import yaml
 
+from tools.bplint import cli
 from tools.bplint.ideas import is_idea
+from tools.bplint.loader import split_front_matter
 from tools.site.export_explorer import SKIPPED_DOMAINS
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -21,15 +30,62 @@ FIXED_TODAY = "2026-11-07"
 CATALOG = REPO_ROOT / "catalog"
 
 
-def _catalog_fm(path: pathlib.Path) -> dict:
-    text = path.read_text(encoding="utf-8")
+def _stat_key(path) -> tuple:
+    p = pathlib.Path(path).resolve()
+    st = p.stat()
+    return (str(p), st.st_mtime_ns, st.st_size, st.st_ino)
+
+
+@functools.lru_cache(maxsize=None)
+def _read_cached(key: tuple) -> str:
+    return pathlib.Path(key[0]).read_text(encoding="utf-8")
+
+
+def read_page(path) -> str:
+    """The file's UTF-8 text, read once per process while the file is unchanged."""
+    return _read_cached(_stat_key(path))
+
+
+@functools.lru_cache(maxsize=None)
+def _parts_cached(key: tuple):
+    return split_front_matter(_read_cached(key))
+
+
+def page_parts(path):
+    """split_front_matter(read_page(path)): (front matter copy, body, offset).
+
+    The front matter is a deep copy, so a test that mutates it cannot leak
+    into another test. Parse errors are raised (and not cached) as before.
+    """
+    fm, text, offset = _parts_cached(_stat_key(path))
+    return copy.deepcopy(fm), text, offset
+
+
+@functools.lru_cache(maxsize=None)
+def _catalog_fm_cached(key: tuple) -> dict:
+    text = _read_cached(key)
     if not text.startswith("---"):
         return {}
     return yaml.safe_load(text.split("---", 2)[1]) or {}
 
 
+def _catalog_fm(path: pathlib.Path) -> dict:
+    return copy.deepcopy(_catalog_fm_cached(_stat_key(path)))
+
+
 def use_case_pages(catalog: pathlib.Path = CATALOG) -> list[pathlib.Path]:
     """Every use-case page under catalog/*/*/, ideas included, demo skipped, sorted."""
+    if catalog == CATALOG:
+        return list(_default_use_case_pages())
+    return _use_case_pages(catalog)
+
+
+@functools.lru_cache(maxsize=1)
+def _default_use_case_pages() -> tuple[pathlib.Path, ...]:
+    return tuple(_use_case_pages(CATALOG))
+
+
+def _use_case_pages(catalog: pathlib.Path) -> list[pathlib.Path]:
     out = []
     for path in sorted(catalog.glob("*/*/README.md")):
         fm = _catalog_fm(path)
@@ -54,24 +110,40 @@ def run_bplint(
     config=FIXTURES / "config.yaml",
     extra=(),
 ):
-    """Run `python -m tools.bplint` and return (returncode, findings_list)."""
-    cmd = [
-        sys.executable,
-        "-m",
-        "tools.bplint",
+    """Run bplint in-process and return (returncode, findings_list).
+
+    Same argv as `python -m tools.bplint --config <cfg> --today <d> --format json
+    *extra *paths` run from the repo root: relative paths are made absolute
+    against REPO_ROOT, stdout and stderr are captured, and SystemExit (argparse)
+    becomes the return code. tools/tests/test_cli.py still runs the real process.
+    """
+
+    def _abs(arg):
+        s = str(arg)
+        if s.startswith("-"):
+            return s
+        p = pathlib.Path(s)
+        return str(p if p.is_absolute() else REPO_ROOT / p)
+
+    argv = [
         "--config",
-        str(config),
+        _abs(config),
         "--today",
         today,
         "--format",
         "json",
-        *extra,
-        *map(str, paths),
+        *map(str, extra),
+        *map(_abs, paths),
     ]
-    proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
-    out = proc.stdout.strip()
-    findings = json.loads(out) if out else []
-    return proc.returncode, findings
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            rc = cli.main(argv)
+        except SystemExit as exc:
+            rc = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 2)
+    text = out.getvalue().strip()
+    findings = json.loads(text) if text else []
+    return rc, findings
 
 
 def vale_or_skip():

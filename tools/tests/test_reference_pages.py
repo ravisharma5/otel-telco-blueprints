@@ -14,6 +14,7 @@ this module and call them.
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from pathlib import Path
@@ -24,7 +25,7 @@ from markdown_it import MarkdownIt
 from tools.bplint.checks.links import doc_slugs
 from tools.bplint.loader import load_yaml, split_front_matter
 from tools.bplint.markdown import parse_doc
-from tools.tests.conftest import REPO_ROOT
+from tools.tests.conftest import REPO_ROOT, page_parts
 
 TEMPLATE = REPO_ROOT / "templates/reference-page.md"
 TEMPLATES = [
@@ -89,12 +90,14 @@ def reference_pages() -> list[Path]:
 
 
 def front_matter(path: Path) -> dict | None:
-    fm, _, _ = split_front_matter(Path(path).read_text(encoding="utf-8"))
+    """Parsed front matter (a fresh copy; the parse is cached per process)."""
+    fm, _, _ = page_parts(path)
     return fm
 
 
 def body(path: Path) -> str:
-    _, text, _ = split_front_matter(Path(path).read_text(encoding="utf-8"))
+    """Page body after the front matter (read and split once per process)."""
+    _, text, _ = page_parts(path)
     return text
 
 
@@ -196,12 +199,17 @@ def wording_hits(text: str) -> list[str]:
 
 def blueprint_pages() -> list[Path]:
     """Every file matched by blueprint_globs (none until the first blueprint lands)."""
+    return list(_blueprint_pages())
+
+
+@functools.lru_cache(maxsize=1)
+def _blueprint_pages() -> tuple[Path, ...]:
     out = []
     for pattern in load_yaml(CONFIG).get("blueprint_globs") or []:
         for path in sorted(REPO_ROOT.glob(pattern)):
             if path.is_file() and path not in out:
                 out.append(path)
-    return out
+    return tuple(out)
 
 
 def valid_fixtures() -> list[Path]:
