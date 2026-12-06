@@ -1,0 +1,46 @@
+# Shared model pools. The serving page "Shared model pools" table is rendered
+# from this file by tools/site/render_serving.py (`make render`).
+# One pool per (tier, role) that any front-page use case's placement front
+# matter runs. The far edge has no shared pool: each site runs its own model.
+# variants are ids from slot-variants.yaml; the table quotes weights only from
+# its sizing_table rows. When a page's placement changes, add or remove pools
+# here to match (the drift tests in tools/tests/test_serving_data.py fail
+# until you do).
+
+pools:
+  - id: regional-llm-large
+    tier: regional
+    role: llm-large
+    variants: [llm-31b-fp8]
+  - id: regional-llm-small
+    tier: regional
+    role: llm-small
+    variants: [llm-small-4b-bf16, llm-small-4b-fp8]
+  - id: regional-decision
+    tier: regional
+    role: decision
+    variants: [decision-26b-a4b-w4a16]
+  - id: regional-safety
+    tier: regional
+    role: safety
+    variants: [safety-12b-bf16, safety-8.3b-bf16, safety-8.3b-fp8]
+  - id: regional-classification
+    tier: regional
+    role: classification
+    variants: [classification-8.3b-bf16, classification-8.3b-fp8]
+  - id: regional-embedding
+    tier: regional
+    role: embedding
+    variants: [embedding-0.6b-bf16, embedding-8b-bf16]
+  - id: regional-reranker
+    tier: regional
+    role: reranker
+    variants: [reranker-0.6b-bf16, reranker-4b-bf16]
+  - id: core-llm-large
+    tier: core
+    role: llm-large
+    variants: [llm-31b-bf16, llm-31b-fp8]
+  - id: core-classification
+    tier: core
+    role: classification
+    variants: [classification-8.3b-bf16]

@@ -1,7 +1,9 @@
-"""Render the serving page's data-backed blocks from data/serving/*.yaml.
+"""Render the data-backed blocks of the serving and integration pages.
 
-The serving page (platform/serving-routing-placement/README.md) holds generated
-blocks between marker lines:
+The serving page (platform/serving-routing-placement/README.md) holds blocks
+rendered from data/serving/*.yaml, and the integration page
+(platform/integration/README.md) holds the shared MCP server catalog rendered
+from data/integration/mcp-servers.yaml. Each block sits between marker lines:
 
     <!-- generated:NAME start -->
     ...rendered text...
@@ -11,18 +13,20 @@ Only the text between a start and an end marker is replaced; everything else on
 the page is left alone. A missing or duplicated marker stops the run.
 
 Usage:
-    python -m tools.site.render_serving          # rewrite the page
-    python -m tools.site.render_serving --check  # exit 1 if the page drifts
+    python -m tools.site.render_serving          # rewrite both pages
+    python -m tools.site.render_serving --check  # exit 1 if a page drifts
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
 
 import yaml
+from jsonschema import Draft202012Validator
 
 from tools.bplint.ideas import is_idea
 from tools.bplint.loader import split_front_matter
@@ -30,6 +34,26 @@ from tools.bplint.loader import split_front_matter
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data/serving"
 PAGE = ROOT / "platform/serving-routing-placement/README.md"
+INTEGRATION_DIR = ROOT / "data/integration"
+INTEGRATION_PAGE = ROOT / "platform/integration/README.md"
+SCHEMA_DIR = ROOT / "schemas"
+# Data files checked against a schema on every load.
+SCHEMAS = {
+    "pools.yaml": "serving-pools.schema.json",
+    "mcp-servers.yaml": "integration-mcp-servers.schema.json",
+}
+POOL_COLUMNS = ("Pool", "Tier", "Slot and build", "Weights", "Use cases")
+ROLE_WORDS = {
+    "llm-large": "LLM",
+    "llm-small": "Small LLM",
+    "decision": "Decision",
+    "safety": "Safety",
+    "classification": "Classification",
+    "embedding": "Embedding",
+    "reranker": "Reranker",
+}
+PRECISION_WORDS = {"bf16": "bf16", "fp32": "fp32", "fp8": "FP8", "w4a16": "W4A16"}
+NO_USE_CASES = "None yet"
 SIZING_COLUMNS = (
     ("Slot", "slot"),
     ("Precision", "precision"),
@@ -53,7 +77,14 @@ OPTION_FIT_COLUMNS = ("Option", "Use case", "Where it helps")
 
 
 def _load(data_dir: Path, name: str):
-    return yaml.safe_load((data_dir / name).read_text(encoding="utf-8"))
+    data = yaml.safe_load((data_dir / name).read_text(encoding="utf-8"))
+    if name in SCHEMAS:
+        schema = json.loads((SCHEMA_DIR / SCHEMAS[name]).read_text(encoding="utf-8"))
+        errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda e: list(e.path))
+        if errors:
+            where = "/".join(str(p) for p in errors[0].path) or "(root)"
+            raise SystemExit(f"render_serving: {name} fails its schema at {where}: {errors[0].message}")
+    return data
 
 
 def _cell(text: str) -> str:
@@ -197,20 +228,123 @@ def options_table(page_text: str, data_dir: Path = DATA_DIR) -> str:
     return _table(OPTION_COLUMNS, rows)
 
 
+def _front_pages(catalog: Path | None = None) -> list[tuple[dict, str, str]]:
+    """(front matter, path relative to the repository root, page text) per front-page use case.
+
+    Idea pages are skipped. Pages come in path order.
+    """
+    catalog = catalog or ROOT / "catalog"
+    out = []
+    for path in sorted(catalog.glob("*/*/README.md")):
+        text = path.read_text(encoding="utf-8")
+        fm, _, _ = split_front_matter(text)
+        if fm is None:
+            continue
+        if fm.get("id") and not is_idea(fm):
+            out.append((fm, path.relative_to(catalog.parent).as_posix(), text))
+    return out
+
+
 def _use_cases(catalog: Path | None = None) -> dict[str, tuple[str, str]]:
     """Front-page use-case id -> (title, path relative to the repository root).
 
     Idea pages are skipped, so an idea id left in the serving data fails loudly.
     """
-    catalog = catalog or ROOT / "catalog"
-    out = {}
-    for path in sorted(catalog.glob("*/*/README.md")):
-        fm, _, _ = split_front_matter(path.read_text(encoding="utf-8"))
-        if fm is None:
-            continue
-        if fm.get("id") and not is_idea(fm):
-            out[fm["id"]] = (fm["title"], path.relative_to(catalog.parent).as_posix())
+    return {fm["id"]: (fm["title"], rel) for fm, rel, _ in _front_pages(catalog)}
+
+
+def _use_case_link(fm: dict, rel: str) -> str:
+    """A source-relative link from a platform page, labelled with the page title.
+
+    The site hook remaps the path.
+    """
+    return f"[{fm['title']}](../../{rel})"
+
+
+def pool_use_cases(pool: dict, catalog: Path | None = None) -> list[str]:
+    """Ids of front-page use cases whose placement runs the pool's role at its tier."""
+    out = []
+    for fm, _, _ in _front_pages(catalog):
+        runs = ((fm.get("placement") or {}).get(pool["tier"]) or {}).get("runs") or []
+        if pool["role"] in runs:
+            out.append(fm["id"])
     return out
+
+
+def pools_table(data_dir: Path = DATA_DIR, catalog: Path | None = None) -> str:
+    """The "Shared model pools" table, one row per pool in pools.yaml order.
+
+    Weights come only from slot-variants.yaml sizing rows; use cases come from the
+    placement front matter of front-page pages.
+    """
+    slot_data = _load(data_dir, "slot-variants.yaml")
+    variants = {v["id"]: v for v in slot_data["variants"]}
+    pages = {fm["id"]: (fm, rel) for fm, rel, _ in _front_pages(catalog)}
+    rows = []
+    for pool in _load(data_dir, "pools.yaml")["pools"]:
+        builds = []
+        for vid in pool["variants"]:
+            v = variants.get(vid)
+            if v is None:
+                raise SystemExit(f"render_serving: pool {pool['id']!r} names unknown variant {vid!r}")
+            if v["role"] != pool["role"]:
+                raise SystemExit(
+                    f"render_serving: pool {pool['id']!r} is {pool['role']} but variant {vid!r} is {v['role']}"
+                )
+            build = f"{ROLE_WORDS[v['role']]} {v['size_label']} {PRECISION_WORDS[v['precision']]}"
+            if v["source"] == "operator-made":
+                build += " (operator-made)"
+            builds.append(build)
+        sizing = [r for r in slot_data["sizing_table"] if set(r["variants"]) & set(pool["variants"])]
+        if len(sizing) == 1:
+            weights = sizing[0]["weights"]
+        else:
+            weights = "; ".join(f"{r['slot']}: {r['weights']}" for r in sizing)
+        links = [_use_case_link(*pages[uc]) for uc in pool_use_cases(pool, catalog)]
+        rows.append(
+            [
+                _code(pool["id"]),
+                TIER_WORDS[pool["tier"]],
+                "; ".join(builds),
+                weights,
+                ", ".join(links) or NO_USE_CASES,
+            ]
+        )
+    return _table(POOL_COLUMNS, rows)
+
+
+def server_use_cases(server_id: str, catalog: Path | None = None) -> list[str]:
+    """Ids of front-page use cases that link integration/README.md#<server_id>."""
+    pat = re.compile(rf"integration/README\.md#{re.escape(server_id)}(?![\w-])")
+    return [fm["id"] for fm, _, text in _front_pages(catalog) if pat.search(text)]
+
+
+def mcp_servers_block(data_dir: Path = INTEGRATION_DIR, catalog: Path | None = None) -> str:
+    """The "Shared MCP server catalog" block: one H4 per server, headed by its id in
+    backticks (anchor #<id>), then one two-column contract table.
+    """
+    pages = {fm["id"]: (fm, rel) for fm, rel, _ in _front_pages(catalog)}
+    parts = []
+    for s in _load(data_dir, "mcp-servers.yaml")["servers"]:
+        rows = [
+            ["Fronts", "; ".join(s["fronts"])],
+            ["Tools (class)", "; ".join(f"{_code(t['name'])} ({t['class']})" for t in s["tools"])],
+            ["Response allow-list", s["allow_list"]],
+            ["Masking", s["masking"]],
+            ["Typed fields", s["typed_fields"]],
+            ["Caps", s["caps"]],
+            ["Authorization", s["auth"]],
+            ["Runs on", s["runs_on"]],
+            ["On a bad record", s["fail_behaviour"]],
+        ]
+        if "evidence_source" in s:
+            rows.append(["Evidence source", s["evidence_source"]])
+        if "evidence_check" in s:
+            rows.append(["Evidence check", s["evidence_check"]])
+        links = [_use_case_link(*pages[uc]) for uc in server_use_cases(s["id"], catalog)]
+        rows.append(["Use cases", ", ".join(links) or NO_USE_CASES])
+        parts.append(f"#### {_code(s['id'])}\n\n{_table(('Contract', 'Value'), rows)}")
+    return "\n\n".join(parts)
 
 
 def option_fit_table(data_dir: Path = DATA_DIR) -> str:
@@ -239,18 +373,32 @@ def blocks(data_dir: Path = DATA_DIR, page_text: str = "") -> dict[str, str]:
         "setup-flags": f"\n{setup_flags_table(data_dir)}\n\n",
         "advanced-options": f"\n{options_table(page_text, data_dir)}\n\n",
         "option-fit": f"\n{option_fit_table(data_dir)}\n\n",
+        "shared-pools": f"\n{pools_table(data_dir)}\n\n",
     }
+
+
+def integration_blocks(data_dir: Path = INTEGRATION_DIR, page_text: str = "") -> dict[str, str]:
+    """Marker name -> rendered text for the integration page."""
+    return {"mcp-servers": f"\n{mcp_servers_block(data_dir)}\n\n"}
+
+
+# Page -> (block function, default data directory). `make render` covers both.
+TARGETS = {
+    PAGE: (blocks, DATA_DIR),
+    INTEGRATION_PAGE: (integration_blocks, INTEGRATION_DIR),
+}
 
 
 def _marker(name: str, edge: str) -> re.Pattern[str]:
     return re.compile(rf"^<!-- generated:{re.escape(name)} {edge} -->[ \t]*\n", re.M)
 
 
-def render(page_text: str, data_dir: Path | None = None) -> str:
-    """page_text with every generated block replaced by its render."""
-    data_dir = data_dir or DATA_DIR
+def render(page_text: str, data_dir: Path | None = None, page: Path = PAGE) -> str:
+    """page_text with every generated block of page replaced by its render."""
+    block_fn, default_dir = TARGETS[page]
+    data_dir = data_dir or default_dir
     out = page_text
-    for name, content in blocks(data_dir, page_text).items():
+    for name, content in block_fn(data_dir, page_text).items():
         starts = list(_marker(name, "start").finditer(out))
         ends = list(_marker(name, "end").finditer(out))
         if len(starts) != 1 or len(ends) != 1:
@@ -265,9 +413,10 @@ def render(page_text: str, data_dir: Path | None = None) -> str:
     return out
 
 
-def _drifted(old: str, new: str) -> list[str]:
+def _drifted(old: str, new: str, page: Path = PAGE) -> list[str]:
+    block_fn, default_dir = TARGETS[page]
     names = []
-    for name in blocks(page_text=old):
+    for name in block_fn(default_dir, old):
         pat = re.compile(
             rf"<!-- generated:{re.escape(name)} start -->(.*?)<!-- generated:{re.escape(name)} end -->",
             re.S,
@@ -282,21 +431,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="exit 1 if the page drifts")
     args = parser.parse_args(argv)
-    old = PAGE.read_text(encoding="utf-8")
-    new = render(old)
-    if args.check:
+    status = 0
+    for page in TARGETS:
+        old = page.read_text(encoding="utf-8")
+        new = render(old, page=page)
+        if args.check:
+            if new != old:
+                names = ", ".join(_drifted(old, new, page)) or "unknown block"
+                print(
+                    f"{page.relative_to(ROOT)}: generated block out of date ({names}); run `make render`",
+                    file=sys.stderr,
+                )
+                status = 1
+            continue
         if new != old:
-            names = ", ".join(_drifted(old, new)) or "unknown block"
-            print(
-                f"{PAGE.relative_to(ROOT)}: generated block out of date ({names}); run `make render`",
-                file=sys.stderr,
-            )
-            return 1
-        return 0
-    if new != old:
-        PAGE.write_text(new, encoding="utf-8")
-        print(f"rewrote {PAGE.relative_to(ROOT)}")
-    return 0
+            page.write_text(new, encoding="utf-8")
+            print(f"rewrote {page.relative_to(ROOT)}")
+    return status
 
 
 if __name__ == "__main__":

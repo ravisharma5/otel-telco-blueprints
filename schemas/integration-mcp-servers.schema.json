@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://otel-telco-blueprints.invalid/schemas/integration-mcp-servers.schema.json",
+  "title": "Shared MCP server catalog",
+  "description": "Canonical telco MCP servers and their contracts. The integration page Shared MCP server catalog block is rendered from this file, one H4 per server id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["servers"],
+  "properties": {
+    "servers": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/server" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "^[^|\\n]+$" },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "class"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "class": {
+          "type": "string",
+          "enum": ["read", "notify", "write_low", "write_high", "action request"]
+        }
+      }
+    },
+    "server": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "fronts", "tools", "allow_list", "masking", "typed_fields", "caps", "auth", "runs_on", "fail_behaviour"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "name": { "$ref": "#/$defs/text" },
+        "fronts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/text" }
+        },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/tool" }
+        },
+        "allow_list": { "$ref": "#/$defs/text" },
+        "masking": { "$ref": "#/$defs/text" },
+        "typed_fields": { "$ref": "#/$defs/text" },
+        "caps": { "$ref": "#/$defs/text" },
+        "auth": { "$ref": "#/$defs/text" },
+        "runs_on": { "$ref": "#/$defs/text" },
+        "fail_behaviour": { "$ref": "#/$defs/text" },
+        "evidence_source": { "$ref": "#/$defs/text" },
+        "evidence_check": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

@@ -1,0 +1,151 @@
+# Shared MCP server catalog. The integration page "Shared MCP server catalog"
+# block is rendered from this file by tools/site/render_serving.py
+# (`make render`): one H4 per server, headed by its id, so recipes link stable
+# anchors such as integration/README.md#tmf-assurance.
+# Tool classes use the decision gate risk class names. Typed fields map every
+# value to an allow-list and send anything else as `other`. Spec versions stay
+# out of this file; the page's Sources table carries them.
+
+servers:
+  - id: tmf-assurance
+    name: TM Forum assurance
+    fronts:
+      - "TMF642 Alarm Management"
+      - "TMF621 Trouble Ticket"
+      - "TMF628 Performance Management (plus the TMF657 service quality module where a page uses it)"
+    tools:
+      - {name: list_alarms, class: read}
+      - {name: get_alarm, class: read}
+      - {name: search_tickets, class: read}
+      - {name: get_ticket, class: read}
+      - {name: read_kpis, class: read}
+    allow_list: "Alarm: `id`, `state`, `perceivedSeverity`, `alarmType`, `probableCause`, `isRootCause`, `serviceAffecting`, `plannedOutageIndicator`, `alarmedObject.id`, correlated alarm ids, `alarmRaisedTime`, threshold crossing, `specificProblemCode`. Ticket: `id`, `status`, `severity`, related entity id and type. Acknowledge, comment, and ticket create go through notify tools or the action request, never this server"
+    masking: "Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and unparsed `alarmDetails` dropped; ticket party data dropped"
+    typed_fields: "`alarmType` and `perceivedSeverity` from the TMF642 enums (both security violation values map to one); `probableCause` from an operator allow-list seeded from 3GPP TS 32.111-2 Annex B; `specificProblemCode` from an operator code table; `alarmDetails` parsed by a per-vendor pattern into `counterDeltas` or `threshold`; indicator and counter names from an allow-list; numbers as numbers; any other value is `other`"
+    caps: "Rows and tokens per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience"
+    runs_on: "Regional or core site, beside the OSS, behind the MCP Gateway"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when the backend is unreachable"
+
+  - id: tmf-inventory
+    name: TM Forum inventory
+    fronts:
+      - "TMF639 Resource Inventory"
+      - "TMF638 Service Inventory"
+    tools:
+      - {name: get_resource, class: read}
+      - {name: list_relationships, class: read}
+    allow_list: "Resource id, category, and relationship ids and types"
+    masking: "Party and place data dropped"
+    typed_fields: "Resource category and relationship type from an operator allow-list; any other value is `other`"
+    caps: "Rows and relationship depth per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience"
+    runs_on: "Regional or core site, beside the inventory, behind the MCP Gateway"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when the backend is unreachable"
+
+  - id: device-ro
+    name: Device state, read-only
+    fronts:
+      - "gNMI `Get` and `Subscribe` mode `ONCE` on OpenConfig state paths"
+      - "NETCONF `<get>` with allow-listed subtree filters"
+      - "Allow-listed `show` commands under AAA command authorization"
+    tools:
+      - {name: device_get, class: read}
+      - {name: device_show, class: read}
+    allow_list: "State paths only (`type: STATE` forced); allow-listed subtrees and `show` commands; no `Set`, no `edit-config`"
+    masking: "Secret leaves denied (for example `auth-password`); descriptions hashed"
+    typed_fields: "State leaves as typed values (numbers as numbers, enums as enums); counter names from an allow-list; any other value is `other`"
+    caps: "Paths per call and tokens per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience; the server logs in to devices as a read-only user with a client certificate"
+    runs_on: "Regional site, on the management network, behind the MCP Gateway"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when the device is unreachable"
+
+  - id: k8s-cnf-ro
+    name: Kubernetes CNF state, read-only
+    fronts:
+      - "Kubernetes API: pods, container statuses, events, operators, quotas, EndpointSlices"
+      - "cert-manager `Certificate` status"
+    tools:
+      - {name: get_pods, class: read}
+      - {name: get_events, class: read}
+      - {name: get_operators, class: read}
+      - {name: get_quotas, class: read}
+      - {name: get_certificates, class: read}
+    allow_list: "Pod and container names, typed reasons, restart counts, exit codes, event reasons and counts, operator and quota status, certificate `notAfter`"
+    masking: "Event `message` and probe output dropped; the service account cannot read Secrets"
+    typed_fields: "Container waiting and terminated reasons and kubelet event reasons from allow-lists (for example `CrashLoopBackOff`, `OOMKilled`, `Unhealthy`); probe type from the fixed message prefix (`liveness`, `readiness`, `startup`); `exitCode`, `restartCount`, and `count` as integers; any other value is `other`"
+    caps: "Objects per call and tokens per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience; a read-only service account per cluster"
+    runs_on: "On each cluster site or the hub, behind the MCP Gateway"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when the API is unreachable"
+
+  - id: gitops-ro
+    name: GitOps state, read-only
+    fronts:
+      - "Argo CD applications: sync, health, drift, and sync windows"
+      - "Git repository and pull-request diffs"
+    tools:
+      - {name: get_app_status, class: read}
+      - {name: get_sync_windows, class: read}
+      - {name: get_pr_diff, class: read}
+    allow_list: "Application name, sync status, health status, drift summary, sync windows, and capped pull-request diffs"
+    masking: "Diff lines that match a secret pattern dropped; author identities hashed"
+    typed_fields: "Sync and health status from the Argo CD values; any other value is `other`"
+    caps: "Diff size and tokens per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience; the server holds no write token"
+    runs_on: "Core site or hub, beside the GitOps controller, behind the MCP Gateway"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when the backend is unreachable"
+
+  - id: core-sba-ro
+    name: Core network functions, read-only
+    fronts:
+      - "NRF `NFStatus` (3GPP TS 29.510)"
+      - "NWDAF analytics (3GPP TS 23.288 and TS 29.520) on an operator-approved path"
+      - "Subscription reads by handle, through provisioning or UDM"
+    tools:
+      - {name: nrf_status, class: read}
+      - {name: nwdaf_nf_load, class: read}
+      - {name: subscription_get, class: read}
+    allow_list: "NF instance id, type, and status; NF load analytics; allow-listed subscription fields by handle"
+    masking: "Subscribers by handle only; no per-UE analytics; never the UDR directly or authentication data"
+    typed_fields: "NF type and status from the TS 29.510 values; load level as a number; any other value is `other`"
+    caps: "Lookups per call and tokens per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience; every lookup audited"
+    runs_on: "Regional or core site, beside the core network functions, behind the MCP Gateway"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when the backend is unreachable"
+
+  - id: dryrun-sandbox
+    name: Dry-run checks
+    fronts:
+      - "NETCONF validate, or candidate and discard with no commit"
+      - "Ansible check mode"
+      - "YANG validation returning paths only"
+    tools:
+      - {name: validate_config, class: read}
+      - {name: check_mode_run, class: read}
+      - {name: check_config_paths, class: read}
+    allow_list: "Result valid or invalid, plus the failing paths only"
+    masking: "No device output and no configuration values returned"
+    typed_fields: "Result from a fixed set (valid, invalid); paths from the YANG model; any other value is `other`"
+    caps: "Paths per result capped; a capped result says it was cut"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience; no commit right on any device"
+    runs_on: "The execution sandbox described in PB-08 Security, identity, and sandbox"
+    fail_behaviour: "Drop and count an unparseable record; fail closed when a check cannot run"
+
+  - id: aap-action-intake
+    name: Action intake
+    fronts:
+      - "`submit_action_request` in the decision gate schema"
+      - "MCP Server for AAP in read-only mode, for job status"
+    tools:
+      - {name: submit_action_request, class: action request}
+      - {name: get_job_status, class: read}
+    allow_list: "Validates each request against the decision gate schema and runs the authoritative Safety evidence check on proposals, independent of the agent; returns request id, gate label, status, and reason, never job output"
+    masking: "Job output and credentials never returned"
+    typed_fields: "Request fields from the decision gate schema; the class from the capability register, never from the agent; job status from a fixed set; any other value is `other`"
+    caps: "One open request per target (a per-target lock); a duplicate on the same capability and target joins the open request; a second request on a locked target is STOP"
+    auth: "One `tool:<name>` role per tool; token exchange to this server's audience"
+    runs_on: "Core site, beside the action orchestration, behind the MCP Gateway"
+    fail_behaviour: "Reject a request that fails schema validation, with the reason; STOP when the lock, the evidence store, or the Safety check is unavailable"
+    evidence_source: "Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it"
+    evidence_check: "Resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify"
