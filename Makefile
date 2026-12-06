@@ -12,7 +12,7 @@
 DOC_DIRS := README.md site-src framework architecture platform catalog proposal templates explorer/src/content
 VALE ?= vale
 
-.PHONY: setup lint lint-structure lint-prose test test-vale test-site test-pdf render facts docs site preview serve explorer explorer-data explorer-deps proposal-pdf ci hooks
+.PHONY: setup lint lint-structure lint-prose test test-fast test-vale test-site test-pdf render facts docs site preview serve explorer explorer-data explorer-deps proposal-pdf ci hooks
 
 # --locked fails instead of re-resolving when uv.lock is stale.
 setup:
@@ -26,8 +26,18 @@ lint-structure:
 lint-prose:
 	$(VALE) $(wildcard $(DOC_DIRS))
 
+# Runs the whole suite in parallel (pytest-xdist), facts-stamp tests included.
 test:
-	uv run pytest -q
+	uv run pytest -q -n auto
+
+# The per-task check for executors: parallel, stops at the first failure, and
+# deselects the three facts-stamp tests (they go stale between re-stamps).
+# `make test` still runs the facts-stamp tests.
+test-fast:
+	uv run pytest -q -n auto -x \
+		--deselect tools/tests/test_proposal.py::test_facts_digest \
+		--deselect "tools/tests/test_proposal.py::test_cli_offline_modes[--check]" \
+		--deselect tools/tests/test_platform_pages.py::test_security_sources_unchanged
 
 test-vale:
 	$(VALE) test .vale/styles/Blueprints
