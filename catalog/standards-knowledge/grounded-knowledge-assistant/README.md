@@ -180,7 +180,7 @@ This page gives no default values. Each owner sets the value with SME review and
 |---|---|---|---|---|
 | Add a corpus to the register | Business owner | Risk owner | Legal team and data protection officer | Platform team |
 | Build and label golden sets, trajectory scenarios, and the gate set | SME | Business owner | Model owner | Risk owner |
-| Set Decision routing thresholds | Model owner | Business owner | Platform team | Risk owner |
+| Set gate thresholds | Model owner | Business owner | Platform team | Risk owner |
 | Tune Safety slot abstention | Platform team | Risk owner | SME | Business owner |
 
 ## Sources

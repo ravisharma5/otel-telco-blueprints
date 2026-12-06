@@ -1569,7 +1569,7 @@ def test_knowledge_routing_threshold_allowlisted():
 
 def test_knowledge_raci_rows():
     activities = {row[0] for table in raci_tables(KNOWLEDGE) for row in table[1:]}
-    assert {"Set Decision routing thresholds", "Tune Safety slot abstention"} <= activities, activities
+    assert {"Set gate thresholds", "Tune Safety slot abstention"} <= activities, activities
 
 
 def test_knowledge_worked_example_abstains():
