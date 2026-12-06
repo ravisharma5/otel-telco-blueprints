@@ -83,6 +83,63 @@ CONTRACT_PENDING: dict[str, set[str]] = {
     "DS001": {CLOSED_LOOP, CNF_UPGRADE, ROUTER_OPS, CORE_RCA, SITE_GATE},
     "SL001": {ROUTER_OPS},
     "TX001": {CLOSED_LOOP, CNF_UPGRADE},
+    "RT001": {
+        "architecture/crosswalk.md",
+        "architecture/index.md",
+        "platform/intake-model-selection/README.md",
+        "platform/serving-routing-placement/README.md",
+        ROUTER_OPS,
+    },
+    "GR001": {
+        "architecture/decision-gate.md",
+        "architecture/index.md",
+        "platform/action-layer/README.md",
+        "platform/bring-your-own-data/README.md",
+        "platform/compliance-operating-model/README.md",
+        "platform/safety-autonomy-gating/README.md",
+        SITE_GATE,
+    },
+    "SV001": {
+        "data/serving/flags.yaml",
+        "data/serving/options.yaml",
+    },
+    "KF001": {
+        CLOSED_LOOP,
+        "catalog/business-assurance/broadband-digital-troubleshooting/README.md",
+        "catalog/business-assurance/camara-care-diagnostics/README.md",
+        "catalog/ideas/kpi-rca-reasoning/README.md",
+        "catalog/ideas/mobility-failure-analysis/README.md",
+        "catalog/ideas/oran-ric-xapp-assistant/README.md",
+        "catalog/ideas/signalling-attack-classification/README.md",
+        "catalog/ideas/spec-summarisation/README.md",
+        "catalog/network-operations/mop-validation/README.md",
+        "catalog/network-operations/ran-rf-health-checks/README.md",
+        "catalog/network-operations/signalling-trace-analysis/README.md",
+        "catalog/network-operations/slice-sla-assurance/README.md",
+        "catalog/network-operations/transport-ip-diagnostics/README.md",
+        "catalog/network-software/network-automation-review/README.md",
+        "catalog/network-software/ran-core-code-assistant/README.md",
+        "catalog/security/security-triage/README.md",
+        "catalog/security/software-onboarding-cve-review/README.md",
+        "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
+        "catalog/standards-knowledge/oss-bss-architecture-guidance/README.md",
+    },
+    "PBL001": {
+        ROUTER_OPS,
+        "catalog/business-assurance/broadband-digital-troubleshooting/README.md",
+        "catalog/business-assurance/churn-risk-explanation/README.md",
+        "catalog/business-assurance/revenue-assurance-triage/README.md",
+        "catalog/network-operations/alarm-triage-adaptation/README.md",
+        "catalog/network-operations/cross-domain-oss-correlation/README.md",
+        "catalog/network-operations/ran-rf-health-checks/README.md",
+        "catalog/network-operations/signalling-trace-analysis/README.md",
+        "catalog/network-operations/transport-ip-diagnostics/README.md",
+        "catalog/network-software/network-automation-review/README.md",
+        "catalog/network-software/ran-core-code-assistant/README.md",
+        "catalog/security/security-triage/README.md",
+        "catalog/security/software-onboarding-cve-review/README.md",
+        "catalog/standards-knowledge/oss-bss-architecture-guidance/README.md",
+    },
 }
 
 # Guard code -> catalog pages that the roll-out fixes (pages without a Data path yet).
@@ -91,6 +148,23 @@ ROLLOUT_PENDING: dict[str, set[str]] = {
         "catalog/business-assurance/camara-care-diagnostics/README.md",
         "catalog/network-operations/ran-energy-saving/README.md",
         "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
+    },
+    "RT001": {
+        "catalog/business-assurance/camara-care-diagnostics/README.md",
+        "catalog/ideas/spec-summarisation/README.md",
+        "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
+    },
+    "GR001": {
+        "catalog/business-assurance/camara-care-diagnostics/README.md",
+        "catalog/business-assurance/revenue-assurance-triage/README.md",
+        "catalog/ideas/kpi-rca-reasoning/README.md",
+        "catalog/network-operations/cross-domain-oss-correlation/README.md",
+        "catalog/network-operations/mop-validation/README.md",
+        "catalog/network-operations/ran-energy-saving/README.md",
+        "catalog/network-operations/ran-rf-health-checks/README.md",
+        "catalog/network-operations/slice-sla-assurance/README.md",
+        "catalog/network-operations/transport-ip-diagnostics/README.md",
+        "catalog/network-software/network-automation-review/README.md",
     },
 }
 
@@ -149,6 +223,7 @@ DATA_PATH_PAGES = [p for p in use_case_pages() if has_data_path(p)]
 ANY_FENCE = re.compile(r"^[ \t]*```[^\n]*\n.*?^[ \t]*```[ \t]*$", re.M | re.S)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 TABLE_SEP_CELL = re.compile(r":?-{3,}:?")
+SOURCES_HEADER = ["#", "Claim", "Basis", "Source"]
 BLOCK_START = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+)")
 
 
@@ -172,7 +247,8 @@ def table_cells(line: str) -> list[str]:
 
 def body_units(text: str) -> list[str]:
     """Prose sentences (wrapped lines joined) and table data rows (cells joined
-    with " | "). Code fences, HTML comments, and the Sources section are dropped."""
+    with " | "). Code fences, HTML comments, the Sources section, and any Sources
+    table (such as the one under "Sources and acceptance") are dropped."""
     text = drop_h2(ANY_FENCE.sub("", HTML_COMMENT.sub("", text)), "Sources")
     units: list[str] = []
     para: list[str] = []
@@ -186,8 +262,9 @@ def body_units(text: str) -> list[str]:
     def flush_table() -> None:
         if rows:
             cells = [table_cells(r) for r in rows]
-            data = cells[2:] if len(cells) > 1 and all(TABLE_SEP_CELL.fullmatch(c) or not c for c in cells[1]) else cells
-            units.extend(" | ".join(c) for c in data)
+            has_header = len(cells) > 1 and all(TABLE_SEP_CELL.fullmatch(c) or not c for c in cells[1])
+            if not (has_header and cells[0] == SOURCES_HEADER):  # Sources rows quote card claims
+                units.extend(" | ".join(c) for c in (cells[2:] if has_header else cells))
             rows.clear()
 
     for line in text.splitlines():
@@ -238,6 +315,8 @@ def test_text_units_cases():
     assert "Automation Orchestrator | once a test passes" in units
     assert not any("Col A" in u for u in units)
     assert not any("routing" in u for u in units)
+    sources_table = "## Sources and acceptance\n\n| # | Claim | Basis | Source |\n|---|---|---|---|\n| 1 | Decision routing | card | x |\n\n- Gate: kept.\n"
+    assert body_units(sources_table) == ["Sources and acceptance", "Gate: kept."]
 
 
 # ---------- SF001: Safety evidence check ----------
@@ -570,3 +649,238 @@ def test_tx001_cases():
 def test_tx001_typed_extraction(path):
     skip_if_pending("TX001", _id(path))
     assert tx001_problems(h3_raw(data_path_section(path), "Preparation") or "") == [], _id(path)
+
+
+# ---------- RT001: the Decision slot never routes content ----------
+
+ROUTING_CLAIM = re.compile(
+    r"(?i)routing threshold|Decision routing|routes the (question|request)"
+    r"|picks? the (small or large|LLM size|model size|slot)|slot and (the )?(LLM|model) size"
+    r"|content[- ]routing|content-aware routing|instead of a dedicated router|routing label"
+)
+
+
+# Case-insensitive, so a slot cell such as "`decision`" counts as Decision.
+DECISION_WORD = re.compile(r"(?i)\bdecision\b")
+
+
+def rt001_problems(units: list[str]) -> list[str]:
+    return [u for u in units if DECISION_WORD.search(u) and ROUTING_CLAIM.search(u)]
+
+
+@pytest.mark.parametrize(
+    "text, ok",
+    [
+        ("| Decision | Labels each request and picks the model size for content routing |", False),
+        ("| Pick the slot and model size for each request with the OTel Decision model | x |", False),
+        ("The Decision slot labels each gate request.", True),
+        ("A rule table picks the model size.\nThe Decision slot labels gate requests.", True),
+        ("| `decision` | A step needs label probabilities for the gate or for content routing |", False),
+        ("Text.\n\n## Sources\n\n| 1 | The Decision model supports routing thresholds | model card | x |\n", True),
+    ],
+    ids=["index-row", "crosswalk-row", "gate-label", "no-decision-in-unit", "slot-cell", "sources-dropped"],
+)
+def test_rt001_cases(text, ok):
+    table = text if not text.startswith("|") else "| A | B |\n|---|---|\n" + text + "\n"
+    assert (rt001_problems(body_units(table)) == []) is ok
+
+
+@params(architecture_pages() + platform_pages() + use_case_pages())
+def test_rt001_no_decision_routing(path):
+    skip_if_pending("RT001", _id(path))
+    assert rt001_problems(text_units(path)) == [], _id(path)
+
+
+# ---------- GR001: Automation Orchestrator is conditional ----------
+
+GR_CONDITION = re.compile(r"(?i)\bonce\b|\bafter\b|\btakes over\b|\buntil\b")
+GR_DEFAULT = re.compile(r"(?i)\bdefault\b|\bintended\b")
+
+
+def gr001_problems(units: list[str]) -> list[str]:
+    return [
+        u
+        for u in units
+        if "Automation Orchestrator" in u and (not GR_CONDITION.search(u) or GR_DEFAULT.search(u))
+    ]
+
+
+@pytest.mark.parametrize(
+    "text, ok",
+    [
+        (
+            "| Part | Role |\n|---|---|\n| Automation Orchestrator for Red Hat Ansible Automation Platform"
+            " | Takes over the workflow once its failure branch ends in STOP |\n",
+            True,
+        ),
+        ("Automation Orchestrator runs the gate\nonce a test shows its failure path ends in STOP.\n", True),
+        ("Automation Orchestrator by default runs the gate.\n", False),
+        ("The gate runs in Automation Orchestrator.\n", False),
+        ("Automation Orchestrator is the intended gate once tested.\n", False),
+    ],
+    ids=["row-takes-over", "wrapped-once", "by-default", "no-condition", "intended"],
+)
+def test_gr001_cases(text, ok):
+    assert (gr001_problems(body_units(text)) == []) is ok
+
+
+@params(ALL_PAGES)
+def test_gr001_gate_of_record(path):
+    skip_if_pending("GR001", _id(path))
+    assert gr001_problems(text_units(path)) == [], _id(path)
+
+
+# ---------- SV001: serving data never says Decision routes ----------
+
+SV_ROUTING = re.compile(r"(?i)\brout(?:ing|es)\b")
+SERVING_DATA = ["data/serving/flags.yaml", "data/serving/options.yaml"]
+
+
+def sv001_problems(data, in_decision: bool = False) -> list[str]:
+    """why and reason texts that pair Decision with routing; inside a Decision
+    block every why counts as Decision text."""
+    out: list[str] = []
+    if isinstance(data, dict):
+        roles = data.get("roles") or []
+        here = in_decision or data.get("id") == "decision" or (isinstance(roles, list) and roles == ["decision"])
+        for key, value in data.items():
+            if key in ("why", "reason") and isinstance(value, str):
+                if SV_ROUTING.search(value) and (here or "Decision" in value):
+                    out.append(value)
+            else:
+                out += sv001_problems(value, here)
+    elif isinstance(data, list):
+        for item in data:
+            out += sv001_problems(item, in_decision)
+    return out
+
+
+def test_sv001_cases():
+    bad = {"per_slot": [{"id": "decision", "lines": [{"args": [{"why": "Pins it, so routing thresholds stay tied."}]}]}]}
+    assert sv001_problems(bad)
+    assert sv001_problems({"x": [{"reason": "Room beside the Decision slot that routes each question."}]})
+    assert not sv001_problems({"x": [{"id": "adapter-routing", "why": "Adapter-aware routing spreads load."}]})
+
+
+@pytest.mark.parametrize("rel", SERVING_DATA, ids=SERVING_DATA)
+def test_sv001_serving_data(rel):
+    skip_if_pending("SV001", rel)
+    data = yaml.safe_load((REPO_ROOT / rel).read_text(encoding="utf-8"))
+    assert sv001_problems(data) == [], rel
+
+
+# ---------- KF001: Key flags name only the page's slots ----------
+
+HEADER_SLOTS = (
+    (re.compile(r"\b31B\b|\bLLM\b"), "llm"),
+    (re.compile(r"\bDecision\b"), "decision"),
+    (re.compile(r"\bSafety\b"), "safety"),
+    (re.compile(r"\bClassification\b"), "classification"),
+    (re.compile(r"\bReranker\b"), "reranker"),
+    (re.compile(r"\bEmbedding\b"), "embedding"),
+)
+
+
+def key_flags_fence(text: str) -> str | None:
+    """The first code fence after the "Key flags" sentence, or None."""
+    m = re.search(r"^Key flags\b", text, re.M)
+    if not m:
+        return None
+    fence = CODE_FENCE.search(text, m.end())
+    return fence.group(1) if fence else None
+
+
+def header_slots(header: str) -> set[str]:
+    return {slot for rx, slot in HEADER_SLOTS if rx.search(header)}
+
+
+def kf001_problems(fence: str, slots: set[str]) -> list[str]:
+    out = []
+    for line in fence.splitlines():
+        if line.startswith("#"):
+            extra = header_slots(line) - slots
+            if extra:
+                out.append(f"{line.strip()} names {sorted(extra)}, not in otel_slots")
+    return out
+
+
+def test_kf001_cases():
+    fence = "# Decision (card recipe)\n--max-logprobs 64\n# Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)\n"
+    assert kf001_problems(fence, {"decision", "classification", "reranker"}) == []
+    assert kf001_problems(fence, {"decision", "classification"})
+    assert header_slots("# Classification (Gemma3TextForSequenceClassification)") == {"classification"}
+    assert header_slots("# Static LoRA only (never runtime hot-load)") == set()
+
+
+KF_PAGES = [p for p in use_case_pages() if key_flags_fence(body(p)) is not None]
+
+
+@params(KF_PAGES)
+def test_kf001_key_flags_match_slots(path):
+    skip_if_pending("KF001", _id(path))
+    assert kf001_problems(key_flags_fence(body(path)) or "", slots_of(path)) == [], _id(path)
+
+
+# ---------- PL001: placement matches the slots ----------
+
+ROLE_SLOT = {"llm-small": "llm", "llm-large": "llm"}
+
+
+def pl001_problems(fm: dict) -> list[str]:
+    slots = set(fm.get("otel_slots") or [])
+    placed: set[str] = set()
+    out = []
+    for tier, spec in (fm.get("placement") or {}).items():
+        for role in (spec or {}).get("runs") or []:
+            slot = ROLE_SLOT.get(role, role)
+            placed.add(slot)
+            if slot not in slots:
+                out.append(f"placement.{tier} runs {role}, not in otel_slots")
+    out += [f"{s} is in otel_slots but runs in no tier" for s in sorted(slots - placed)]
+    return out
+
+
+def test_pl001_cases():
+    good = {"otel_slots": ["llm", "safety"], "placement": {"core": {"runs": ["llm-large", "safety"]}}}
+    assert pl001_problems(good) == []
+    assert pl001_problems({"otel_slots": ["llm"], "placement": {"core": {"runs": ["llm-large", "decision"]}}})
+    assert pl001_problems({"otel_slots": ["llm", "safety"], "placement": {"core": {"runs": ["llm-small"]}}})
+
+
+PL_PAGES = [p for p in use_case_pages() if (front_matter(p) or {}).get("placement")]
+
+
+@params(PL_PAGES)
+def test_pl001_placement_matches_slots(path):
+    skip_if_pending("PL001", _id(path))
+    assert pl001_problems(front_matter(path) or {}) == [], _id(path)
+
+
+# ---------- PBL001: action, quality, and compliance links ----------
+
+
+def pbl001_problems(fm: dict, is_idea: bool) -> list[str]:
+    listed = set(fm.get("platform_blueprints") or [])
+    need = set()
+    if fm.get("autonomy_ceiling") in WRITE_CAPABLE:
+        need.add("PB-07")
+    if not is_idea:
+        need |= {"PB-09", "PB-10"}
+    return [f"platform_blueprints lacks {pb}" for pb in sorted(need - listed)]
+
+
+def test_pbl001_cases():
+    fm = {"autonomy_ceiling": "recommend-with-approval", "platform_blueprints": ["PB-09", "PB-10"]}
+    assert pbl001_problems(fm, is_idea=False) == ["platform_blueprints lacks PB-07"]
+    assert pbl001_problems({"autonomy_ceiling": "inform", "platform_blueprints": []}, is_idea=True) == []
+    assert pbl001_problems({"autonomy_ceiling": "inform", "platform_blueprints": ["PB-09"]}, is_idea=False)
+
+
+def is_idea(path: Path) -> bool:
+    return path.relative_to(REPO_ROOT / "catalog").parts[0] == "ideas"
+
+
+@params(use_case_pages())
+def test_pbl001_platform_links(path):
+    skip_if_pending("PBL001", _id(path))
+    assert pbl001_problems(front_matter(path) or {}, is_idea(path)) == [], _id(path)
