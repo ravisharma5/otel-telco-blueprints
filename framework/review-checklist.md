@@ -1,7 +1,7 @@
 ---
 title: "Review checklist"
 doc_status: done
-clarity_reviewed: "2026-11-10"
+clarity_reviewed: "2026-12-06"
 ---
 
 # Review checklist
@@ -28,17 +28,17 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 | RF001 | error | Facet (autonomy ceiling or placement tier) missing or invalid |
 | SC001 | error | Sections missing or out of order, or the first section is wrong (at a glance on platform and reference pages, Problem and value on use-case pages), or a Contribute section sits on a page that is not an idea |
 | SC002 | error | A recipe has a stub section, or a section a catalog entry must fill is a stub |
-| SC003 | error | A use-case page still holds a stub (`_Stub:`) but has `doc_status: done` (a warning while pages are corrected) |
+| SC003 | error | A use-case page still holds a stub (`_Stub:`) but has `doc_status: done` |
 | DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Components and what you build); an optional seventh, Concurrency and approvals, may sit between Safety valves and Components and what you build |
 | DA002 | error | Model call names no endpoint for a slot in `otel_slots`, or holds no JSON example |
 | DA003 | error | The Data path and build section is a stub, or names an endpoint, flag, or image tag the blueprints never use (`/v1/systemone`, `/v1/score`, runtime adapter loading, `:latest`) |
-| DA004 | error | A write-capable page (autonomy ceiling recommend-with-approval or act-within-policy) has no Concurrency and approvals subheading (a warning while pages are corrected); a page that cannot write has one; or its table lacks the Control and On this page header or the five rows in order: Storm throttling and dedup, One open investigation per target, Approval expiry, Re-check before execution, Where the approval appears |
-| DA005 | error | Model call does not say how many model calls each request makes (a warning while pages are corrected) |
+| DA004 | error | A write-capable page (autonomy ceiling recommend-with-approval or act-within-policy) has no Concurrency and approvals subheading; a page that cannot write has one; or its table lacks the Control and On this page header or the five rows in order: Storm throttling and dedup, One open investigation per target, Approval expiry, Re-check before execution, Where the approval appears |
+| DA005 | error | Model call does not say how many model calls each request makes |
 | AG001 | error | A required at-a-glance row is missing (platform and reference pages) |
 | DP001 | error | A flagship use case has `depth: entry`; a flagship is always a recipe |
 | AD001 | error | A use case's adaptation field disagrees with its OTel slots (a page with no LLM and no retraining uses the configure rung) |
 | SB001 | error | A use case's sandbox fit disagrees with its agent loop or autonomy ceiling (no loop means none; a loop alone needs no sandbox) |
-| WV001 | error | A front-page use case has no `wave` (a warning while pages are corrected), an idea page carries one, wave 3 does not go with the act-within-policy ceiling, or wave 1 sits on a page whose ceiling is not inform |
+| WV001 | error | A front-page use case has no `wave`, an idea page carries one, wave 3 does not go with the act-within-policy ceiling, or wave 1 sits on a page whose ceiling is not inform |
 | SB002 | error | What you need has a Sandbox subsection although the sandbox fit is `none`, or lacks one although the fit is not `none` |
 | AS001 | error | Platform page: `agent_school` is empty, but the at-a-glance Agent-school courses cell lacks "None: no agent-school course covers this use case yet"; on a use-case page, Deploy and verify has no Agent-school bullet, the bullet misses a listed course, or the list is empty and the bullet lacks "no agent-school course covers this use case yet" |
 | AS002 | error | An agent-school course number is not in the pinned course list (`tools/bplint/agent-school-courses.yaml`) |

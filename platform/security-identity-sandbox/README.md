@@ -14,7 +14,7 @@ top_decisions:
   - "Layer the sandbox"
   - "Keep secrets at the boundary"
 agent_school: [102, 303, 304]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->

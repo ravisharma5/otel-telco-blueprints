@@ -3,7 +3,7 @@ type: "reference"
 title: "Adaptation ladder"
 question: "How far should an operator customise an OTel model, and when should they go further?"
 doc_status: done
-clarity_reviewed: "2026-11-11"
+clarity_reviewed: "2026-12-06"
 platform_blueprints: ["PB-02", "PB-03", "PB-09"]
 otel_slots: ["llm", "decision", "classification", "embedding", "reranker"]
 ---

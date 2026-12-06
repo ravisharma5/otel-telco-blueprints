@@ -21,7 +21,7 @@ autonomy_ceiling: "inform"
 placement_tier: ["regional", "core"]
 one_liner: "Answers questions about your RAN and core code with citations to files and specifications, or abstains. Informs only and never changes code or the network. Depends on a code index you build and evaluate."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-08", "PB-11"]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 agent_school: []
 card:
   goal: "answer"

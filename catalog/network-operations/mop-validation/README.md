@@ -27,7 +27,7 @@ one_liner: "Checks each method of procedure (MOP) against inventory, vendor docu
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 also_covers: ["Network automation review"]
 agent_school: [301, 401]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "change"
   summary: "Reviews each change's MOP against inventory, documents, and a dry run, then recommends approval or rejection to the change approver."

@@ -20,7 +20,7 @@ servers:
       - {name: get_ticket, class: read}
       - {name: read_kpis, class: read}
     allow_list: "Alarm: `id`, `state`, `perceivedSeverity`, `alarmType`, `probableCause`, `isRootCause`, `serviceAffecting`, `plannedOutageIndicator`, `alarmedObject.id`, correlated alarm ids, `alarmRaisedTime`, threshold crossing, `specificProblemCode`. Ticket: `id`, `status`, `severity`, related entity id and type. Acknowledge, comment, and ticket create go through notify tools or the action request, never this server"
-    masking: "Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and unparsed `alarmDetails` dropped; ticket party data dropped"
+    masking: "Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and `alarmDetails` free text left after typing dropped; ticket party data dropped"
     typed_fields: "`alarmType` and `perceivedSeverity` from the TMF642 enums (both security violation values map to one); `probableCause` from an operator allow-list seeded from 3GPP TS 32.111-2 Annex B; `specificProblemCode` from an operator code table; `alarmDetails` parsed by a per-vendor pattern into `counterDeltas` or `threshold`; indicator and counter names from an allow-list; numbers as numbers; any other value is `other`"
     caps: "Rows and tokens per result capped; a capped result says it was cut"
     auth: "One `tool:<name>` role per tool; token exchange to this server's audience"

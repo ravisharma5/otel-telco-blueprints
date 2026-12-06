@@ -24,7 +24,7 @@ placement_tier: ["regional"]  # far-edge | regional | core
 one_liner: "Recommends fixes with human approval. Needs a tool-calling LLM slot."  # what the use case does, its autonomy ceiling in words, then its main dependency
 platform_blueprints: ["PB-04"]  # PB-<nn> ids this use case depends on
 agent_school: [301]  # agent-school course numbers (100-999); the Agent-school bullet in Deploy and verify names each one; when none fits, write [] and say "no agent-school course covers this use case yet" in that bullet (AS001)
-clarity_reviewed: "2026-11-07"  # set after the humanizer pass; quoted ISO date
+clarity_reviewed: "2026-12-06"  # set after the humanizer pass; quoted ISO date
 source: ["<source-id>"]  # optional; where the use case came from
 also_covers: ["<merged application>"]  # optional; applications merged into this page, each 12 words or fewer; the Recipes overview lists them
 idea: {why: "<Why this stays an idea, in 30 words or fewer>", promote: ["<What would promote it, in 15 words or fewer>"]}  # optional; only on pages under catalog/ideas/: why, promote (1 to 4 items), merged_into (the recipe whose also_covers names it); make render writes them into a closing Contribute section

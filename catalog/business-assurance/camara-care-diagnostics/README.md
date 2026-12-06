@@ -27,7 +27,7 @@ one_liner: "Suggests answers to a care agent from CAMARA device diagnostics, wit
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [303, 304]
 also_covers: ["Customer care diagnostics"]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "customers"
   summary: "Suggests answers to care agents on no-service calls, using device status read through CAMARA APIs with the customer's consent."

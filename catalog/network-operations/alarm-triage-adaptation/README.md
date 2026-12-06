@@ -28,7 +28,7 @@ one_liner: "Runs triage on RAN and transport alarms and recommends fixes for app
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [101, 401, 402, 403]
 also_covers: ["NOC ticket triage"]
-clarity_reviewed: "2026-11-18"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "incidents"
   summary: "Finds the likely cause in RAN and transport alarms and proposes fixes for approval. It fine-tunes the model only when evaluation shows a gap."

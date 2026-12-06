@@ -13,7 +13,7 @@ top_decisions:
   - "Map each rule to the control that already produces its evidence"
   - "Measure value against the shadow-stage baseline"
 agent_school: [301, 401]
-clarity_reviewed: "2026-11-15"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->

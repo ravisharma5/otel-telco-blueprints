@@ -1,7 +1,7 @@
 ---
 title: "Recipes"
 doc_status: done
-clarity_reviewed: "2026-11-20"
+clarity_reviewed: "2026-12-06"
 ---
 
 # Recipes

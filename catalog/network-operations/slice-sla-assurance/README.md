@@ -25,7 +25,7 @@ placement_tier: ["regional", "core"]
 one_liner: "Forecasts network slice SLO breaches from slice KPIs and analytics, warns the slice owner before the breach, and proposes a slice resource change for approval. Never changes a slice on its own. Depends on structured SLOs, your forecasting tool, and evaluation of SLA extraction on your own documents."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [301]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "sla-energy"
   summary: "Correlates slice KPIs and analytics with each slice's SLOs, warns the slice owner before a breach, and proposes slice changes for approval."

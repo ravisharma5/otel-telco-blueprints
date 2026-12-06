@@ -15,7 +15,7 @@ top_decisions:
   - "Choose LoRA or OSFT when training is earned"
   - "Serve adapters statically, pinned by digest"
 agent_school: [401, 402, 403]
-clarity_reviewed: "2026-11-11"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->

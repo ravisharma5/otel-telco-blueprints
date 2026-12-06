@@ -25,7 +25,7 @@ tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Correlates RAN, transport, and core alarms into one incident using topology and inventory, and recommends the grouping to a human approver. Never changes an OSS record itself. Depends on your alarm, inventory, and performance APIs and a retrained Classification head."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 agent_school: [301, 402]
 card:
   goal: "incidents"

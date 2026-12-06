@@ -13,7 +13,7 @@ top_decisions:
   - "Give every item one owner and one PB-02 gate"
   - "Retrain only what a measured gap or a source change calls for"
 agent_school: [301, 401, 402, 403]
-clarity_reviewed: "2026-11-16"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->

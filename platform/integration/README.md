@@ -127,7 +127,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Fronts | TMF642 Alarm Management; TMF621 Trouble Ticket; TMF628 Performance Management (plus the TMF657 service quality module where a page uses it) |
 | Tools (class) | `list_alarms` (read); `get_alarm` (read); `search_tickets` (read); `get_ticket` (read); `read_kpis` (read) |
 | Response allow-list | Alarm: `id`, `state`, `perceivedSeverity`, `alarmType`, `probableCause`, `isRootCause`, `serviceAffecting`, `plannedOutageIndicator`, `alarmedObject.id`, correlated alarm ids, `alarmRaisedTime`, threshold crossing, `specificProblemCode`. Ticket: `id`, `status`, `severity`, related entity id and type. Acknowledge, comment, and ticket create go through notify tools or the action request, never this server |
-| Masking | Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and unparsed `alarmDetails` dropped; ticket party data dropped |
+| Masking | Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and `alarmDetails` free text left after typing dropped; ticket party data dropped |
 | Typed fields | `alarmType` and `perceivedSeverity` from the TMF642 enums (both security violation values map to one); `probableCause` from an operator allow-list seeded from 3GPP TS 32.111-2 Annex B; `specificProblemCode` from an operator code table; `alarmDetails` parsed by a per-vendor pattern into `counterDeltas` or `threshold`; indicator and counter names from an allow-list; numbers as numbers; any other value is `other` |
 | Caps | Rows and tokens per result capped; a capped result says it was cut |
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |

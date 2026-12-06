@@ -22,7 +22,7 @@ wave: 1
 placement_tier: ["regional", "core"]
 one_liner: "Answers OSS and BSS architecture questions with citations to TM Forum material and your own designs, or abstains. Informs only and never changes the network. Depends on retrieval plus the Safety slot."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-08", "PB-09", "PB-10", "PB-11"]
-clarity_reviewed: "2026-11-17"
+clarity_reviewed: "2026-12-06"
 agent_school: [402]
 card:
   goal: "answer"
