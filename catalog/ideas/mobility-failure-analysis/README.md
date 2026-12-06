@@ -82,8 +82,8 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 # LLM 31B (pin the revision; text-only; tool calling)
 --revision <sha> --enable-auto-tool-choice --tool-call-parser gemma4 \
 --limit-mm-per-prompt '{"image": 0, "audio": 0}'
-# Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)
---runner pooling --convert classify        # endpoints /classify, /v1/score, /rerank
+# Reranker (num_labels=1)
+--runner pooling --convert classify        # endpoints /v1/score, /rerank
 # Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 ```

@@ -84,31 +84,7 @@ CONTRACT_PENDING: dict[str, set[str]] = {
     "TX001": {CLOSED_LOOP, CNF_UPGRADE},
     "RT001": {ROUTER_OPS},
     "GR001": {SITE_GATE},
-    "SV001": {
-        "data/serving/flags.yaml",
-        "data/serving/options.yaml",
-    },
-    "KF001": {
-        CLOSED_LOOP,
-        "catalog/business-assurance/broadband-digital-troubleshooting/README.md",
-        "catalog/business-assurance/camara-care-diagnostics/README.md",
-        "catalog/ideas/kpi-rca-reasoning/README.md",
-        "catalog/ideas/mobility-failure-analysis/README.md",
-        "catalog/ideas/network-automation-review/README.md",
-        "catalog/ideas/oran-ric-xapp-assistant/README.md",
-        "catalog/ideas/ran-core-code-assistant/README.md",
-        "catalog/ideas/security-triage/README.md",
-        "catalog/ideas/signalling-attack-classification/README.md",
-        "catalog/ideas/spec-summarisation/README.md",
-        "catalog/network-operations/mop-validation/README.md",
-        "catalog/network-operations/ran-rf-health-checks/README.md",
-        "catalog/network-operations/signalling-trace-analysis/README.md",
-        "catalog/network-operations/slice-sla-assurance/README.md",
-        "catalog/network-operations/transport-ip-diagnostics/README.md",
-        "catalog/security/software-onboarding-cve-review/README.md",
-        "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
-        "catalog/standards-knowledge/oss-bss-architecture-guidance/README.md",
-    },
+    "SV001": {"data/serving/options.yaml"},
     "PBL001": {
         ROUTER_OPS,
         "catalog/business-assurance/broadband-digital-troubleshooting/README.md",
@@ -787,10 +763,11 @@ def kf001_problems(fence: str, slots: set[str]) -> list[str]:
 
 
 def test_kf001_cases():
-    fence = "# Decision (card recipe)\n--max-logprobs 64\n# Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)\n"
-    assert kf001_problems(fence, {"decision", "classification", "reranker"}) == []
+    fence = "# Decision (card recipe)\n--max-logprobs 64\n# Reranker (num_labels=1)\n"
+    assert kf001_problems(fence, {"decision", "reranker"}) == []
     assert kf001_problems(fence, {"decision", "classification"})
-    assert header_slots("# Classification (Gemma3TextForSequenceClassification)") == {"classification"}
+    header = "# Classification (base EssentialAI rnj-1; architecture class Gemma3TextForSequenceClassification)"
+    assert header_slots(header) == {"classification"}
     assert header_slots("# Static LoRA only (never runtime hot-load)") == set()
 
 

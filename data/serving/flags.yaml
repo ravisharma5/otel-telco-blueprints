@@ -42,7 +42,7 @@ per_slot:
       - args:
           - flag: "--revision"
             value: "<sha>"
-            why: "Pins the checkpoint, so routing thresholds stay tied to one set of weights."
+            why: "Pins the checkpoint, so gate thresholds stay tied to one set of weights."
           - flag: "--max-logprobs"
             value: "64"
             why: "Returns enough log probabilities to read every label probability the thresholds use."
@@ -55,9 +55,9 @@ per_slot:
         continue: false
         trailing_comment: null
         pad_to: null
-  - id: classification-reranker
-    comment: "Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)"
-    roles: [classification, reranker]
+  - id: classification
+    comment: "Classification (base EssentialAI rnj-1; architecture class Gemma3TextForSequenceClassification)"
+    roles: [classification]
     sources:
       - https://docs.vllm.ai/en/latest/models/pooling_models/
     lines:
@@ -67,9 +67,25 @@ per_slot:
             why: "Runs the model as a pooling model that returns scores, not generated text."
           - flag: "--convert"
             value: "classify"
-            why: "Uses the sequence-classification head, which serves both the labels and the reranker score."
+            why: "Uses the sequence-classification head, which returns a score for each label."
         continue: false
-        trailing_comment: "endpoints /classify, /v1/score, /rerank"
+        trailing_comment: "endpoint /classify"
+        pad_to: 43
+  - id: reranker
+    comment: "Reranker (num_labels=1)"
+    roles: [reranker]
+    sources:
+      - https://docs.vllm.ai/en/latest/models/pooling_models/
+    lines:
+      - args:
+          - flag: "--runner"
+            value: "pooling"
+            why: "Runs the model as a pooling model that returns scores, not generated text."
+          - flag: "--convert"
+            value: "classify"
+            why: "Uses the one-label sequence-classification head, which returns the relevance score for each query and passage pair."
+        continue: false
+        trailing_comment: "endpoints /v1/score, /rerank"
         pad_to: 43
   - id: embedding
     comment: "Embedding, 0.6B and 8B (Qwen3 base)"

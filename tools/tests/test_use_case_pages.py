@@ -324,7 +324,7 @@ SLOT_BLOCK = {
     "llm": "# LLM 31B",
     "decision": "# Decision",
     "classification": "# Classification",
-    "reranker": "# Classification",
+    "reranker": "# Reranker",
     "embedding": "# Embedding",
 }
 PB_SLUG = {pb: slug for slug, pb in EXPECTED_PLATFORM_PAGES.items()}
@@ -1225,7 +1225,7 @@ def test_data_path_model_calls_follow_the_cards(path):
 
 def test_sync_flag_blocks_read_from_serving_page():
     blocks = pb04_flag_blocks()
-    for prefix in ("# LLM 31B", "# Decision", "# Classification", "# Embedding", "# Static LoRA"):
+    for prefix in ("# LLM 31B", "# Decision", "# Classification", "# Reranker", "# Embedding", "# Static LoRA"):
         header = next((h for h in blocks if h.startswith(prefix)), None)
         assert header, prefix
         assert blocks[header], header

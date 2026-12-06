@@ -84,10 +84,8 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 --limit-mm-per-prompt '{"image": 0, "audio": 0}'
 # Decision (card recipe)
 --revision <sha> --max-logprobs 64 --enable-prefix-caching --max-model-len 16384
-# Classification (Gemma3TextForSequenceClassification) and Reranker (num_labels=1)
---runner pooling --convert classify        # endpoints /classify, /v1/score, /rerank
-# Embedding, 0.6B and 8B (Qwen3 base)
---runner pooling --convert embed           # endpoint /v1/embeddings
+# Classification (base EssentialAI rnj-1; architecture class Gemma3TextForSequenceClassification)
+--runner pooling --convert classify        # endpoint /classify
 ```
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
