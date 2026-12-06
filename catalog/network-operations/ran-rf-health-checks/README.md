@@ -20,6 +20,7 @@ sandbox:
   why: "Explains findings your analysis tools compute; the agent runs no code"
 otel_slots: ["classification", "llm", "safety", "decision"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Explains RAN and RF health findings that analytical tools compute, and recommends parameter changes to a human approver. Never changes a cell itself. Depends on your performance counters, your own analysis tools, and a retrained Classification head."

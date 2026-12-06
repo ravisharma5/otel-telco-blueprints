@@ -20,6 +20,7 @@ sandbox:
   why: "Can act within policy on low-risk router incidents"
 otel_slots: ["llm", "decision", "safety", "classification"]
 autonomy_ceiling: "act-within-policy"
+wave: 3
 tmf_an_level_target: 3
 placement_tier: ["regional", "core"]
 one_liner: "Handles router incidents from alarm to ticket with read-only tools, and sends every write through the Decision gate. Acts within policy only for low-risk classes, once that stage is earned. Depends on the Decision gate and the automation workflow."

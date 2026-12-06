@@ -19,6 +19,7 @@ sandbox:
   why: "Runs LSP ping and TWAMP probes against live paths"
 otel_slots: ["embedding", "reranker", "safety", "decision", "llm"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Diagnoses transport and IP faults from read-only probe results and recommends fixes to a human approver. Never changes a router itself. Depends on IETF RFCs and vendor documents in retrieval and on read-only diagnostic tools."

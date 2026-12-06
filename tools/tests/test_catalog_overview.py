@@ -1,7 +1,7 @@
 """The Recipes overview (catalog/index.md) is generated from use-case front matter.
 
-tools/site/render_catalog.py writes two blocks between generated markers: the
-recipes by domain, and the recipes per platform blueprint. These tests check the
+tools/site/render_catalog.py writes three blocks between generated markers: the
+recipes per adoption wave, by domain, and per platform blueprint. These tests check the
 page matches front matter, lists every page once, shows the merges
 (also_covers), and gives every platform blueprint an anchor that its page links.
 """
@@ -322,3 +322,58 @@ def test_classic_methods_first():
         assert word in joined, word
     for target in ("network-operations/ran-energy-saving/README.md", "ideas/site-log-reduction/README.md", DRAIN_URL):
         assert f"({target})" in part, target
+
+
+# ---------- adoption waves ----------
+
+WAVE_HEADER = "| Wave | What it proves | What you add first |"
+WAVE_COUNTS = {1: 3, 2: 11, 3: 3}
+
+
+def test_every_front_page_page_has_a_wave():
+    for path in use_case_pages():
+        assert _fm(path).get("wave") in (1, 2, 3), path
+
+
+def test_wave_counts():
+    waves = [_fm(p)["wave"] for p in use_case_pages()]
+    assert {w: waves.count(w) for w in (1, 2, 3)} == WAVE_COUNTS
+
+
+def test_adoption_waves_section():
+    """A hand-written three-row table sits above the generated wave block, which sits above the domains."""
+    text = OVERVIEW.read_text(encoding="utf-8")
+    heading = text.find("\n## Adoption waves\n")
+    wave_block = text.index("<!-- generated:catalog-by-wave start -->")
+    domain_block = text.index("<!-- generated:catalog-by-domain start -->")
+    assert 0 <= heading < wave_block < domain_block
+    part = text[heading:wave_block]
+    assert WAVE_HEADER in part
+    rows = [ln for ln in part.splitlines() if ln.startswith("| ") and ln != WAVE_HEADER]
+    assert [r.split("|")[1].strip()[:2] for r in rows] == ["1.", "2.", "3."], rows
+
+
+def test_wave_block_matches_front_matter():
+    from tools.site.render_catalog import WAVE_LABELS
+
+    sections = _split(_block("catalog-by-wave"), "###")
+    assert list(sections) == [f"Wave {w}: {WAVE_LABELS[w]}" for w in (1, 2, 3)]
+    for wave in (1, 2, 3):
+        body = sections[f"Wave {wave}: {WAVE_LABELS[wave]}"]
+        listed = re.findall(r"^- \[(UC-[A-Z]+-\d{2}) [^\]]+\]\(([^)]+)\)$", body, re.M)
+        want = sorted(
+            (_fm(p)["id"], p.relative_to(REPO_ROOT / "catalog").as_posix())
+            for p in use_case_pages()
+            if _fm(p)["wave"] == wave
+        )
+        assert listed == want, (wave, listed, want)
+
+
+def test_wave_block_check_fails_on_drift():
+    from tools.site import render_catalog
+
+    text = OVERVIEW.read_text(encoding="utf-8")
+    broken = text.replace("### Wave 1: Read-only", "### Wave 1: Read only", 1)
+    assert broken != text
+    assert render_catalog._drifted(text, broken) == ["catalog-by-wave"]
+    assert render_catalog.render(broken) == text

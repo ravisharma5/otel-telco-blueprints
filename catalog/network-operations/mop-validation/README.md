@@ -20,6 +20,7 @@ sandbox:
   why: "Dry-runs each MOP through NETCONF validate and Ansible check mode"
 otel_slots: ["llm", "safety", "decision", "embedding", "reranker"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Checks each method of procedure (MOP) against inventory, vendor documents, and runbooks, dry-runs it through tools, and recommends approval or rejection to the change approver. Never executes a MOP. Depends on your own MOP-based evaluation against emulated network devices."

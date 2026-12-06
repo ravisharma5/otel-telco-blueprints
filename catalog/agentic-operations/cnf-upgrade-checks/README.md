@@ -23,6 +23,7 @@ sandbox:
   why: "Can act within policy on low-risk change classes once earned"
 otel_slots: ["llm", "decision", "safety", "classification", "embedding", "reranker"]
 autonomy_ceiling: "act-within-policy"
+wave: 3
 tmf_an_level_target: 3
 placement_tier: ["regional", "core"]
 one_liner: "Checks live workload state before and after a CNF upgrade, and sends every upgrade through the Decision gate. Acts within policy only on low-risk change classes, once that stage is earned; minor and major upgrades always need approval. Depends on the Decision gate and automation-platform jobs."

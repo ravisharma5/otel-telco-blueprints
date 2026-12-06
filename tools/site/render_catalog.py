@@ -1,11 +1,12 @@
 """Render the Recipes overview's generated blocks from use-case front matter.
 
-The overview (catalog/index.md) holds two generated blocks between marker lines:
+The overview (catalog/index.md) holds three generated blocks between marker lines:
 
+    <!-- generated:catalog-by-wave start -->      one H3 per adoption wave
     <!-- generated:catalog-by-domain start -->   one table per domain
     <!-- generated:catalog-by-platform start -->  one H3 per platform blueprint
 
-Each block reads id, title, domain, depth, also_covers, and platform_blueprints
+Each block reads id, title, domain, depth, wave, also_covers, and platform_blueprints
 from every catalog/*/*/README.md (the demo domain and idea pages are skipped). Only the text
 between a start and an end marker is replaced. A missing or duplicated marker
 stops the run.
@@ -34,7 +35,9 @@ PLATFORM = ROOT / "platform"
 PAGE = CATALOG / "index.md"
 SCHEMA = ROOT / "schemas/use-case.schema.json"
 DOMAIN_COLUMNS = ("Recipe", "Topic", "Depth", "Also covers")
-NAMES = ("catalog-by-domain", "catalog-by-platform")
+NAMES = ("catalog-by-wave", "catalog-by-domain", "catalog-by-platform")
+# Adoption wave -> overview heading label. The explorer chip labels live in explorer copy.
+WAVE_LABELS = {1: "Read-only", 2: "Advisory with live tools", 3: "Governed action on low-risk classes"}
 
 
 def _front_matter(path: Path) -> dict:
@@ -75,6 +78,7 @@ def use_cases(catalog: Path = CATALOG) -> list[dict]:
                 "title": fm["title"],
                 "domain": fm["domain"],
                 "depth": fm["depth"],
+                "wave": fm.get("wave"),
                 "also_covers": list(fm.get("also_covers") or []),
                 "platform_blueprints": list(fm.get("platform_blueprints") or []),
                 "rel": rel,
@@ -127,6 +131,22 @@ def by_domain(ucs: list[dict]) -> str:
     return "\n\n".join(parts)
 
 
+def by_wave(ucs: list[dict]) -> str:
+    """One H3 per adoption wave in wave order, listing every recipe in that wave."""
+    for u in ucs:
+        if u["wave"] not in WAVE_LABELS:
+            raise SystemExit(f"render_catalog: {u['rel']}: wave {u['wave']!r} must be 1, 2, or 3")
+    parts = []
+    for wave, label in WAVE_LABELS.items():
+        rows = [u for u in ucs if u["wave"] == wave]
+        if not rows:
+            continue
+        lines = [f"### Wave {wave}: {label}", ""]
+        lines.extend(f"- [{u['id']} {u['title']}]({u['rel']})" for u in rows)
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
 def by_platform(ucs: list[dict], pbs: list[dict]) -> str:
     """One H3 per platform page in id order, listing every recipe that names it."""
     known = {pb["id"] for pb in pbs}
@@ -156,6 +176,7 @@ def blocks(catalog: Path = CATALOG, platform: Path = PLATFORM) -> dict[str, str]
     """Marker name -> rendered text. A blank line separates each block from its markers."""
     ucs = use_cases(catalog)
     return {
+        "catalog-by-wave": f"\n{by_wave(ucs)}\n\n",
         "catalog-by-domain": f"\n{by_domain(ucs)}\n\n",
         "catalog-by-platform": f"\n{by_platform(ucs, platforms(platform))}\n\n",
     }

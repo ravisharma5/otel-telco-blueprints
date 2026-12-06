@@ -21,6 +21,7 @@ sandbox:
   why: "Reads alarms and runbooks through read tools; the agent runs no code"
 otel_slots: ["classification", "llm", "safety", "decision", "embedding", "reranker"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["far-edge", "regional", "core"]
 one_liner: "Runs triage on RAN and transport alarms and recommends fixes for approval. Starts with retrieval and skills only, and earns a LoRA adapter only when evaluation shows a measured gap. Depends on the acceptance gates and a model registry that binds each adapter to its base revision."

@@ -19,6 +19,7 @@ sandbox:
   why: "Reads slice KPIs and analytics through read tools; runs no code"
 otel_slots: ["llm", "decision", "safety", "embedding", "reranker"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Forecasts network slice SLO breaches from slice KPIs and analytics, warns the slice owner before the breach, and proposes a slice resource change for approval. Never changes a slice on its own. Depends on structured SLOs, your forecasting tool, and evaluation of SLA extraction on your own documents."

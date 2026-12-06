@@ -20,6 +20,7 @@ sandbox:
   why: "No agent loop; the 31B writes a report and runs no code"
 otel_slots: ["llm", "decision", "safety"]
 autonomy_ceiling: "act-within-policy"
+wave: 3
 tmf_an_level_target: 3
 placement_tier: ["regional", "core"]
 one_liner: "Gates the energy-saving windows your planner, SON, or vendor energy feature proposes for capacity booster cells. Checks each against its simulation, reports the result, and acts within policy only on booster cells, once that stage is earned; coverage cells always need approval."

@@ -25,6 +25,46 @@ Some problems are numeric or high-volume, so a classic method should come first.
 | Threshold and anomaly detection on KPIs | Thresholds and classic anomaly detection | Explain and triage a degradation your monitoring already found | [UC-OPS-04](network-operations/ran-rf-health-checks/README.md) |
 | Time-series forecasting | Your forecasting tool, called as a read tool | Read forecasts; never compute them | [UC-OPS-06](network-operations/slice-sla-assurance/README.md) |
 
+## Adoption waves
+
+Start with read-only recipes, then add live tools, and let an agent act only once it has earned that. Each recipe's wave follows from how far it may act.
+
+| Wave | What it proves | What you add first |
+|---|---|---|
+| 1. Read-only | Answers grounded in documents you hold rights to, with no network access | A document corpus, a golden set, and the Safety check |
+| 2. Advisory with live tools | Read-only tools return live data, and any proposed change goes to a person for review | Read-only tool contracts, tool governance at the gateway, and approval ceilings |
+| 3. Governed action on low-risk classes | The agent acts within policy on low-risk action classes once it has earned that | Action classes, an automation intake with rollback, and the evidence that earns action |
+
+<!-- generated:catalog-by-wave start -->
+
+### Wave 1: Read-only
+
+- [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
+- [UC-KNOW-03 OSS and BSS architecture guidance](standards-knowledge/oss-bss-architecture-guidance/README.md)
+- [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
+
+### Wave 2: Advisory with live tools
+
+- [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
+- [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
+- [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
+- [UC-OPS-01 Adaptation ladder on alarm and root-cause triage](network-operations/alarm-triage-adaptation/README.md)
+- [UC-OPS-02 Signalling trace analysis](network-operations/signalling-trace-analysis/README.md)
+- [UC-OPS-03 Core network root-cause analysis](network-operations/core-network-rca/README.md)
+- [UC-OPS-04 RAN and RF health checks](network-operations/ran-rf-health-checks/README.md)
+- [UC-OPS-06 Slice SLA assurance](network-operations/slice-sla-assurance/README.md)
+- [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
+- [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
+- [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+
+### Wave 3: Governed action on low-risk classes
+
+- [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
+- [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
+- [UC-OPS-05 RAN energy saving](network-operations/ran-energy-saving/README.md)
+
+<!-- generated:catalog-by-wave end -->
+
 <!-- generated:catalog-by-domain start -->
 
 ## Standards and knowledge

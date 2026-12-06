@@ -20,6 +20,7 @@ sandbox:
   why: "Reads consented CAMARA device diagnostics; the agent runs no code"
 otel_slots: ["llm", "safety", "embedding", "reranker", "decision"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Suggests answers to a care agent from CAMARA device diagnostics, with the customer's consent checked before any tool call. Recommends only; the care agent decides. Depends on the operator's consent service and the MCP gateway."
