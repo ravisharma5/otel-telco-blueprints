@@ -74,15 +74,13 @@ CLOSED_LOOP = "catalog/agentic-operations/closed-loop-incident-handling/README.m
 CNF_UPGRADE = "catalog/agentic-operations/cnf-upgrade-checks/README.md"
 ROUTER_OPS = "catalog/agentic-operations/router-core-read-only-ops/README.md"
 CORE_RCA = "catalog/network-operations/core-network-rca/README.md"
-SITE_GATE = "catalog/ideas/site-change-risk-gate/README.md"
 
 # Guard code -> pages that fail today and that a change before the roll-out fixes.
 CONTRACT_PENDING: dict[str, set[str]] = {
     "SF001": {ROUTER_OPS, CORE_RCA},
-    "DS001": {ROUTER_OPS, CORE_RCA, SITE_GATE},
+    "DS001": {ROUTER_OPS, CORE_RCA},
     "SL001": {ROUTER_OPS},
     "RT001": {ROUTER_OPS},
-    "GR001": {SITE_GATE},
     "SV001": {"data/serving/options.yaml"},
     "PBL001": {ROUTER_OPS},
 }

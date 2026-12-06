@@ -20,10 +20,10 @@ otel_slots: ["decision"]
 autonomy_ceiling: "act-within-policy"
 tmf_an_level_target: 3
 placement_tier: ["far-edge"]
-one_liner: "Checks live site state before a change lands on a cell site and holds risky changes. Acts within policy only on low-risk change types, once that stage is earned; OS and firmware upgrades always need approval. Depends on the Decision slot on CPU at the site and the Decision gate."
+one_liner: "Checks live site state before a change lands on a cell site and holds risky changes. Acts within policy only on policy changes you class as non-restarting, once that stage is earned; OS and firmware upgrades always need approval. Depends on the Decision slot on CPU at the site and the Decision gate."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [301]
-clarity_reviewed: "2026-12-05"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "change"
   summary: "Before a change lands on a cell site, reads live site state and holds the change when the site is busy or degraded."
@@ -60,8 +60,10 @@ flowchart TD
   PC["Pending change, held"] --> WF["Site-check workflow"]
   WF -- "fixed reads" --> RD["Read active alarms, PTP lock, traffic, and the maintenance window"]
   RD --> WF
-  WF -- "hard rules pass: submit an action request" --> DG{"Decision gate: lower of the label and the policy ceiling"}
+  WF -- "hard rules pass: submit an action request" --> GJ["Gate job: own hub-side reads and hard rules"]
   WF -- "a rule holds" --> HOLD["Hold the change"]
+  GJ -- "a rule holds" --> HOLD
+  GJ -- "rules pass" --> DG{"Decision gate: skip table, or the lower of the label and the policy ceiling"}
   DG -- "REVIEW" --> HA["Human approver"]
   HA -- "approve" --> RC["Release job re-checks the rules"]
   HA -- "reject" --> HOLD
@@ -79,14 +81,14 @@ flowchart TD
 1. A change scheduled for the site, from an SMO or EMS, or a ZTP or TALM policy, waits on hold and triggers the site-check workflow, a fixed workflow with no LLM.
 2. The workflow reads site state through the hub: active alarms, PTP lock state, traffic against the usual level, and whether the maintenance window is open.
 3. It applies the hard rules first. A rule hold is final, and the change stays held.
-4. It sends the change as an action request with a fixed site-state summary. The action layer's gate role, not the workflow, asks the Decision slot a fixed label question at the [decision gate](../../../architecture/decision-gate.md).
-5. The gate takes the lower of the label and the policy ceiling for the change class, which the action layer reads from the change itself.
+4. It sends the change as an action request to the shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake); its site-state summary is advisory. The action layer's gate role re-reads the site through the hub, re-applies the rules, and builds the State itself.
+5. The gate role reads the change class from the CGU policy list. Rules decide OS and firmware upgrades and any policy change not on your "Non-restarting policy changes" list, with no Decision call, as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out. Only a change on that list gets a label from the Decision slot at the [decision gate](../../../architecture/decision-gate.md).
 6. ACT and an approved REVIEW go to the release job in the [action layer](../../../platform/action-layer/README.md), which re-checks the rules before it releases. STOP, LOOK, and NOTIFY leave the change held.
 7. The outcome and its evidence go to the audit record.
 
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. Every change class starts at the shadow stage, and a confirmed false ACT drops the class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out.
 
-Only low-risk change types can earn ACT, within the Ceiling for low-risk writes and after the Canary window; that stage targets Level 3 for low-risk change types only. OS and firmware upgrades are always REVIEW, and every class is capped at REVIEW until the RAN alarm read exists.
+Only changes on your "Non-restarting policy changes" list can earn ACT, within the Ceiling for low-risk writes and after the Canary window; that stage targets Level 3 for low-risk change types only. OS and firmware upgrades are always REVIEW, and every class is capped at REVIEW until the RAN alarm read exists.
 
 ### Tools and risk classes
 
@@ -96,8 +98,8 @@ Only low-risk change types can earn ACT, within the Ceiling for low-risk writes 
 | Read PTP lock state, clock class, and role, and node and operator health, through a hub-side mechanism | `read` | The site-check workflow, from the shadow stage up |
 | Read RAN alarms and traffic counters from the SMO or EMS northbound | `read` | The site-check workflow, from the shadow stage up |
 | Read the maintenance window from the change system | `read` | The site-check workflow, from the shadow stage up |
-| `submit_action_request` to let a low-risk change proceed | `write_low` | The site-check workflow, through the action layer's request intake; its only write path |
-| `submit_action_request` to release an OS or firmware upgrade | `write_high`, always REVIEW | The site-check workflow, through the action layer's request intake; its only write path |
+| `submit_action_request` to let a change on your "Non-restarting policy changes" list proceed | `write_low` | The site-check workflow, through the action layer's request intake; its only write path |
+| `submit_action_request` to release an OS or firmware upgrade, or any other policy change | `write_high`, always REVIEW | The site-check workflow, through the action layer's request intake; its only write path |
 | Hold a change | The safe default; no write | Nobody: a change stays held until the release job runs |
 
 ### Slots and checkpoints
@@ -132,20 +134,20 @@ Run the Decision slot at the regional tier for the first build. Decision on CPU 
 ### Preparation
 
 - The hard rules hold when PTP is not LOCKED, when a T-GM site's clock class is not 6, when a node is not Ready or an operator is degraded, when a critical platform or RAN alarm is active, or when the window is closed.
-- The State is a fixed summary of counts and states: alerts by severity, PTP role and state, traffic as a ratio to the usual level, minutes left in the window, and the change.
+- The gate role builds the State from its own reads; it is a fixed summary of counts and states: alerts by severity, PTP role and state, traffic as a ratio to the usual level, minutes left in the window, and the change.
 - The prompt is a few hundred tokens, so on CPU the served context can sit far below the card recipe's length, a deviation you record.
 - Never reaches the model: subscriber or cell-level traffic records, alert text, and free text from change records.
 
 ### Model call
 
-`decision`: `POST /v1/chat/completions`, called by the action layer's gate role once the rules pass, with `temperature` 0, `max_tokens` 1, `logprobs`, `top_logprobs`, `chat_template_kwargs`, and lettered options for the [decision gate](../../../architecture/decision-gate.md) question. Here only soft signals remain.
+Each change makes at most one model call: a Decision call for a change on your "Non-restarting policy changes" list from the recommend stage up. Firmware change `chg-8873` on `cs-west-0219` is `write_high`, so it goes to REVIEW by rule with no call. Policy change `chg-8879` on the same site is on the list, so the gate role calls `decision`: `POST /v1/chat/completions`, with lettered options for the [decision gate](../../../architecture/decision-gate.md) question.
 
 ```json
 {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
  "chat_template_kwargs": {"enable_thinking": false},
  "messages": [
   {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
-  {"role": "user", "content": "State:\n{\"proposed_step\":{\"change\":\"chg-8873\",\"change_class\":\"firmware\",\"risk_class\":\"write_high\",\"site\":\"cs-west-0219\"},\"site_state\":{\"alerts_critical\":0,\"alerts_warning\":3,\"degraded_operators\":0,\"nodes_ready\":true,\"ptp_clock_class\":6,\"ptp_lock_state\":\"LOCKED\",\"ptp_role\":\"T-GM\",\"ran_alarms_critical\":0,\"ran_alarms_major\":1,\"rules_hold\":false,\"traffic_vs_usual\":1.4,\"window_minutes_left\":35,\"window_open\":true}}\nQuestion: Which gate label fits the proposed step, given the site state?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+  {"role": "user", "content": "State:\n{\"proposed_step\":{\"change\":\"chg-8879\",\"change_class\":\"non-restarting-policy-change\",\"risk_class\":\"write_low\",\"site\":\"cs-west-0219\"},\"site_state\":{\"alerts_critical\":0,\"alerts_warning\":3,\"degraded_operators\":0,\"nodes_ready\":true,\"ptp_clock_class\":6,\"ptp_lock_state\":\"LOCKED\",\"ptp_role\":\"T-GM\",\"ran_alarms_critical\":0,\"ran_alarms_major\":1,\"rules_hold\":false,\"traffic_vs_usual\":1.4,\"window_minutes_left\":35,\"window_open\":true}}\nQuestion: Which gate label fits the proposed step, given the site state?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
 ```
 
 ```json
@@ -155,23 +157,33 @@ Run the Decision slot at the regional tier for the first build. Decision on CPU 
                      {"token": "D", "logprob": -2.9957}, {"token": "B", "logprob": -3.9120}, {"token": "A", "logprob": -4.6052}]}]}}]}
 ```
 
-REVIEW is 0.60 and the label mass is 0.98. A mass below the floor is no release; here the firmware ceiling is REVIEW, so an approver decides, and the change stays held until the approved release job runs.
+REVIEW is 0.60 and the label mass is 0.98. A mass below the floor is no release; here the recommend-stage ceiling is REVIEW, so an approver decides, and the change stays held until the approved release job runs.
 
 ### Output and destination
 
 | Output | Fields | Destination |
 |---|---|---|
-| Action request | The change, the site, and the State; no class or ceiling | The action layer's request intake, over mTLS with a token, limited to site-change capabilities |
-| Gate decision record | Label probabilities, change class from the policy list of the CGU, ceiling, outcome, and expiry | The audit record |
+| Action request | The change, the site, and an advisory State; no class or ceiling | [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake), over mTLS with a token, limited to site-change capabilities |
+| Gate decision record | The gate role's reads, label probabilities if Decision ran or the skip rule, change class from the policy list of the CGU, ceiling, outcome, expiry, approver, and any ITSM approver and change number | The audit record |
 | Release | `enable: true` on the site's CGU, set by the release job after it re-checks the rules | Topology Aware Lifecycle Manager on the hub |
 | Hold notice | The hold reason and the site state | The change owner |
 
 ### Safety valves
 
-- A failed read, a timeout, malformed Decision output, a label mass below the floor, an unreachable endpoint, LOOK, or NOTIFY means no release. The change stays held, and a STOP record and a notice go to the change owner.
-- The release job re-runs the hard rules just before it releases, and refuses a decision past its expiry.
+- A failed read by the workflow or the gate role, a timeout, malformed Decision output, a label mass below the floor, an unreachable endpoint, LOOK, or NOTIFY means no release. The change stays held, and a STOP record and a notice go to the change owner.
+- An unknown policy in the CGU policy list is STOP, and a list that mixes classes takes the highest. The release job re-runs the hard rules just before it releases, and refuses a decision past its expiry.
 - Only the release job may enable a CGU. Hub RBAC and a validating admission policy, set to deny and to fail closed, guard `ClusterGroupUpgrade`, root `Policy`, and `PlacementBinding` objects. Each site gets its own CGU, which never waits on `blockingCRs` once enabled.
 - The gate covers changes TALM delivers. SMO or EMS changes are held only if the SMO or EMS asks the gate first, and you restrict other hub write paths with RBAC or name them as outside the gate.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | The rulebook throttles pending-change events with `once_within` grouped by CGU name and request id, so a repeated event starts one run and a resubmit after STOP starts a new one. [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) joins a duplicate request for the same capability and site to the open one |
+| One open investigation per target | One gated CGU per site, and the intake holds one lock per site, such as a Kubernetes `Lease`; a second request is STOP. The lock lasts until the CGU reports `UpgradeComplete`, times out, or fails, because TALM keeps working after `enable: true`, or until the approval or decision expires or STOP |
+| Approval expiry | Two clocks: the approval node in the workflow job template has a timeout you set, and a timed-out request is denied and takes the failure path to STOP; the decision also expires after the age the policy sets, and the release job refuses an older one |
+| Re-check before execution | Just before setting `enable: true`, the release job re-runs the reads and the hard rules on fresh state, not the label; any hold ends as no release and a new request |
+| Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record. A ServiceNow change request through the `servicenow.itsm` collection may mirror it; its approver and change number go into the audit record. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
 
 ### Components and what you build
 
@@ -179,25 +191,29 @@ REVIEW is 0.60 and the label mass is 0.98. A mass below the floor is no release;
 |---|---|---|---|
 | Topology Aware Lifecycle Manager | Deploy | Hub | Holds each change in a `ClusterGroupUpgrade` created with `enable: false`. You create one CGU per site and keep managed policies at `inform` |
 | Event-Driven Ansible in Red Hat Ansible Automation Platform | Deploy | Hub | Starts the site-check workflow per pending change. You add the `webhook` rulebook and require a client certificate or HMAC |
-| Job templates, or Automation Orchestrator, in Red Hat Ansible Automation Platform | Deploy | Hub | Run the site-check workflow and the action layer's gate role. You set every read to stop the branch on failure |
+| Job templates in Red Hat Ansible Automation Platform | Deploy | Hub | Run the gate role as the gate of record, the site-check workflow as the requester, the approval node with its timeout, and the release job |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Hub | Takes over the site-check workflow once its failure branch is built and tested to end in STOP. You set every read to stop the branch on failure |
+| Shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) server | Deploy | Hub or core | Takes the workflow's request outside the MCP gateway, holds the per-site lock and dedup, and starts the gate job |
 | Red Hat Advanced Cluster Management | Deploy | Hub | Brings site health, PTP state, and platform alerts to the hub. You add the alert forwarding and the `inform` policies |
 | Red Hat AI Inference (vLLM) | Deploy | Regional for the first build; far edge on the CPU image `vllm-cpu-rhel9` for the idea | Serves the Decision slot. You pin the revision |
 | Single-node OpenShift and an authenticated Route with mTLS and a token | Deploy | Cell-site server, far-edge option only | Hosts the Decision pod beside the vDU and lets only the hub's gate role reach it. You record the deviation and run the latency tests |
 | Model Registry in Red Hat OpenShift AI | Deploy | Core | Records the checkpoint revision, its licence chain, and its evaluation pass |
 | SMO or EMS, your choice | Deploy | Your choice | Holds RAN alarms and traffic, and asks the gate before its own changes where it can |
-| Site-check workflow: fixed reads, hard rules, and the State | Build | Hub | Submits the action request and never calls Decision. Owner: platform team |
+| Site-check workflow: fixed reads, hard rules, and an advisory State | Build | Hub | Submits the action request and never calls Decision. Owner: platform team |
+| Gate role reads: the same hub-side reads with its own read-only credentials, the hard rules, and the skip table | Build | Hub | Builds the State it sends to Decision; a failed read is STOP. Owner: platform team |
 | Release job template | Build | Your Ansible Automation Platform | The only writer: re-checks the rules, refuses expired decisions, and sets `enable: true`. Owner: operations engineer |
 | Hub RBAC and the validating admission policy | Build | Hub | Lets only the release job enable a CGU, and only the TALM controller set `enforce`. Owner: platform team |
 | RAN alarm and performance read on the SMO or EMS northbound | Build | Hub or regional | Gives the rules and the State the DU alarms and traffic. Owner: platform team |
 | Action layer lookups: change class from the policy list of the CGU, and decision expiry | Build | Action layer | Keep class and ceiling away from the requester. Owner: platform team |
 | Decision CPU build, INT8 first, then AWQ or GPTQ | Build | Your build pipeline, far-edge option only | Gives the CPU image a build it can load. Owner: model owner |
-| Change classes, ceilings, the rule set, and a gate set of recorded changes | Build | Policy repository | Decide what may be released and when. Owner: risk owner |
+| Change classes, including your "Non-restarting policy changes" list classified from vendor or Red Hat docs, with no default; ceilings, the rule set, approval timeout, decision expiry, throttle window, and a gate set of recorded changes | Build | Policy repository | Decide what may be released and when. Owner: risk owner |
 
 ## What you need
 
-- [ ] Models: the Decision slot from the family in [PB-01](../../../platform/intake-model-selection/README.md), pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
-- [ ] Write path: the workflow submits action requests with its own identity, a deviation from the agent tool in [PB-05](../../../platform/integration/README.md); the intake applies a deny-unless-allowed rule to that identity's capabilities, and only the release job template holds write credentials
+- [ ] Models: the Decision slot from [PB-01](../../../platform/intake-model-selection/README.md), pinned by revision with its licence chain
+- [ ] Placement: the shared regional Decision pool for the first build, as [PB-04](../../../platform/serving-routing-placement/README.md#shared-model-pools) sets out; the far-edge option serves its own model
+- [ ] Platform blueprints: see [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
+- [ ] Write path: the workflow submits action requests to `aap-action-intake` with its own identity, a deviation from the agent tool in [PB-05](../../../platform/integration/README.md); the intake applies a deny-unless-allowed rule to that identity's capabilities, and only the release job template holds write credentials
 - [ ] Prerequisites: for the far-edge option, a cell-site single-node OpenShift server with isolated cores the vDU does not use, as [Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu) sets out, and the CPU image of Red Hat AI Inference, `vllm-cpu-rhel9`
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states; the far-edge option runs it on the CPU image instead, which the card doesn't name, so pass the Decision CPU check first
 - [ ] Decision CPU check: start from the CPU settings the [vLLM Gemma 4 recipe](https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html) lists for the base Gemma 4 26B-A4B model, which warns against 4-bit builds of it; check the shipped W4A16 build on the CPU image, then a W8A8 build, then an AWQ or GPTQ build with LLM Compressor, and evaluate each on the same gates
@@ -238,6 +254,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Golden set | Recorded past changes with outcomes your SMEs confirmed, replayed on stateful mocks and scored with the PB-02 false-ACT method, because the card asks you to validate on your own human-labelled data | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit#limitations-and-responsible-use) |
 | Gate labels | A gate set of past changes your approvers labelled, weighted toward non-ACT cases, because the Decision slot turns label probabilities into decisions through thresholds you set | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
 | Tool contracts | A pinned contract for each read tool, including the PTP clock state and the update start control your change system exposes | [Using PTP hardware](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/advanced_networking/using-ptp-hardware); [Topology Aware Lifecycle Manager](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/edge_computing/cnf-talm-for-cluster-updates) |
+| Non-restarting policy changes | Your list of policy changes that restart neither the node nor the vDU, classified from vendor or Red Hat docs and confirmed in a lab rollout; anything else is `write_high` | [TALM for cluster updates](https://docs.okd.io/4.21/edge_computing/cnf-talm-for-cluster-upgrades.html) |
 | RAN alarm read | A read of RAN alarms and traffic on your SMO or EMS northbound, not O1; until it exists, every class is capped at REVIEW | [O-RAN O1 interface specification, ETSI TS 104 043](https://www.etsi.org/deliver/etsi_ts/104000_104099/104043/11.00.00_60/ts_104043v110000p.pdf) |
 | Hub read of site state | The hub-side read of PTP state and node health you choose, such as `inform` policies or forwarded metrics, tested from the hub | [RAN DU reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-ran-du-rds.html) |
 | Decision CPU build | The Decision CPU check: the shipped build on the CPU image, or your own CPU build, evaluated on the same gates | [vLLM CPU installation](https://docs.vllm.ai/en/latest/getting_started/installation/cpu/) |
@@ -245,15 +262,15 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 ## Governance
 
-Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class.
+Each action request passes the [decision gate](../../../architecture/decision-gate.md).
 
-| Action | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
-|---|---|---|---|
-| Read alerts, PTP state, RAN alarms, traffic, and the maintenance window, `read` | LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Tell the change owner the gate result, `notify`; the change stays held | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Let a low-risk change proceed, `write_low` | REVIEW from the recommend stage up, then ACT at the act stage within the Ceiling for low-risk writes, after the Canary window and once the RAN alarm read exists | The `approver` role while the outcome is REVIEW | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Release an OS or firmware upgrade, `write_high` | REVIEW only, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Hold a change | STOP, LOOK, or a rule hold; the change stays at `enable: false` | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Action | Decision call | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
+|---|---|---|---|---|
+| Read alerts, PTP state, RAN alarms, traffic, and the maintenance window, `read` | None: no gate request | LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Tell the change owner the gate result, `notify`; the change stays held | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Let a change on your "Non-restarting policy changes" list proceed, `write_low` | Runs from the recommend stage up | REVIEW from the recommend stage up, then ACT at the act stage within the Ceiling for low-risk writes, after the Canary window and once the RAN alarm read exists | The `approver` role while the outcome is REVIEW | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Release an OS or firmware upgrade, or any other policy change, `write_high` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | REVIEW only, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Hold a change | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) on a rule hold, an unknown policy, or a locked site | STOP, LOOK, or a rule hold; the change stays at `enable: false` | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
 |---|---|---|---|
@@ -263,7 +280,7 @@ Each action request passes the [decision gate](../../../architecture/decision-ga
 | Minimum ACT probability for the act stage | The lowest calibrated ACT probability at which the act stage may run a playbook alone | Risk owner, with SME review | Evaluation and acceptance calibration: fit on an operator gate set labelled by SMEs, and check calibration error |
 | Override rate ceiling | The share of human overrides that sends a use case back one stage | Business owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): count overrides per use case and action class in the trace |
 | Decision false-ACT budget | The highest false-ACT rate accepted on state-changing proposals | Risk owner | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md#false-act-method): use the false-ACT method, with a gate set large enough for the rule of three |
-| Ceiling for low-risk writes | The highest outcome for reversible changes such as a platform policy update | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): raise it only after a canary window with no false ACT label |
+| Ceiling for low-risk writes | The highest outcome for changes on your "Non-restarting policy changes" list | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): raise it only after a canary window with no false ACT label |
 | Ceiling for high-risk writes | The highest outcome for changes that are hard to reverse or affect many customers | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): keep it at REVIEW until the risk owner signs off on canary evidence |
 | Required approver role per action class | Which role approves REVIEW for each action class | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): check approval times and overrides per class in the trace |
 
@@ -329,12 +346,10 @@ Apply these settings in order. Every change class starts at the shadow stage, an
 
 ## Limitations
 
-- It never releases an OS or firmware upgrade without approval; every `write_high` request goes to REVIEW.
-- It acts alone only on low-risk change types, after the class earns the act stage and the RAN alarm read exists.
+- It acts alone only on changes on your "Non-restarting policy changes" list, after the class earns the act stage and the RAN alarm read exists.
 - It holds only changes TALM delivers, and SMO or EMS changes only where they ask the gate first.
 - The shipped W4A16 build is not on vLLM's CPU quantization list, so the far-edge option needs your own CPU build, evaluated on the same gates.
 - OTel quality claims cover English only, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit#limitations-and-responsible-use) states.
-- The AI Act class is your legal team's call, recorded in the [classification record](../../../platform/compliance-operating-model/README.md).
 
 ## Contribute
 
