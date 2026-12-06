@@ -9,13 +9,13 @@ table1_rows: [6, 7, 8, 9, 10]
 extension_rows: ["E7"]
 otel_slots: ["llm", "embedding", "reranker", "safety", "decision", "classification"]
 placement_tier: ["far-edge", "regional", "core"]
-one_liner: "Sizes, serves, routes, and places every OTel slot from the far edge to the core. Depends on a front door, the Decision slot for content routing, and a replica scheduler."
+one_liner: "Sizes, serves, routes, and places every OTel slot from the far edge to the core. Depends on a front door, your routing rules, and a replica scheduler."
 top_decisions:
   - "Pick a hardware class and precision for each slot"
-  - "Keep the front door, content routing, and replica scheduling separate"
+  - "Keep the front door, routing rules, and replica scheduling separate"
   - "Pick a serving option for each tier"
 agent_school: [104, 203]
-clarity_reviewed: "2026-11-18"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -26,12 +26,12 @@ clarity_reviewed: "2026-11-18"
 
 | Field | Value |
 |---|---|
-| One-liner | Sizes, serves, routes, and places every OTel slot from the far edge to the core. Depends on a front door, the Decision slot for content routing, and a replica scheduler. |
+| One-liner | Sizes, serves, routes, and places every OTel slot from the far edge to the core. Depends on a front door, your routing rules, and a replica scheduler. |
 | Question answered | Serving and placement: where and how does each slot run? |
 | Audience | Platform teams and architects |
 | OTel slots | All six slots, LLM, Embedding, Reranker, Safety, Decision, and Classification |
 | Placement tier | Far edge, regional, and core |
-| Top 3 decisions | Pick a hardware class and precision for each slot; keep the front door, content routing, and replica scheduling separate; pick a serving option for each tier |
+| Top 3 decisions | Pick a hardware class and precision for each slot; keep the front door, routing rules, and replica scheduling separate; pick a serving option for each tier |
 | Agent-school courses | 104 and 203 in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
 
 ## The operator question
@@ -44,10 +44,10 @@ Until you answer it, slots get sized by guesswork, and the gateway, the app, and
 | Decision | Options | Recommendation | Because |
 |---|---|---|---|
 | Pick a hardware class and precision for each slot | Full precision (bf16); FP8; W4A16 | bf16 for the large LLM at the core; FP8 for the large LLM at a regional site; W4A16 for the Decision slot | The 31B needs about 62.6 GB in bf16 ([model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT)), and the Decision model ships only as W4A16 ([model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit)) |
-| Keep the front door, content routing, and replica scheduling separate | One component does all three; three layers | Three layers: the front door decides access and tokens, the app calling the Decision slot picks the slot, and the replica scheduler picks the pod | The front door has no content-aware routing, and the replica scheduler works inside one model's pool ([OpenShift AI release notes](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/release_notes/new-features-and-enhancements_relnotes)) |
+| Keep the front door, routing rules, and replica scheduling separate | One component does all three; three layers | Three layers: the front door decides access and tokens, your app's routing rules pick the slot, and the replica scheduler picks the pod | The front door has no content-aware routing, and the replica scheduler works inside one model's pool ([OpenShift AI release notes](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/release_notes/new-features-and-enhancements_relnotes)) |
 | Pick a serving option for each tier | Replica scheduler; one KServe service per slot; one model per box | Replica scheduler for generative slots at the core; one KServe service per slot at a regional site; one model per box at the far edge | Each tier has different limits; see [Edge options and limits](#edge-options-and-limits) |
 | Set priority between interactive and batch traffic | One queue; priority bands | Priority bands, with interactive triage ahead of batch evaluation and data generation | Batch jobs on the same pool must never starve NOC traffic ([OpenShift AI release notes](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/release_notes/new-features-and-enhancements_relnotes)) |
-| Add a semantic router in front of the replica scheduler | Decision slot only; semantic router as well | Decision slot only; try a semantic router in a pilot, as agent-school 203 does | A semantic router's classifiers need telecom tuning, and the Decision slot already returns label probabilities you can threshold |
+| Add a semantic router in front of the replica scheduler | Routing rules only; semantic router as well | Routing rules only; try a semantic router in a pilot, as agent-school 203 does | A rule table on request type and tool set is auditable and needs no model, while a semantic router's classifiers need telecom tuning |
 
 ## Reference design
 
@@ -55,7 +55,8 @@ Until you answer it, slots get sized by guesswork, and the gateway, the app, and
 flowchart LR
     caller["Caller chooses the tier"] --> edge["Far-edge box: one model"]
     caller --> gateway["AI Gateway front door: access and token limits"]
-    gateway --> routing["Decision slot content routing: picks the slot"]
+    gateway --> app["Your app"]
+    app --> routing["Routing rules: request type and tool set pick the slot"]
     routing --> regional["Regional slots: Classification, Safety, small LLM, Embedding, Reranker"]
     routing --> scheduler["Replica scheduler: picks the pod"]
     scheduler --> core["Core pool: large LLM replicas"]
@@ -63,19 +64,34 @@ flowchart LR
 
 1. The caller picks the tier: a far-edge box, the regional site, or the core. None of the routing layers below makes this choice.
 2. The front door checks the caller's API key against a subscription, applies that team's token limit, and routes on the `model` field in the request body.
-3. The app asks the Decision slot about the request and reads its label probabilities. It compares them with your thresholds and picks the slot: a small LLM, the large LLM, the abstain path, or STOP.
+3. The app's routing rules pick the slot from the request type and the tools it needs: a small LLM, the large LLM, or the abstain path. The [routing rules](#routing-rules) table below sets them out.
 4. For a generative slot at the core, the replica scheduler picks the pod by prefix-cache hits, KV cache use, and queue depth, and serves interactive traffic before batch.
-5. The chosen slot answers. The app records the slot, the model revision, and the Decision probabilities with the request.
+5. The chosen slot answers. The app records the route, the slot, and the model revision with the request.
 
 ### Three routing layers
 
 | Layer | Decides | Signals | Product used |
 |---|---|---|---|
 | Front door | Who may call which model name, and how many tokens | API key mapped to a subscription, OIDC groups, the `model` field in the body, per-model token limits | Models-as-a-Service in Red Hat OpenShift AI (needs PostgreSQL) |
-| Content routing | Which slot handles the request: small LLM, large LLM, abstain path, or STOP | Decision label probabilities against your thresholds; an explicit caller override | Your app or agent runtime calling the OTel Decision slot |
+| Routing rules | Which slot: small LLM, 31B, abstain path | Request type, tool set, caller override | Your app's routing rules |
 | Replica scheduling | Which pod of the chosen model's pool serves it | Prefix-cache hits, KV cache use, queue depth; priority bands set in an `InferenceObjective`; a weighted canary for a new revision | Distributed Inference with llm-d in Red Hat OpenShift AI, for generative slots at the core |
 
 None of these layers picks the tier. llm-d schedules within one cluster, so the caller, or multi-cluster DNS policy, picks far edge, regional, or core, as the [placement tiers](../../architecture/placement.md) page sets out.
+
+### Routing rules
+
+| Request type | Tools needed | Route |
+|---|---|---|
+| Question answered from retrieved passages, one topic | None | Small LLM at the regional pool, answering from the context it is given |
+| Summary or explanation of evidence already gathered | None | Small LLM, or the 31B if the answer needs long context |
+| Anything that calls a tool: a read, a notification, or an action request | One or more | 31B at the core |
+| Cross-system reasoning, or more than one tool family | One or more | 31B |
+| Explicit caller override, such as "explain in depth" | Any | 31B |
+| Output that writes an action request | `submit_action_request` | 31B |
+
+The app owns the table, the trace records the route, and a small-LLM failure or timeout falls back to the 31B.
+The small LLM makes no tool calls until a tool-calling evaluation passes; agent loops with tools run on the 31B.
+The 31B card says the model alone doesn't guarantee correct or safe tool execution ([31B model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#tool-use-and-instruction-following)), so general tool-use training is not readiness to operate your telecom tools; the tool-calling suite in [PB-02 Evaluation and acceptance](../evaluation-acceptance/README.md) still gates it.
 
 ### Sizing by hardware class
 
@@ -101,6 +117,9 @@ Safety, Classification, and small LLM figures assume about 2 bytes per parameter
 
 ### Shared model pools
 
+One pool per slot per tier serves every use case below; size it for the sum of their traffic, and measure before you add replicas.
+Each use case names the pools it uses and how many model calls each request makes.
+
 <!-- generated:shared-pools start -->
 
 | Pool | Tier | Slot and build | Weights | Use cases |
@@ -116,6 +135,8 @@ Safety, Classification, and small LLM figures assume about 2 bytes per parameter
 | `core-classification` | Core | Classification 8.3B bf16 | about 17 GB in bf16, about 8.5 GB in FP8 | [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md) |
 
 <!-- generated:shared-pools end -->
+
+Far-edge models are not pooled: each far-edge box serves its own model for its own site.
 
 ### Edge options and limits
 
@@ -297,9 +318,9 @@ Each row names a use case where the option fits its traffic, and why.
 
 ### Worked example: alarm and root-cause triage
 
-Rising CRC errors and BFD flaps on router r2 open incident `inc-2041`, and `noc-triage-agent` starts triage at the regional site. That site runs single-node OpenShift with one large GPU and serves Classification for the root-cause label, Decision for the gate and content routing, Safety, a small LLM, and Embedding and Reranker for local retrieval.
+Rising CRC errors and BFD flaps on router r2 open incident `inc-2041`, and `noc-triage-agent` starts triage at the regional site. That site runs single-node OpenShift with one large GPU and serves Classification for the root-cause label, Safety, Decision for the gate, Embedding and Reranker for local retrieval, and a small LLM for summaries from the context it is given. The triage agent calls tools, so it runs on the 31B at the core, behind the replica scheduler.
 
-When the approver asks for a written explanation, the Decision slot routes the request to the 31B at the core, behind the replica scheduler. The front door gives the NOC triage team its own subscription and token limit, and the triage priority band ranks ahead of batch evaluation on the same pool. The [decision gate](../../architecture/decision-gate.md) page covers the gate itself.
+When the approver asks for a written explanation, the app sends it to the 31B as well. The front door gives the NOC triage team its own subscription and token limit, and the triage priority band ranks ahead of batch evaluation on the same pool. The [decision gate](../../architecture/decision-gate.md) page covers the gate itself.
 
 - Config artifact: serving runtime config for each slot with its key flags and pinned revision
 - Config artifact: front-door subscription and token limit for each team, such as the NOC triage team
@@ -340,7 +361,7 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 |---|---|---|---|
 | 1 | The 31B needs about 62.6 GB for bf16 weights; pin a revision because weights may change | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT) |
 | 2 | On MI350-class GPUs the 31B needs `VLLM_ROCM_USE_AITER=0`, and HTTP 200 alone does not show a correct deployment | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT) |
-| 3 | The Decision model ships as W4A16 at about 17 GB, targets vLLM 0.26 (CUDA) or 0.30 (ROCm), and its label probabilities serve as routing thresholds | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
+| 3 | The Decision model ships as W4A16 at about 17 GB, targets vLLM 0.26 (CUDA) or 0.30 (ROCm), and its label probabilities serve as confidence thresholds | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
 | 4 | An FP8 build of the base Gemma 4 31B is about 33 GB | model card | [gemma-4-31B-it-FP8-dynamic model card](https://huggingface.co/RedHatAI/gemma-4-31B-it-FP8-dynamic) |
 | 5 | The OTel rerankers are Qwen3 LLM fine-tunes with a one-label head | model card | [OTel-Reranker-4B model card](https://huggingface.co/farbodtavakkoli/OTel-Reranker-4B) |
 | 6 | Gemma 4 uses the `gemma4` tool parser, and image and audio inputs can be turned off | project documentation | [vLLM Gemma 4 recipe](https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html) |
@@ -390,7 +411,7 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 |---|---|---|---|---|
 | Size and place each slot | Platform team | Model owner | Business owner | Risk owner |
 | Set front-door subscriptions and token limits | Platform team | Business owner | Model owner | Risk owner |
-| Set Decision routing thresholds | Model owner | Business owner | Platform team | Risk owner |
+| Set gate thresholds | Model owner | Business owner | Platform team | Risk owner |
 | Roll out a new model revision | Platform team | Model owner | Business owner | Risk owner |
 | Roll back a slot | Platform team | Business owner | Model owner | Risk owner |
 
@@ -401,7 +422,7 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 | A slot returns malformed output while answering HTTP 200 | Medium | Apply the hardware prerequisites, and run the self-identification and fixed-prompt gates after every deploy |
 | KV cache runs out under load, and requests queue or fail | Medium | Size with KV headroom, cap context length per slot, and give triage a higher priority band than batch work |
 | A quantized build answers worse than full precision | Medium | Gate every quantized build on your acceptance suite before regional placement; keep the bf16 build at the core as the fallback |
-| One component takes on access, content routing, and replica scheduling | Medium | Keep the three layers in separate components with separate owners, as in the routing layers table |
+| One component takes on access, routing, and replica scheduling | Medium | Keep the three layers in separate components with separate owners, as in the routing layers table |
 | A far-edge box runs one model, so a second slot has nowhere to go | High | Plan one model per far-edge box, and use single-node OpenShift where a site needs several slots |
 
 ## Used by and next steps

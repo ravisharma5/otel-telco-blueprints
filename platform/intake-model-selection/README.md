@@ -14,7 +14,7 @@ top_decisions:
   - "Pin a commit revision for every checkpoint"
   - "Serve signed model images from your own registry"
 agent_school: [403]
-clarity_reviewed: "2026-11-11"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -147,7 +147,7 @@ legal_review: <reference>
 | Slot | Pick when | Licence family | Hardware class | Check |
 |---|---|---|---|---|
 | `llm` | The use case needs reasoning, tool calls, or explanations for human review | Apache-2.0 for the 31B; smaller LLMs follow their base | Single large GPU or Multi-GPU core node for the 31B; Small edge GPU for smaller LLMs | Self-identification smoke check and the tool-calling suite in [PB-02 Evaluation and acceptance](../evaluation-acceptance/README.md) |
-| `decision` | A step needs label probabilities for the gate or for content routing | Apache-2.0 | Small edge GPU, or Single large GPU for high concurrency | The engine prerequisite under Runtime requirements |
+| `decision` | A step needs label probabilities for the gate | Apache-2.0 | Small edge GPU, or Single large GPU for high concurrency | The engine prerequisite under Runtime requirements |
 | `safety` | Prompts and answers need screening for abstention | Gemma Terms of Use or Apache-2.0, by base | Small edge GPU | Abstention gate in PB-02 |
 | `classification` | A step needs one label from a closed set, such as a root cause | Apache-2.0 | Small edge GPU | The label set matches your incident taxonomy |
 | `embedding` | The use case retrieves from your documents | Apache-2.0, MIT, or Gemma Terms of Use, by base | CPU for small models; Small edge GPU otherwise | Changing the embedding model forces a full re-index |

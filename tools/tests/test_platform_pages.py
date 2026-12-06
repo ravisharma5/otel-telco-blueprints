@@ -242,9 +242,28 @@ def test_serving_three_routing_layers():
     table = table_with_header(SERVING, "Reference design", ["Layer", "Decides"])
     rows = table[1:]
     assert len(rows) == 3
-    for row, name in zip(rows, ("Front door", "Content routing", "Replica scheduling"), strict=True):
+    for row, name in zip(rows, ("Front door", "Routing rules", "Replica scheduling"), strict=True):
         assert name in row[0], row[0]
-    assert any("Decision" in cell for cell in rows[1])
+    assert any("routing rules" in cell.lower() for cell in rows[1][1:])
+    assert not any("decision" in cell.lower() for cell in rows[1])
+
+
+def test_serving_routing_rules_table():
+    table = table_with_header(SERVING, "Reference design", ["Request type", "Tools needed", "Route"])
+    assert len(table) - 1 >= 6
+    for row in table[1:]:
+        if row[1] not in ("None", "Any"):
+            assert "31B" in row[2] and "small" not in row[2].lower(), row
+    text = section_text(SERVING, "Reference design")
+    assert "makes no tool calls until a tool-calling evaluation passes" in text
+    assert "falls back to the 31B" in text
+
+
+def test_serving_shared_pools_prose():
+    text = section_text(SERVING, "Reference design")
+    assert "### Shared model pools" in text
+    assert "how many model calls each request makes" in text
+    assert "Far-edge models are not pooled" in text
 
 
 def test_serving_sizing_by_class():
