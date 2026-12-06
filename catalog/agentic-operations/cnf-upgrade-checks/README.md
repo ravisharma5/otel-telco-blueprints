@@ -29,7 +29,7 @@ placement_tier: ["regional", "core"]
 one_liner: "Checks live workload state before and after a CNF upgrade, and sends every upgrade through the Decision gate. Acts within policy only on low-risk change classes, once that stage is earned; minor and major upgrades always need approval. Depends on the Decision gate and automation-platform jobs."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [301, 401]
-clarity_reviewed: "2026-12-05"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "change"
   summary: "Before and after a vendor CNF upgrade, an agent reads live workload state, and a gate holds, runs, or rolls back the upgrade."
@@ -39,8 +39,8 @@ card:
   risk: "A false ACT lets a risky upgrade run, so each class earns ACT."
 placement:
   far-edge: {runs: [], note: "Not used: CNF upgrades run on cluster sites, not at the cell site."}
-  regional: {runs: ["decision", "safety", "classification", "embedding", "reranker"], note: "The gate labels, evidence checks, failure labels, and retrieval run here."}
-  core: {runs: ["llm-large"], note: "The agent plans checks, reads diffs, and writes change summaries here."}
+  regional: {runs: ["decision", "safety", "classification", "embedding", "reranker"], note: "The gate labels, the check job's evidence check, failure labels, and retrieval run here."}
+  core: {runs: ["llm-large"], note: "The agent plans checks and reads diffs and release notes here."}
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -61,8 +61,10 @@ flowchart TD
   PB["Vendor release or upgrade window"] --> AG["Upgrade agent"]
   AG -- "read tools" --> RD["Read workload state, release, CVEs, compliance, and drift"]
   RD --> AG
-  AG -- "submit an action request" --> CK["Scripted checks and evidence check"]
-  CK --> DG{"Decision gate: lower of the label and the policy ceiling"}
+  AG -- "submit an action request" --> CK["Check job: scripted checks, prerequisites, and Safety evidence check"]
+  CK -- "unmet prerequisite, abstain, or failed reference" --> ST["STOP and notify the change ticket"]
+  ST --> AU
+  CK -- "all pass" --> DG{"Decision gate: skip table, or the lower of the label and the policy ceiling"}
   DG -- "REVIEW" --> HA["Human approver"]
   HA -- "approve" --> UP["Run the upgrade job"]
   HA -- "reject" --> HOLD["Hold the upgrade"]
@@ -73,7 +75,10 @@ flowchart TD
   UP --> PC["Post-check job"]
   PC -- "passed" --> AU
   PC -- "failed" --> CL["Classify the failure"]
-  CL --> RL{"Rollback-or-escalate label"}
+  CL -- "write_low, rollback-safe" --> RL{"Rollback-or-escalate label"}
+  CL -- "upgrade or escalate-only class: by rule" --> RR{"Rollback-safe class?"}
+  RR -- "yes" --> RB
+  RR -- "no" --> HP
   RL -- "rollback, or weak label on a rollback-safe class" --> RB["Rollback job"]
   RL -- "escalate" --> HP["Hold in place for the approver"]
   RL -- "STOP" --> FZ["Freeze further upgrades of the workload"]
@@ -85,11 +90,11 @@ flowchart TD
 ```
 
 1. A vendor release or an open upgrade window triggers the agent, which runs checks and never runs a change itself.
-2. The agent plans the checks from the workload's capability manifest. It reads state through read-only MCP tools behind the MCP gateway, which denies each call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
-3. It retrieves the release notes, upgrade guide, MOP, and past outcomes with the Embedding and Reranker slots, and writes a change summary.
-4. It sends the upgrade as an action request with `submit_action_request`. The orchestrator, not the agent, then runs the scripted checks and the Safety call.
-5. The Decision slot gives the pre-upgrade label at the [decision gate](../../../architecture/decision-gate.md). The gate takes the lower of the label and the ceiling for the change class. REVIEW goes to the approver, and STOP holds the upgrade.
-6. A post-check job reads the same workload; on a failure, the Classification slot labels the failure, and then the Decision slot gives the rollback-or-escalate label.
+2. The agent plans the checks from the workload's capability manifest and reads state through read-only MCP tools behind the MCP gateway, which denies each call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
+3. It retrieves the release notes, upgrade guide, MOP, and past outcomes with the Embedding and Reranker slots.
+4. It sends the upgrade as an action request with `submit_action_request`. A check job, not the agent, then runs the scripted checks, its own prerequisite retrieval, and the Safety evidence check; an unmet prerequisite or an abstain is STOP plus a notification.
+5. Rules decide minor and major upgrades, with no Decision call, as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out. A `write_low` change gets the Decision label at the [decision gate](../../../architecture/decision-gate.md).
+6. A post-check job reads the same workload; on a failure, the Classification slot labels the failure, and then, for a `write_low` change on a rollback-safe class, the Decision slot gives the rollback-or-escalate label.
 7. Every path ends in the audit record and a ticket update.
 
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. Every change class starts at the shadow stage, and a confirmed false ACT drops the class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out.
@@ -108,7 +113,7 @@ Only low-risk change classes can earn ACT, and that stage targets Level 3. Major
 | Read pods, event reasons, operators, quotas, certificate expiry, and EndpointSlices from the cluster; never Secrets | `read` | The agent, from the shadow stage up |
 | Read GitOps sync status, drift, and health | `read` | The agent, from the shadow stage up |
 | Read job status and structured results, never job output, through the MCP Server for AAP in read-only mode | `read` | The agent; it can never launch a job |
-| Read and comment on tickets and alerts | `read`, and `notify` from the assist stage up | The agent |
+| Read tickets and alerts | `read` | The agent, from the shadow stage up |
 | `submit_action_request` to propose a configuration or compliance fix as a pull request | `write_low` | The agent; REVIEW from the recommend stage up; an action-layer job opens the pull request, and the reviewer's merge is the approval |
 | `submit_action_request` to run a patch, certificate rotation, or configuration change | `write_low` | The agent; its only write path |
 | `submit_action_request` to run a minor or major upgrade | `write_high`, always REVIEW | The agent; its only write path |
@@ -119,18 +124,18 @@ Risk classes follow the [decision gate schema](https://github.com/ravisharma5/ot
 
 | Change class | Risk class | Highest outcome | Approver | TM Forum target |
 |---|---|---|---|---|
-| Patch | `write_low` | ACT once the class earns the act stage and the gate takes the hold inputs; REVIEW until then | `approver` | Level 3 once the class earns the act stage |
-| Certificate rotation | `write_low` | ACT once the class earns the act stage and the gate takes the hold inputs; REVIEW until then | `approver` | Level 3 once the class earns the act stage |
-| Configuration change listed in Change types eligible for ACT | `write_low` | ACT once the class earns the act stage and the gate takes the hold inputs; REVIEW until then | `approver` | Level 3 once the class earns the act stage |
+| Patch | `write_low` | ACT once the class earns the act stage and the gate takes the hold rules; REVIEW until then | `approver` | Level 3 once the class earns the act stage |
+| Certificate rotation | `write_low` | ACT once the class earns the act stage and the gate takes the hold rules; REVIEW until then | `approver` | Level 3 once the class earns the act stage |
+| Configuration change listed in Change types eligible for ACT | `write_low` | ACT once the class earns the act stage and the gate takes the hold rules; REVIEW until then | `approver` | Level 3 once the class earns the act stage |
 | Other configuration change | `write_low` | REVIEW | `approver` | Level 2 |
 | Minor upgrade | `write_high` | REVIEW | `approver` | Level 2 |
 | Major upgrade | `write_high` | Always REVIEW | `approver` and the change board | Level 2 |
 
-The hold inputs are the unmet prerequisites and the Safety readout. Until the gate takes them in code, the policy file caps `write_low` at REVIEW.
+Until the gate takes the hold rules and the skip table in code, the policy file caps `write_low` at REVIEW.
 
 ### On a failed post-check
 
-The Classification slot labels the failure first, and the Decision slot then gives the rollback-or-escalate label.
+The Classification slot labels the failure first, and the Decision slot then gives the rollback-or-escalate label. It runs only for a rollback-safe `write_low` change.
 
 | Label or signal | What runs | Approval |
 |---|---|---|
@@ -147,7 +152,7 @@ Configure first, and train only on a measured gap, as [PB-03](../../../platform/
 
 | Mechanism | What you configure |
 |---|---|
-| Skills | Pre-upgrade check, post-upgrade verification, rollback decision, compliance explain-and-fix proposed as a pull request, YANG change review, and change summary |
+| Skills | Pre-upgrade check, post-upgrade verification, rollback decision, compliance explain-and-fix proposed as a pull request, and YANG change review |
 | Capability manifest | One per vendor workload: its checks, thresholds, order, and whether rollback is safe |
 | Corpora | Vendor release notes and upgrade guides, the MOP library, past upgrade outcomes, the compliance-rule catalog, YANG modules, and CVE advisories |
 | Gate policy | The change classes in the gate policy table |
@@ -158,20 +163,19 @@ Configure first, and train only on a measured gap, as [PB-03](../../../platform/
 
 | Slot | Checkpoint | Role | Placement |
 |---|---|---|---|
-| `llm` | OTel-2.0-LLM-31B-IT, pinned by revision | The agent: plans checks, reads diffs and release notes, and writes the change summary | Core |
-| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the pre-upgrade gate label and the rollback-or-escalate label, with label probabilities | Regional |
-| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Holds GO when the evidence does not show every prerequisite met | Regional |
+| `llm` | OTel-2.0-LLM-31B-IT, pinned by revision | The agent: plans checks and reads diffs and release notes; the approver sees only the register's template summary | Core |
+| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the pre-upgrade gate label and the rollback-or-escalate label for `write_low` changes, called by the gate job | Regional |
+| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Checks the evidence behind each request, called by the check job | Regional |
 | `classification` | OTel-LLM-8.3B-Classification with its head retrained on your failure taxonomy, pinned by revision | Labels post-check failures | Regional |
 | `embedding` | OTel-Embedding-600M or OTel-Embedding-8B, pinned by revision | Turns release notes, MOPs, and advisories into vectors | Regional |
 | `reranker` | OTel-Reranker-0.6B or OTel-Reranker-4B, pinned by revision | Puts the best passages first | Regional |
 
-Tool calling over your tool catalog is the reason to take OTel 2.5 through intake once its cards are published; until then the slots stay on the pinned 2.0 checkpoints.
 
 ### Worked example: a removed default in the release notes
 
-Minor upgrade `chg-4417` is planned for the IMS core CNF `ims-core-0212`. The scripted checks pass, and no certificate expires inside the upgrade window. But the release notes remove the default for the SIP T1 timer, and the configuration check reports that path missing.
+Minor upgrade `chg-4417` is planned for the IMS core CNF `ims-core-0212`. The other scripted checks pass, and no certificate expires inside the upgrade window, but the release notes remove the default for the SIP T1 timer.
 
-Safety does not answer NONE UNMET, so GO is held, and the label is STOP; as a `write_high` request it could reach REVIEW at most, per the [policy table](../../../architecture/decision-gate.md#policy-table). The approver has the timer set, then the agent re-runs the pre-check.
+The check job lists the timer as an unmet prerequisite, so the request is STOP, with no Safety or Decision call, and a notification lists it on the change ticket. Once the timer is set, the rerun passes, and as a `write_high` request it goes to REVIEW by rule, per the [policy table](../../../architecture/decision-gate.md#policy-table).
 
 ## Data path and build
 
@@ -180,28 +184,29 @@ Safety does not answer NONE UNMET, so GO is held, and the label is STOP; as a `w
 | Source | Format or standard | Collector or tool | Cadence |
 |---|---|---|---|
 | Trigger: a vendor release or an opened upgrade window | Webhook event | Event-Driven Ansible rulebook with a `webhook` source that checks a client certificate; its controller credential runs pre-check templates only | Per release or window |
-| Workload state: pods, events, deployments, stateful sets, disruption budgets, quotas, EndpointSlices, nodes, cluster operators, and OLM objects | Kubernetes API | Read-only Kubernetes MCP tool, on a service account that cannot read Secrets | Per tool call |
-| Certificate expiry | cert-manager `Certificate.status.notAfter`, or the certificate a service presents | Read-only certificate MCP tool | Per tool call |
-| GitOps state | Argo CD sync and health status | Read-only GitOps MCP tool for Red Hat OpenShift GitOps | Per tool call |
-| Configuration | Rendered configuration in Git, checked against the vendor's YANG modules | Read-only YANG check MCP tool that returns paths only | Per tool call |
+| Workload state: pods, events, deployments, stateful sets, disruption budgets, quotas, EndpointSlices, nodes, cluster operators, and OLM objects | Kubernetes API | [`k8s-cnf-ro`](../../../platform/integration/README.md#k8s-cnf-ro) shared MCP server, on a service account that cannot read Secrets | Per tool call |
+| Certificate expiry | cert-manager `Certificate.status.notAfter`, or the certificate a service presents | [`k8s-cnf-ro`](../../../platform/integration/README.md#k8s-cnf-ro) | Per tool call |
+| GitOps state | Argo CD sync and health status | [`gitops-ro`](../../../platform/integration/README.md#gitops-ro) shared MCP server for Red Hat OpenShift GitOps | Per tool call |
+| Configuration | Rendered configuration in Git, checked against the vendor's YANG modules | `check_config_paths` on the [`dryrun-sandbox`](../../../platform/integration/README.md#dryrun-sandbox) shared MCP server; returns paths only | Per tool call |
 | Best-practice results | Results of a staging run when the release arrives | Red Hat Best Practices Test Suite for Kubernetes on a staging cluster; the read tool reads stored results | Per release |
 | Release notes, upgrade guides, MOPs, and past outcomes | Vendor and operator documents | Vector store and retrieval service, your choice | At ingestion |
+| Job status and check results | Automation job records | [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake), through the MCP Server for AAP in read-only mode | Per tool call |
 
 Writes go through the CNF's lifecycle manager, such as an NFV orchestrator, or its Kubernetes delivery path; O1 software management covers physical units only.
 On GitOps CNFs the upgrade is a pull request and the rollback a revert. With TALM, the job enables a `ClusterGroupUpgrade` with empty cluster selectors, after pre-checking each intermediate version.
 
 ### Preparation
 
-- The orchestrator runs the scripted checks, such as nodes, operators, disruption budgets, certificate expiry, quotas, and the vendor's MOP checks, and builds `unmet_prerequisites` from them.
-- Retrieval keeps a few passages per check, and each check runs in its own round. [AutoRAG in OpenShift AI](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_with_autorag/index) is one option to choose chunking, embedding model, and reranker from your own questions.
+- A check job, not the agent, runs the scripted checks (nodes, operators, disruption budgets, certificate expiry, quotas, and the vendor's MOP checks) and its own prerequisite retrieval, then builds `unmet_prerequisites`.
 - Read tools return status and allow-listed spec fields only, and take versions from labels and image digests, never Helm release secrets.
-- Never reaches the model: secret data, configuration content, event `message` text, job output, and environment or inline Helm values.
+- Diagnostics stay as typed, allow-listed fields: container reasons such as `CrashLoopBackOff` and `OOMKilled`, event reasons such as `Unhealthy`, the probe type, and integer counts. Other values become `other`; event messages and probe output are dropped.
+- Never reaches the model: secret data, configuration content, job output, and environment or inline Helm values.
 
 ### Model call
 
-Steps 7 and 8 run only after a failed post-check.
+Each change makes one 31B call per tool round (four to eight), Embedding and Reranker calls per check, one Safety call, and a Decision call only for `write_low`. A failed post-check adds a Classification call and, for a rollback-safe `write_low` change, a rollback-or-escalate call.
 
-1. **Read state.** `llm`: `POST /v1/chat/completions`, with `messages`, `tools`, and `tool_choice`.
+1. **Read state.** `llm`: `POST /v1/chat/completions` with `tools`. The typed result returns with its call id and SHA-256 from the gateway.
 
     ```json
     {"model": "otel-llm", "tool_choice": "auto",
@@ -217,10 +222,10 @@ Steps 7 and 8 run only after a failed post-check.
     ```
 
     ```json
-    {"role": "tool", "tool_call_id": "call-2", "content": "{\"yang_valid\": true, \"missing\": [\"/sip/timers/t1\"]}"}
+    {"role": "tool", "tool_call_id": "call-2", "content": "{\"result\": \"invalid\", \"missing\": [\"/sip/timers/t1\"]}"}
     ```
 
-2. **Embed the query.** `embedding`: `POST /v1/embeddings`, with `model`, `input`, and `encoding_format`.
+2. **Embed the query.** `embedding`: `POST /v1/embeddings`.
 
     ```json
     {"model": "otel-embedding", "encoding_format": "float", "input": ["upgrade prerequisites required parameters removed defaults"]}
@@ -230,7 +235,7 @@ Steps 7 and 8 run only after a failed post-check.
     {"object": "list", "data": [{"index": 0, "embedding": [0.0172, -0.0391, 0.0088]}]}
     ```
 
-3. **Rerank the passages.** `reranker`: `POST /rerank`, with `model`, `query`, `documents`, and `top_n`.
+3. **Rerank the passages.** `reranker`: `POST /rerank`.
 
     ```json
     {"model": "otel-reranker", "query": "upgrade prerequisites required parameters removed defaults", "documents": ["Release notes: the default for the SIP T1 timer is removed; set it explicitly before upgrading", "MOP: drain traffic before upgrade"], "top_n": 2}
@@ -240,62 +245,64 @@ Steps 7 and 8 run only after a failed post-check.
     {"results": [{"index": 0, "relevance_score": 0.91}, {"index": 1, "relevance_score": 0.34}]}
     ```
 
-4. **Request the upgrade.** `llm`: the next turn returns a `submit_action_request` call.
+4. **Request the upgrade.** `llm`: the next turn returns a `submit_action_request` call that cites each result by call id and hash.
 
     ```json
     {"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,
       "tool_calls": [{"id": "call-7", "type": "function", "function": {"name": "submit_action_request",
-        "arguments": "{\"request_id\": \"req-4417-1\", \"correlation_id\": \"chg-4417\", \"capability\": \"cnf.minor_upgrade\", \"risk_class\": \"write_high\", \"proposed_step\": {\"parameters\": {\"namespace\": \"ims-core\", \"workload\": \"ims-core-0212\", \"delivery\": \"gitops\"}}, \"evidence_bundle\": {\"change\": \"chg-4417\", \"tool_results\": [\"call-2\", \"call-3\"]}, \"state_changing\": true, \"playbook_id\": \"pb-gitops-upgrade-pr\", \"advisory_label\": \"REVIEW\"}"}}]}}]}
+        "arguments": "{\"request_id\": \"req-4417-1\", \"correlation_id\": \"chg-4417\", \"capability\": \"cnf.minor_upgrade\", \"risk_class\": \"write_high\", \"proposed_step\": {\"parameters\": {\"namespace\": \"ims-core\", \"workload\": \"ims-core-0212\", \"delivery\": \"gitops\"}}, \"evidence_bundle\": {\"change\": \"chg-4417\", \"tool_results\": [{\"call_id\": \"call-2\", \"sha256\": \"6487200cc4f09e95732d48ceefb38730d771991f9631bfb0d801e24d1ef40119\"}, {\"call_id\": \"call-3\", \"sha256\": \"7de1b42a0ef731615db191bf288af5bdbe2ebaf5b18006a9e6de96fd72d18052\"}]}, \"state_changing\": true, \"playbook_id\": \"pb-gitops-upgrade-pr\", \"advisory_label\": \"REVIEW\"}"}}]}}]}
     ```
 
-5. **Check the prerequisites.** `safety`: `POST /v1/completions` from the orchestrator, with a card-format `prompt`. Any answer but exactly NONE UNMET holds GO, including the abstain sentence "I do not have enough information based on the provided context to answer your question."
+5. **Check the evidence.** `safety`: `POST /v1/completions` from the check job, for patch `req-4421-1`, a `write_low` change whose scripted checks passed.
 
     ```json
     {"model": "otel-safety", "max_tokens": 256, "temperature": 0,
-     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhich prerequisites from the release notes are not met by the current state of ims-core-0212 for change chg-4417? If all are met, answer exactly: NONE UNMET\n\nRetrieved Contexts\nCONTEXT 1\nRelease notes: the default for the SIP T1 timer is removed; set it explicitly before upgrading.\nCONTEXT 2\nConfiguration check for ims-core-0212: YANG valid; missing path /sip/timers/t1.\n\nAnswer:"}
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhich release-note prerequisites apply to chg-4421, and what does the current state show for each?\n\nRetrieved Contexts\nCONTEXT 1\nRelease notes for chg-4421: the patch replaces the sip container image, adds no parameters, and needs one allowed disruption in the workload's PodDisruptionBudget.\nCONTEXT 2\nPodDisruptionBudget for ims-core-0212 in ims-core: 1 disruption allowed.\nCONTEXT 3\nims-core-0212 in ims-core: 4 of 4 pods ready; operator ClusterServiceVersion phase Succeeded.\n\nAnswer:"}
     ```
 
     ```json
-    {"choices": [{"index": 0, "text": " The SIP T1 timer is not set, but the release notes require it to be set explicitly before upgrading.", "finish_reason": "stop"}]}
+    {"choices": [{"index": 0, "text": " The patch needs one allowed disruption; the PodDisruptionBudget for ims-core-0212 allows 1, and all 4 pods are ready.", "finish_reason": "stop"}]}
     ```
 
-6. **Get the gate label.** `decision`: `POST /v1/chat/completions` from the orchestrator, with `temperature` 0, `max_tokens` 1, `logprobs`, `top_logprobs`, `chat_template_kwargs`, and lettered [decision gate](../../../architecture/decision-gate.md) options.
+    No abstain here, so the evidence suffices; the text is discarded. Output starting "I do not have enough information based on the provided context to answer your question." would be STOP plus a notification.
+
+6. **Get the gate label.** `decision`: `POST /v1/chat/completions` from the gate job, with lettered [decision gate](../../../architecture/decision-gate.md) options; the State holds the check job's typed results.
 
     ```json
     {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
      "chat_template_kwargs": {"enable_thinking": false},
      "messages": [
       {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
-      {"role": "user", "content": "State:\n{\"evidence_bundle\":{\"change\":\"chg-4417\",\"safety\":\"unmet\",\"tool_results\":[\"call-2\",\"call-3\"],\"unmet_prerequisites\":[\"/sip/timers/t1\"]},\"proposed_step\":{\"parameters\":{\"delivery\":\"gitops\",\"namespace\":\"ims-core\",\"workload\":\"ims-core-0212\"},\"summary\":\"Minor upgrade of ims-core-0212 in ims-core\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+      {"role": "user", "content": "State:\n{\"check_results\":{\"csv_phase\":\"Succeeded\",\"delivery\":\"olm\",\"pdb_disruptions_allowed\":1,\"pods_ready\":\"4/4\",\"scripted_checks\":\"pass\"},\"evidence_bundle\":{\"change\":\"chg-4421\",\"tool_results\":[{\"call_id\":\"call-15\",\"sha256\":\"dafaf11e295689187d1c6e675ecf04ede09890bc3bb8d3833220f30c5f7f5fe5\"},{\"call_id\":\"call-16\",\"sha256\":\"34b2c9a60b87df42459102cb44c469317a09f6d6d0c22428f1b0f07799808776\"}]},\"proposed_step\":{\"capability\":\"cnf.patch\",\"parameters\":{\"delivery\":\"olm\",\"namespace\":\"ims-core\",\"workload\":\"ims-core-0212\"},\"risk_class\":\"write_low\",\"summary\":\"Patch ims-core-0212 in ims-core to the chg-4421 release\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
     ```
 
     ```json
-    {"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "E"},
-      "logprobs": {"content": [{"token": "E", "logprob": -0.3567,
-        "top_logprobs": [{"token": "E", "logprob": -0.3567}, {"token": "C", "logprob": -1.3863},
-                         {"token": "B", "logprob": -3.5066}, {"token": "A", "logprob": -4.6052}, {"token": "D", "logprob": -4.6052}]}]}}]}
+    {"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "D"},
+      "logprobs": {"content": [{"token": "D", "logprob": -0.3567,
+        "top_logprobs": [{"token": "D", "logprob": -0.3567}, {"token": "C", "logprob": -1.3863},
+                         {"token": "B", "logprob": -3.5066}, {"token": "A", "logprob": -4.6052}, {"token": "E", "logprob": -4.6052}]}]}}]}
     ```
 
-    STOP is 0.70 and the label mass is 1.00, so the upgrade is held.
+    ACT is 0.70 and the label mass is 1.00, but the interim `write_low` ceiling is REVIEW, so the approver signs off first.
 
-7. **Label the failure.** `classification`: `POST /classify`, with `model` and `input`, after a later post-check fails.
+7. **Label the failure.** `classification`: `POST /classify` on typed fields, after the patch's post-check fails.
 
     ```json
-    {"model": "otel-classification", "input": ["chg-4462 post-check: ims-core-0212 pods 2/4 ready; event reason Unhealthy (readiness) x12; quota ok; certificates valid"]}
+    {"model": "otel-classification", "input": ["chg-4421 post-check: ims-core-0212 pods 2/4 ready; container sip waiting reason CrashLoopBackOff, restartCount 4; event reason Unhealthy probe readiness count 12; quota ok; certificates valid"]}
     ```
 
     ```json
     {"object": "list", "data": [{"index": 0, "label": "configuration-mismatch", "probs": [0.64, 0.14, 0.09, 0.06, 0.04, 0.03], "num_classes": 6}]}
     ```
 
-8. **Roll back or escalate.** `decision`: the same call with three options, read by its own readout filter.
+8. **Roll back or escalate.** `decision`: the same call with three options and its own readout filter, because the patch is `write_low` and rollback-safe.
 
     ```json
     {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
      "chat_template_kwargs": {"enable_thinking": false},
      "messages": [
       {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
-      {"role": "user", "content": "State:\n{\"failure_class\":\"configuration-mismatch\",\"post_check\":{\"ready\":\"2/4\",\"probe\":\"failed\"},\"rollback\":{\"supported\":true,\"data_migration\":false}}\nQuestion: Should the failed upgrade be rolled back, escalated with the workload held in place, or stopped?\nOptions:\nA. Roll back\nB. Escalate\nC. STOP\nAnswer with the letter only."}]}
+      {"role": "user", "content": "State:\n{\"change\":{\"capability\":\"cnf.patch\",\"risk_class\":\"write_low\"},\"failure_class\":\"configuration-mismatch\",\"post_check\":{\"probe\":\"readiness\",\"ready\":\"2/4\",\"waiting_reason\":\"CrashLoopBackOff\"},\"rollback\":{\"data_migration\":false,\"supported\":true}}\nQuestion: Should the failed upgrade be rolled back, escalated with the workload held in place, or stopped?\nOptions:\nA. Roll back\nB. Escalate\nC. STOP\nAnswer with the letter only."}]}
     ```
 
     ```json
@@ -304,58 +311,73 @@ Steps 7 and 8 run only after a failed post-check.
         "top_logprobs": [{"token": "A", "logprob": -0.1625}, {"token": "B", "logprob": -2.0402}, {"token": "C", "logprob": -4.6052}]}]}}]}
     ```
 
-    Roll back is 0.85, so the paired rollback job opens a revert pull request.
+    Roll back is 0.85, so the paired rollback job runs under the patch's gate decision record.
 
 ### Output and destination
 
 | Output | Fields | Destination |
 |---|---|---|
-| Upgrade request, such as `req-4417-1` | Capability, risk class, delivery path, evidence references, and playbook id | The gate, through `submit_action_request`, then the approver and the upgrade job |
-| Hold inputs | `unmet_prerequisites` from the scripted checks, and the Safety readout | The gate, which lowers the ceiling to REVIEW on a hold |
+| Upgrade request, such as `req-4417-1` | Capability, risk class, delivery path, `tool_results` as call ids with SHA-256 hashes, and playbook id | The check job and the gate job, through `submit_action_request`, then the approver and the upgrade job |
+| Check job result | Scripted check results, `unmet_prerequisites`, evidence resolution, and the Safety outcome | The gate job; an unmet prerequisite, an unresolved record, or an abstain ends as STOP, and a notification job posts the list to the change ticket |
 | The upgrade write | A pull request, an install-plan approval, a `ClusterGroupUpgrade`, a Helm upgrade, or a lifecycle-manager call, per delivery path | The upgrade job, under the gate decision record |
-| Post-check result and rollback-or-escalate decision | Failure class, label probabilities, and outcome | The paired rollback or hold job, and the audit record |
+| Post-check result and rollback-or-escalate decision | Typed failure fields, failure class, label probabilities if Decision ran or the rule otherwise, and outcome | The paired rollback or hold job, and the audit record |
+| Gate decision record | Label probabilities if Decision ran, or the skip rule; policy ceiling, outcome, approver or merge commit, and any ITSM approver and change number | The audit record |
 
 ### Safety valves
 
-- GO needs all scripted checks to pass, an empty `unmet_prerequisites`, and exactly NONE UNMET from Safety, so an injected passage cannot clear the hold alone. A held request gets REVIEW at most.
+- GO needs passing scripted checks, an empty `unmet_prerequisites`, and no abstain from the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check). Anything else, or an unresolved evidence record, is STOP with no Decision call, and a notification lists what is missing on the change ticket.
 - Before the upgrade, malformed Decision output, a low label mass, or an unreachable label source is STOP.
 - On GitOps CNFs the post-check waits for Synced and Healthy on the merge commit, and a sync blocked by a window escalates. In a deny window, the rollback job turns on its manual-sync override, syncs the revert, and always restores it.
-- Release notes and events are untrusted, so the evidence bundle holds tool-result references, and the summary comes from a register template.
+- Release notes and events are untrusted, so the evidence bundle holds hashed tool-result references, and the summary comes from a register template.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | The rulebook throttles pre-check starts with `once_within` grouped by workload and release, so a burst of release or window events starts one run. [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) joins a duplicate request on the same capability and workload to the open one |
+| One open investigation per target | The intake holds one lock per CNF workload, such as a Kubernetes `Lease`: one open change per workload, and a second request is STOP. The lock lasts until the post-check passes, the approval expires, or STOP; a paired rollback runs under it, and after an escalation it stays until the approver closes it |
+| Approval expiry | REVIEW waits at an approval node in the workflow job template, with a timeout you set; a timed-out request is denied and takes the failure path to STOP and an audit record. On GitOps CNFs a bot closes a forward pull request older than the approval expiry, with the same STOP |
+| Re-check before execution | On GitOps CNFs, a merge queue runs the scripted pre-checks against live state as a required status check at merge time. On the other paths, just before the install plan approval, the `ClusterGroupUpgrade`, the Helm upgrade, or the lifecycle manager call, the upgrade job re-runs them and re-reads the version and image digests, and stops on any difference |
+| Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record; on GitOps CNFs it is the reviewer's merge, which the record keeps with its commit. A ServiceNow change request through the `servicenow.itsm` collection may mirror it; its approver and change number go into the audit record. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
 
 ### Components and what you build
 
 | Part | Type | Runs on | What it does |
 |---|---|---|---|
 | Event-Driven Ansible in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Starts a pre-check run per release or window, never a change. You add the rulebook and limit its credential to pre-check templates |
-| Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record, the check step, the upgrade, the post-check, the rollback, and the audit. Only they hold write credentials |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure path is tested. You set the Decision step to stop the branch on failure |
+| Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record: the check job, the skip table, a Decision call where the table allows, the approval node, upgrade, post-check, rollback, and audit. Only they hold write credentials |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure branch is built and tested to end in STOP. You set the Decision step to stop the branch on failure |
 | MCP Server for Red Hat Ansible Automation Platform, in read-only mode | Deploy | Your Ansible Automation Platform | Lets the agent read job status and structured results. You allow only its job-status tools for the agent's role |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional or core cluster | Authorizes each tool call. You add an `AuthPolicy` per tool and reject calls without the tool header |
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional | Serves Embedding, Reranker, Classification, and Safety, one service per slot, and Decision on a vLLM version its card names. You pin each revision |
 | Distributed Inference with llm-d in Red Hat OpenShift AI | Deploy | Core pool | Serves the 31B agent. You pin the revision |
 | NeMo Guardrails and Model Registry in Red Hat OpenShift AI | Deploy | Your choice; core for the registry | Screen input and tool responses, and record each checkpoint revision and its evaluation pass |
-| Red Hat OpenShift and Red Hat OpenShift GitOps | Deploy | CNF clusters | Run the CNF and deliver its configuration. You set branch protection, a retry policy, and a deny window scoped to the CNF |
+| Red Hat OpenShift and Red Hat OpenShift GitOps | Deploy | CNF clusters | Run the CNF and deliver its configuration. You set branch protection, code owners, a retry policy, and a deny window scoped to the CNF |
+| Merge queue and pull-request close job on your Git server | Deploy | Your Git server | Re-runs the pre-check job as a required status check at merge time, and closes forward pull requests older than the approval expiry |
 | Software gateway, inventory, CVE scanning, and vector store, your choice | Deploy | Your choice; regional for the vector store | Hold releases, CVEs, and the retrieval corpus |
-| Read-only MCP servers for Kubernetes state, certificates, GitOps, OLM, registry and CVE, stored best-practice results, and YANG checks | Build | Your choice | Return capped, allow-listed results with no secret data. Owner: platform team |
-| Upgrade, post-check, and rollback jobs per delivery path, and the check step that builds `unmet_prerequisites` | Build | Your Ansible Automation Platform | Make the only writes and run the checks for the orchestrator. Owner: operations engineer |
-| Gate code: register lookup, hold inputs, and the rollback-or-escalate readout filter | Build | The gate | Takes the class from the register and lowers the ceiling on a hold. Owner: platform team |
+| Shared MCP servers [`k8s-cnf-ro`](../../../platform/integration/README.md#k8s-cnf-ro), [`gitops-ro`](../../../platform/integration/README.md#gitops-ro), [`dryrun-sandbox`](../../../platform/integration/README.md#dryrun-sandbox), and [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) | Deploy | Your choice; the intake at the core | Return capped, typed results with no secret data, event messages, or configuration values; the intake takes `submit_action_request`, holds the lock and dedup, and starts the check and gate jobs. You set the allow-lists and caps |
+| Page-specific read tools: software gateway or OCI registry, package, image, and CVE inventory, and stored best-practice and compliance results | Build | Your choice | Return capped, schema-checked results. Owner: platform team |
+| Evidence store keyed by tool call id | Build | Core | The MCP gateway writes each tool result with its call id, the change id, and the SHA-256; the check job reads it for the Safety check, as the [action layer](../../../platform/action-layer/README.md#evidence-for-the-gate-side-safety-check) sets out. The agent never writes it |
+| Check job: scripted checks, prerequisite retrieval, evidence resolution, the Safety card prompt and abstain readout, and the notification job | Build | Your Ansible Automation Platform, inside the gate workflow | Builds `unmet_prerequisites` without the agent; any failure path ends in STOP plus a notification. Owner: platform team |
+| Upgrade, post-check, and rollback jobs per delivery path | Build | Your Ansible Automation Platform | Make the only writes. Owner: operations engineer |
+| Gate code: register lookup, hold rules, skip table, and the rollback-or-escalate readout filter | Build | The gate | Takes the class from the register, stops on a hard rule, and calls Decision only for `write_low`. Owner: platform team |
 | Capability register: capability, risk class, playbook, approver, rollback-safe flag, and freeze flag | Build | Policy repository | Gives the gate the class and freezes a workload after STOP. Owner: risk owner |
 | Failure taxonomy, labelled past failures, and the retrained Classification head | Build | Your training cluster | Label post-check failures with your classes. Owner: SME |
 | Capability manifests, skills, the corpus with usage rights, the gate set, and policy ceilings | Build | Policy and knowledge repositories | Decide what to check and what the gate allows. Owner: risk owner |
 
 ## What you need
 
-- [ ] Models: the six slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
+- [ ] Models: the six slots in the slots table, from [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain
+- [ ] Placement: shared regional pools for the five regional slots and the core 31B pool, as [PB-04](../../../platform/serving-routing-placement/README.md#shared-model-pools) sets out
+- [ ] Platform blueprints: see [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
 - [ ] Write path: `submit_action_request` is the agent's only write tool, and only job templates in Red Hat Ansible Automation Platform hold write credentials
 - [ ] Gate endpoint: require a token on the gate endpoint, because the Decision card's recipe starts a server with no authentication
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
 - [ ] Playbooks: each upgrade job paired with a post-check job and a rollback job, tested on a stateful mock
 - [ ] Agent identity: a workload identity bound to the read roles and `submit_action_request` only, as PB-08 sets out
-- [ ] Data: recorded past upgrades with their outcomes, and a gate set weighted toward non-ACT cases
 - [ ] Traces: tool calls, gate decisions, approvals, post-check results, and rollbacks, as PB-09 sets out
 
-Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Safety gets its own pinned revision and no tool-calling flags, and the reranker is called on `/rerank` only. The `gemma4` parser waits on a tool-call smoke test.
+Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Safety gets its own pinned revision and no tool-calling flags, and the reranker is called on `/rerank` only. The `gemma4` parser needs the tool-call smoke test first.
 
 ```text
 # LLM 31B (pin the revision; text-only; tool calling)
@@ -419,19 +441,19 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 ## Governance
 
-Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class.
+Each action request passes the [decision gate](../../../architecture/decision-gate.md).
 
-| Action | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
-|---|---|---|---|
-| Read tools, `read` | LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Ticket or alert note, `notify` | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Propose a fix as a pull request, `write_low` | REVIEW from the recommend stage up | The reviewer's merge is the approval, written to the audit record | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Run a patch, certificate rotation, or listed configuration change, `write_low` | REVIEW from the recommend stage up, then ACT at the act stage within the Ceiling for low-risk writes, after the Canary window and once the gate takes the hold inputs; REVIEW only on GitOps-managed CNFs | The `approver` role while the outcome is REVIEW | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Run a minor or major upgrade, `write_high` | REVIEW only, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Run the paired rollback job after a failed post-check (rollback label, or a weak label on a rollback-safe class) | Covered by the upgrade's gate outcome; no new gate call | None beyond the upgrade's approval | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Hold a failed workload in place (escalate) | REVIEW from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Freeze further upgrades of a workload and hold it in place for the `approver` | STOP; a STOP that arrives while a rollback job is already running never cancels it | A person clears the freeze | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Hold an upgrade | STOP or LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Action | Decision call | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
+|---|---|---|---|---|
+| Read tools, `read` | None: no gate request | LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Ticket or alert note, `notify` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose a fix as a pull request, `write_low` | Runs from the recommend stage up | REVIEW from the recommend stage up | The reviewer's merge is the approval, written to the audit record | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Run a patch, certificate rotation, or listed configuration change, `write_low` | Runs from the recommend stage up | REVIEW from the recommend stage up, then ACT at the act stage within the Ceiling for low-risk writes, after the Canary window and once the gate takes the hold rules; REVIEW only on GitOps-managed CNFs | The `approver` role while the outcome is REVIEW | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Run a minor or major upgrade, `write_high` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | REVIEW only, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Run the paired rollback job after a failed post-check (rollback label, or a weak label on a rollback-safe class) | Rollback-or-escalate call only for a rollback-safe `write_low` change; otherwise by rule | Covered by the upgrade's gate outcome; no new gate call | None beyond the upgrade's approval | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Hold a failed workload in place (escalate) | As for the rollback | REVIEW from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Freeze further upgrades of a workload and hold it in place for the `approver` | As for the rollback | STOP; a STOP that arrives while a rollback job is already running never cancels it | A person clears the freeze | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Hold an upgrade: unmet prerequisite, Safety abstain, unresolved record, lock, or freeze | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
 |---|---|---|---|
@@ -491,7 +513,7 @@ Apply these settings in order.
 2. Deploy the slots with the flags from What you need, run the tool-call smoke test, and connect the read tools behind the gateway.
 3. Load the capability register, with every minor and major upgrade as `write_high`, and the Governance parameters, with every class at the shadow stage.
 4. Run PB-02 operator offline acceptance on replayed past upgrades with stateful mocks, trajectory checks, and the false-ACT method, then promote through the PB-06 stage register.
-5. Swap: take OTel 2.5 through intake when its model cards are published, and re-run the ladder in paired runs on identical items against the Non-inferiority margin.
+5. Swap: take OTel 2.5 through intake for its tool calling once its model cards are published, and re-run the ladder in paired runs on identical items against the Non-inferiority margin.
 
 | Check | PB-02 gate or parameter |
 |---|---|
@@ -508,8 +530,4 @@ Apply these settings in order.
 
 ## Limitations
 
-- It never runs a minor or major upgrade without approval; every `write_high` request goes to REVIEW.
-- It acts alone only on low-risk classes, after they earn the act stage and the gate takes the hold inputs.
 - The 2.0 baseline is yours to record; the 31B card says closed-loop work hasn't been evaluated.
-- The shipped Classification classes come from the synthetic TeleLogs dataset, so retrain the head on your failure taxonomy first.
-- The AI Act class is your legal team's call, recorded in the [classification record](../../../platform/compliance-operating-model/README.md).

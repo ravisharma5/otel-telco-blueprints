@@ -252,7 +252,7 @@ def test_cnf_harness():
     cells = {r[0]: r[1] for r in rows}
     for skill in (
         "pre-upgrade check", "post-upgrade verification", "rollback decision",
-        "compliance explain-and-fix", "YANG change review", "change summary",
+        "compliance explain-and-fix", "YANG change review",
     ):
         assert skill.lower() in cells["Skills"].lower(), skill
     for corpus in ("release notes", "MOP", "past upgrade outcomes", "compliance-rule catalog", "YANG modules", "CVE advisories"):
@@ -305,12 +305,13 @@ def test_cnf_rollback_design():
     flat_body = _flat(body(page()))
     assert flat_body.count(NARROWING) == 1
     assert PB07_LINK in flat_body
-    gov = governance_rows()[1:]
+    header, *gov = governance_rows()
+    out = header.index("Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP)")
     assert any("paired rollback job" in r[0] for r in gov)
     hold = [r for r in gov if r[0].startswith("Hold a failed workload in place")]
-    assert len(hold) == 1 and "REVIEW from the recommend stage up" in hold[0][1], hold
+    assert len(hold) == 1 and "REVIEW from the recommend stage up" in hold[0][out], hold
     freeze = [r for r in gov if r[0].startswith("Freeze further upgrades")]
-    assert len(freeze) == 1 and freeze[0][1].startswith("STOP"), freeze
+    assert len(freeze) == 1 and freeze[0][out].startswith("STOP"), freeze
 
 
 def test_cnf_rollback_order_text_matches_diagram():
