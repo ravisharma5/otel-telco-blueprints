@@ -116,12 +116,10 @@
         "request_id",
         "correlation_id",
         "decided_at",
-        "model_label",
-        "label_probabilities",
+        "decision_call",
         "policy_ceiling",
         "outcome",
         "policy_version",
-        "model_revision",
         "required_approver"
       ],
       "properties": {
@@ -131,6 +129,15 @@
         "request_id": { "$ref": "#/$defs/id" },
         "correlation_id": { "$ref": "#/$defs/id" },
         "decided_at": { "$ref": "#/$defs/timestamp" },
+        "decision_call": {
+          "enum": ["ran", "skipped"],
+          "description": "Whether the gate called the Decision model. A rule decides some requests without it, for example a write_high class capped at REVIEW; then the decision carries skip_rule and no model output."
+        },
+        "skip_rule": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The rule that decided the outcome without a Decision call, such as \"write_high capped at REVIEW\"."
+        },
         "model_label": {
           "$ref": "#/$defs/label",
           "description": "The label the gate model chose."
@@ -182,20 +189,37 @@
           "then": { "properties": { "outcome": { "const": "STOP" } } }
         },
         {
-          "if": { "properties": { "model_label": { "const": "LOOK" } } },
+          "if": { "properties": { "model_label": { "const": "LOOK" } }, "required": ["model_label"] },
           "then": { "properties": { "outcome": { "enum": ["LOOK", "STOP"] } } }
         },
         {
-          "if": { "properties": { "model_label": { "const": "NOTIFY" } } },
+          "if": { "properties": { "model_label": { "const": "NOTIFY" } }, "required": ["model_label"] },
           "then": { "properties": { "outcome": { "enum": ["LOOK", "NOTIFY", "STOP"] } } }
         },
         {
-          "if": { "properties": { "model_label": { "const": "REVIEW" } } },
+          "if": { "properties": { "model_label": { "const": "REVIEW" } }, "required": ["model_label"] },
           "then": { "properties": { "outcome": { "enum": ["LOOK", "NOTIFY", "REVIEW", "STOP"] } } }
         },
         {
-          "if": { "properties": { "model_label": { "const": "STOP" } } },
+          "if": { "properties": { "model_label": { "const": "STOP" } }, "required": ["model_label"] },
           "then": { "properties": { "outcome": { "const": "STOP" } } }
+        },
+        {
+          "if": { "properties": { "decision_call": { "const": "ran" } }, "required": ["decision_call"] },
+          "then": { "required": ["model_label", "label_probabilities", "model_revision"] }
+        },
+        {
+          "if": { "properties": { "decision_call": { "const": "skipped" } }, "required": ["decision_call"] },
+          "then": {
+            "required": ["skip_rule"],
+            "not": {
+              "anyOf": [
+                { "required": ["model_label"] },
+                { "required": ["label_probabilities"] },
+                { "required": ["model_revision"] }
+              ]
+            }
+          }
         }
       ]
     }

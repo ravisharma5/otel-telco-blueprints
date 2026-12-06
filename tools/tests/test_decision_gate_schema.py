@@ -3,12 +3,19 @@
 Valid payloads must pass. Each invalid payload breaks exactly one rule and
 must fail. Thresholds are operator-set and referenced by policy version, so
 the schema carries no `default` keyword and no threshold fields.
+
+A gate decision records whether the Decision model ran. When a rule decides
+the outcome without it (`decision_call: skipped`), the decision names the rule
+in `skip_rule` and carries no model label, probabilities, or revision. Every
+gate decision example on the architecture, platform, and catalog pages must
+validate against the schema.
 """
 
 from __future__ import annotations
 
 import json
 import pathlib
+import re
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -60,8 +67,8 @@ def _keys(node):
 
 
 def test_fixture_counts():
-    assert len(VALID) == 4
-    assert len(INVALID) == 10
+    assert len(VALID) == 5
+    assert len(INVALID) == 14
 
 
 def test_schema_is_valid_draft_2020_12(schema):
@@ -89,9 +96,13 @@ EXPECTED_FAILURE = {
     "extra-key.json": ((), "additionalProperties", None),
     "id-trailing-newline.json": (("decision_id",), "not", None),
     "impossible-timestamp.json": (("decided_at",), "pattern", None),
+    "missing-decision-call.json": ((), "required", None),
     "missing-probability.json": (("label_probabilities",), "required", None),
+    "ran-without-model-label.json": ((), "required", "decision_call"),
     "request-without-evidence.json": (("evidence_bundle", "observed"), "minItems", None),
     "review-without-approver.json": (("required_approver",), "type", "outcome"),
+    "skipped-with-model-label.json": ((), "not", "decision_call"),
+    "skipped-without-skip-rule.json": ((), "required", "decision_call"),
     "unknown-label.json": (("model_label",), "enum", None),
     "unknown-risk-class.json": (("risk_class",), "enum", None),
 }
@@ -134,7 +145,7 @@ def test_no_threshold_fields(schema):
 
 
 def test_probabilities_sum_to_one():
-    decisions = [d for d in map(_load, VALID) if d["kind"] == "gate_decision"]
+    decisions = [d for d in map(_load, VALID) if d["kind"] == "gate_decision" and d["decision_call"] == "ran"]
     assert decisions
     for d in decisions:
         assert abs(sum(d["label_probabilities"].values()) - 1) <= 0.01, d["decision_id"]
@@ -250,3 +261,88 @@ def test_policy_cannot_raise_look_to_act(gate_validator):
 def test_review_rejects_blank_approver(gate_validator, approver):
     base = _load(GATE_FIXTURES / "valid" / "gate-decision-review.json")
     assert not gate_validator.is_valid({**base, "required_approver": approver}), repr(approver)
+
+
+# ---------- decision_call: ran or skipped ----------
+
+MODEL_FIELDS = ("model_label", "label_probabilities", "model_revision")
+
+
+def _skipped():
+    return _load(GATE_FIXTURES / "valid" / "gate-decision-skipped.json")
+
+
+def test_schema_records_decision_call(schema):
+    gate = schema["$defs"]["gate_decision"]
+    assert gate["properties"]["decision_call"]["enum"] == ["ran", "skipped"]
+    assert "decision_call" in gate["required"]
+    assert not set(MODEL_FIELDS) & set(gate["required"])
+
+
+def test_skipped_branch_forbids_model_fields(schema):
+    branch = next(
+        rule["then"]
+        for rule in schema["$defs"]["gate_decision"]["allOf"]
+        if rule["if"]["properties"].get("decision_call", {}).get("const") == "skipped"
+    )
+    assert branch["required"] == ["skip_rule"]
+    assert [next(iter(r["required"])) for r in branch["not"]["anyOf"]] == list(MODEL_FIELDS)
+
+
+def test_skipped_decision_validates_without_model_fields(gate_validator):
+    payload = _skipped()
+    assert not set(MODEL_FIELDS) & set(payload)
+    assert gate_validator.is_valid(payload)
+
+
+@pytest.mark.parametrize("field", MODEL_FIELDS)
+def test_skipped_decision_rejects_each_model_field(gate_validator, field):
+    review = _load(GATE_FIXTURES / "valid" / "gate-decision-review.json")
+    assert not gate_validator.is_valid({**_skipped(), field: review[field]}), field
+
+
+@pytest.mark.parametrize("field", MODEL_FIELDS)
+def test_ran_decision_requires_each_model_field(gate_validator, field):
+    review = _load(GATE_FIXTURES / "valid" / "gate-decision-review.json")
+    assert not gate_validator.is_valid({k: v for k, v in review.items() if k != field}), field
+
+
+def test_skipped_decision_keeps_the_ceiling_rules(gate_validator):
+    """A rule-decided outcome still never exceeds the policy ceiling."""
+    assert not gate_validator.is_valid({**_skipped(), "outcome": "ACT"})
+    assert gate_validator.is_valid({**_skipped(), "outcome": "STOP", "required_approver": None})
+
+
+# ---------- every gate decision example on the pages ----------
+
+JSON_FENCE = re.compile(r"^[ \t]*```json[ \t]*\n(.*?)^[ \t]*```[ \t]*$", re.M | re.S)
+GATE_DECISION_KIND = re.compile(r'"kind"\s*:\s*"gate_decision"')
+
+
+def _page_gate_decisions() -> list[tuple[str, str]]:
+    pages = sorted(
+        [*(REPO_ROOT / "architecture").glob("*.md"), *(REPO_ROOT / "platform").glob("*/README.md"),
+         *(REPO_ROOT / "catalog").glob("**/README.md")]
+    )
+    return [
+        (str(p.relative_to(REPO_ROOT)), fence)
+        for p in pages
+        for fence in JSON_FENCE.findall(p.read_text(encoding="utf-8"))
+        if GATE_DECISION_KIND.search(fence)
+    ]
+
+
+def test_gate_decision_fences_found():
+    assert "architecture/decision-gate.md" in {page for page, _ in PAGE_GATE_DECISIONS}
+
+
+PAGE_GATE_DECISIONS = _page_gate_decisions()
+
+
+@pytest.mark.parametrize(
+    "page, fence", PAGE_GATE_DECISIONS, ids=[f"{page}#{i}" for i, (page, _) in enumerate(PAGE_GATE_DECISIONS, 1)]
+)
+def test_gate_decision_fences_validate(gate_validator, page, fence):
+    payload = json.loads(fence)
+    errors = [e.message for e in gate_validator.iter_errors(payload)]
+    assert errors == [], (page, errors)
