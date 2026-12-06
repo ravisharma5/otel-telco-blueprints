@@ -274,9 +274,6 @@ options:
       - use_case: UC-KNOW-03
         roles: [safety, llm-small]
         reason: FP8 builds of Safety and the small LLM leave room for Embedding and Reranker on the same regional GPU.
-      - use_case: UC-SW-02
-        roles: [safety]
-        reason: An FP8 build of Safety makes room for it beside retrieval and the Decision slot that labels each review.
       - use_case: UC-OPS-02
         roles: [classification, safety]
         reason: FP8 builds of Classification and Safety leave room for Embedding and Reranker on the same regional GPU, next to the trace store.
@@ -304,18 +301,9 @@ options:
       - use_case: UC-AGOPS-02
         roles: [safety, llm-small]
         reason: FP8 builds of Safety and the small LLM make room for them beside the Decision slot that routes each question.
-      - use_case: UC-SEC-01
-        roles: [classification, safety]
-        reason: FP8 builds of Classification and Safety make room for them beside the Decision slot that labels each containment proposal.
       - use_case: UC-CARE-02
         roles: [safety, llm-small]
         reason: FP8 builds of Safety and the small LLM make room for them beside retrieval and the Decision slot that labels each remote fix.
-      - use_case: UC-BIZ-01
-        roles: [safety, llm-small]
-        reason: FP8 builds of Safety and the small LLM make room for them beside the Decision slot that labels each retention offer.
-      - use_case: UC-BIZ-02
-        roles: [safety, llm-small]
-        reason: FP8 builds of Safety and the small LLM make room for them beside the Decision slot that labels each hold or escalation.
     related: []
     excluded_slots: [decision]
 

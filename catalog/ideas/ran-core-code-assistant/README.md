@@ -2,7 +2,7 @@
 id: "UC-SW-01"
 type: "use-case"
 title: "RAN and core code assistant"
-doc_status: done
+doc_status: draft
 domain: "network-software"
 flagship: false
 depth: "entry"
@@ -24,7 +24,7 @@ platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-
 clarity_reviewed: "2026-11-17"
 agent_school: []
 card:
-  goal: "software"
+  goal: "answer"
   summary: "Answers questions about your RAN and core code, citing files and 3GPP clauses, or says what it searched without an answer."
   outcome: "Engineers find where a protocol procedure lives in the code without tracing it by hand."
   audience: "RAN and core software engineers and code reviewers"
@@ -34,6 +34,11 @@ placement:
   far-edge: {runs: [], note: "Not used: code questions don't need to run at the cell site."}
   regional: {runs: ["embedding", "reranker", "safety"], note: "The code index, passage order, and the Safety check run here."}
   core: {runs: ["llm-large"], note: "The large LLM answers code questions from the retrieved files."}
+idea:
+  why: "Most operators buy RAN and core software from vendors, and the OTel training data holds no source code, so few teams would gain from it."
+  promote:
+    - "Operators who build RAN or core software in-house"
+    - "A code-navigation evaluation on your own repositories"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -156,3 +161,18 @@ _Stub: this catalog entry has no deploy steps yet._
 - Public benchmarks cover open codebases and specifications, not your repositories.
 - It doesn't run, build, or test code; your pipelines keep doing that.
 - The quality claims cover English only, so questions in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** Most operators buy RAN and core software from vendors, and the OTel training data holds no source code, so few teams would gain from it.
+
+**What would promote it:**
+
+- [ ] Operators who build RAN or core software in-house
+- [ ] A code-navigation evaluation on your own repositories
+
+<!-- generated:idea end -->

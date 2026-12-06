@@ -34,13 +34,6 @@ Some problems are numeric or high-volume, so a classic method should come first.
 | [UC-KNOW-01](standards-knowledge/grounded-knowledge-assistant/README.md) | Grounded knowledge assistant | Full recipe | Telecom standards Q&A over documents you hold rights to; Grounded RAG assistants; Standards and change-request summaries |
 | [UC-KNOW-03](standards-knowledge/oss-bss-architecture-guidance/README.md) | OSS and BSS architecture guidance | Catalog entry |  |
 
-## Network software
-
-| Recipe | Topic | Depth | Also covers |
-|---|---|---|---|
-| [UC-SW-01](network-software/ran-core-code-assistant/README.md) | RAN and core code assistant | Catalog entry |  |
-| [UC-SW-02](network-software/network-automation-review/README.md) | Network automation review | Catalog entry |  |
-
 ## Network operations
 
 | Recipe | Topic | Depth | Also covers |
@@ -51,7 +44,7 @@ Some problems are numeric or high-volume, so a classic method should come first.
 | [UC-OPS-04](network-operations/ran-rf-health-checks/README.md) | RAN and RF health checks | Catalog entry | KPI root-cause reasoning |
 | [UC-OPS-05](network-operations/ran-energy-saving/README.md) | RAN energy saving | Full recipe |  |
 | [UC-OPS-06](network-operations/slice-sla-assurance/README.md) | Slice SLA assurance | Full recipe |  |
-| [UC-OPS-07](network-operations/mop-validation/README.md) | MOP validation | Full recipe |  |
+| [UC-OPS-07](network-operations/mop-validation/README.md) | MOP validation | Full recipe | Network automation review |
 | [UC-OPS-08](network-operations/transport-ip-diagnostics/README.md) | Transport and IP diagnostics | Catalog entry |  |
 | [UC-OPS-09](network-operations/cross-domain-oss-correlation/README.md) | Cross-domain OSS correlation | Catalog entry |  |
 
@@ -67,8 +60,6 @@ Some problems are numeric or high-volume, so a classic method should come first.
 
 | Recipe | Topic | Depth | Also covers |
 |---|---|---|---|
-| [UC-BIZ-01](business-assurance/churn-risk-explanation/README.md) | Churn risk explanation | Catalog entry |  |
-| [UC-BIZ-02](business-assurance/revenue-assurance-triage/README.md) | Revenue assurance triage | Catalog entry |  |
 | [UC-CARE-01](business-assurance/camara-care-diagnostics/README.md) | CAMARA customer-care diagnostics | Full recipe | Customer care diagnostics |
 | [UC-CARE-02](business-assurance/broadband-digital-troubleshooting/README.md) | Broadband digital troubleshooting | Catalog entry |  |
 
@@ -76,7 +67,6 @@ Some problems are numeric or high-volume, so a classic method should come first.
 
 | Recipe | Topic | Depth | Also covers |
 |---|---|---|---|
-| [UC-SEC-01](security/security-triage/README.md) | Security alert triage | Catalog entry | Signalling attack classification |
 | [UC-SEC-03](security/software-onboarding-cve-review/README.md) | Software onboarding and CVE review | Catalog entry |  |
 
 <!-- generated:catalog-by-domain end -->
@@ -94,8 +84,6 @@ These recipes use [the Intake and model selection page](../platform/intake-model
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -109,10 +97,7 @@ These recipes use [the Intake and model selection page](../platform/intake-model
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-02 Evaluation and acceptance
 
@@ -121,8 +106,6 @@ These recipes use [the Evaluation and acceptance page](../platform/evaluation-ac
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -136,10 +119,7 @@ These recipes use [the Evaluation and acceptance page](../platform/evaluation-ac
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-03 Adaptation
 
@@ -148,8 +128,6 @@ These recipes use [the Adaptation page](../platform/adaptation/README.md):
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -163,10 +141,7 @@ These recipes use [the Adaptation page](../platform/adaptation/README.md):
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-04 Serving, routing, and placement
 
@@ -175,8 +150,6 @@ These recipes use [the Serving, routing, and placement page](../platform/serving
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -190,10 +163,7 @@ These recipes use [the Serving, routing, and placement page](../platform/serving
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-05 Integration
 
@@ -202,8 +172,6 @@ These recipes use [the Integration page](../platform/integration/README.md):
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -217,10 +185,7 @@ These recipes use [the Integration page](../platform/integration/README.md):
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-06 Safety and autonomy gating
 
@@ -229,8 +194,6 @@ These recipes use [the Safety and autonomy gating page](../platform/safety-auton
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -244,10 +207,7 @@ These recipes use [the Safety and autonomy gating page](../platform/safety-auton
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-07 Action layer
 
@@ -255,7 +215,6 @@ These recipes use [the Action layer page](../platform/action-layer/README.md):
 
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-OPS-01 Adaptation ladder on alarm and root-cause triage](network-operations/alarm-triage-adaptation/README.md)
 - [UC-OPS-03 Core network root-cause analysis](network-operations/core-network-rca/README.md)
@@ -265,7 +224,6 @@ These recipes use [the Action layer page](../platform/action-layer/README.md):
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-08 Security, identity, and sandbox
 
@@ -274,8 +232,6 @@ These recipes use [the Security, identity, and sandbox page](../platform/securit
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -289,10 +245,7 @@ These recipes use [the Security, identity, and sandbox page](../platform/securit
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 ### PB-09 Quality operations and observability
 
@@ -310,7 +263,6 @@ These recipes use [the Quality operations and observability page](../platform/qu
 - [UC-OPS-06 Slice SLA assurance](network-operations/slice-sla-assurance/README.md)
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 
 ### PB-10 Compliance, sovereignty, and operating model
 
@@ -318,8 +270,6 @@ These recipes use [the Compliance, sovereignty, and operating model page](../pla
 
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -337,8 +287,6 @@ These recipes use [the Bring your own data and policies page](../platform/bring-
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
 - [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
-- [UC-BIZ-01 Churn risk explanation](business-assurance/churn-risk-explanation/README.md)
-- [UC-BIZ-02 Revenue assurance triage](business-assurance/revenue-assurance-triage/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
@@ -352,9 +300,6 @@ These recipes use [the Bring your own data and policies page](../platform/bring-
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
-- [UC-SEC-01 Security alert triage](security/security-triage/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
-- [UC-SW-01 RAN and core code assistant](network-software/ran-core-code-assistant/README.md)
-- [UC-SW-02 Network automation review](network-software/network-automation-review/README.md)
 
 <!-- generated:catalog-by-platform end -->

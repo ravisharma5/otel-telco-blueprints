@@ -2,7 +2,7 @@
 id: "UC-BIZ-01"
 type: "use-case"
 title: "Churn risk explanation"
-doc_status: done
+doc_status: draft
 domain: "business-assurance"
 flagship: false
 depth: "entry"
@@ -36,6 +36,11 @@ placement:
   far-edge: {runs: [], note: "Not used: customer records stay in central systems."}
   regional: {runs: ["safety", "decision", "llm-small"], note: "The Safety check, the gate label, and routine explanations run here."}
   core: {runs: ["llm-large"], note: "The large LLM drafts explanations and offers for complex cases."}
+idea:
+  why: "It explains scores from your own churn model, a task a general LLM already handles; telecom-standards training adds little here."
+  promote:
+    - "A measured gain over a general LLM on your retention cases"
+    - "Data protection officer review of the profiling questions"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -163,3 +168,18 @@ _Stub: this catalog entry has no deploy steps yet._
 - It draws no legal conclusion on profiling; your data protection officer and legal team do.
 - The Decision label probabilities count as uncalibrated until you calibrate them on your own cases.
 - The quality claims cover English only, so explanations in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** It explains scores from your own churn model, a task a general LLM already handles; telecom-standards training adds little here.
+
+**What would promote it:**
+
+- [ ] A measured gain over a general LLM on your retention cases
+- [ ] Data protection officer review of the profiling questions
+
+<!-- generated:idea end -->

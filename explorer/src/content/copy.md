@@ -124,11 +124,6 @@ home:
           title: Secure the network
         notes:
           body: Find threats and weak points sooner, and keep a person in charge of every response that touches the network.
-      software:
-        headings:
-          title: Speed up network software
-        notes:
-          body: Help engineers write, review, and test network code and configuration faster, with checks before anything ships.
       customers:
         headings:
           title: Help customers and protect revenue

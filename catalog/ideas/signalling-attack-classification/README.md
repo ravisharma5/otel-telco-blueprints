@@ -35,11 +35,10 @@ placement:
   regional: {runs: ["classification", "safety"], note: "The attack label and the Safety check run here, close to the signalling records."}
   core: {runs: ["llm-large"], note: "The large LLM writes each explanation."}
 idea:
-  why: "The Classification head knows only TeleLogs root causes, no public labelled signalling-attack set exists to retrain it, and security alert triage already covers the flow."
+  why: "The Classification head knows only TeleLogs root causes, and no public labelled signalling-attack set exists to retrain it."
   promote:
     - "A labelled signalling-attack set with usage rights"
     - "A measured Classification head on that set"
-  merged_into: "UC-SEC-01"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -166,13 +165,11 @@ _Stub: this catalog entry has no deploy steps yet._
 
 > **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
 
-**Why it's an idea.** The Classification head knows only TeleLogs root causes, no public labelled signalling-attack set exists to retrain it, and security alert triage already covers the flow.
+**Why it's an idea.** The Classification head knows only TeleLogs root causes, and no public labelled signalling-attack set exists to retrain it.
 
 **What would promote it:**
 
 - [ ] A labelled signalling-attack set with usage rights
 - [ ] A measured Classification head on that set
-
-Its scope now sits in [UC-SEC-01 Security alert triage](../../security/security-triage/README.md).
 
 <!-- generated:idea end -->

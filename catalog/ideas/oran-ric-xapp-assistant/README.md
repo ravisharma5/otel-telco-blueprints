@@ -24,7 +24,7 @@ platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-
 clarity_reviewed: "2026-11-20"
 agent_school: []
 card:
-  goal: "software"
+  goal: "answer"
   summary: "Answers xApp development questions from O-RAN specifications and your RIC code, with citations, or says what it searched."
   outcome: "xApp developers find the E2AP message or framework call they need without searching specifications by hand."
   audience: "xApp developers and RAN software engineers working on a near-real-time RIC"

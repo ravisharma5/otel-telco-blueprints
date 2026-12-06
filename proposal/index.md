@@ -104,13 +104,6 @@ A full recipe adds a worked example and deploy steps. A catalog entry fits on on
 | [UC-KNOW-01](../catalog/standards-knowledge/grounded-knowledge-assistant/README.md) | Grounded knowledge assistant | Full recipe | Answers standards and runbook questions from your own documents with citations, or says it can't answer and shows what it searched. |
 | [UC-KNOW-03](../catalog/standards-knowledge/oss-bss-architecture-guidance/README.md) | OSS and BSS architecture guidance | Catalog entry | Answers OSS and BSS architecture questions from TM Forum material and your own designs, with citations, or says it can't answer. |
 
-### Network software
-
-| Use case | Title | Depth | Summary |
-|---|---|---|---|
-| [UC-SW-01](../catalog/network-software/ran-core-code-assistant/README.md) | RAN and core code assistant | Catalog entry | Answers questions about your RAN and core code, citing files and 3GPP clauses, or says what it searched without an answer. |
-| [UC-SW-02](../catalog/network-software/network-automation-review/README.md) | Network automation review | Catalog entry | Reviews proposed network automation changes against schema checks, dry runs, and your standards, then recommends approval to the change approver. |
-
 ### Network operations
 
 | Use case | Title | Depth | Summary |
@@ -137,8 +130,6 @@ A full recipe adds a worked example and deploy steps. A catalog entry fits on on
 
 | Use case | Title | Depth | Summary |
 |---|---|---|---|
-| [UC-BIZ-01](../catalog/business-assurance/churn-risk-explanation/README.md) | Churn risk explanation | Catalog entry | Explains why your own churn model scores a customer as at risk, and drafts a retention offer for an approver to accept. |
-| [UC-BIZ-02](../catalog/business-assurance/revenue-assurance-triage/README.md) | Revenue assurance triage | Catalog entry | Explains each case your own fraud or revenue assurance model flags, and proposes a hold or an escalation for an approver to accept. |
 | [UC-CARE-01](../catalog/business-assurance/camara-care-diagnostics/README.md) | CAMARA customer-care diagnostics | Full recipe | Suggests answers to care agents on no-service calls, using device status read through CAMARA APIs with the customer's consent. |
 | [UC-CARE-02](../catalog/business-assurance/broadband-digital-troubleshooting/README.md) | Broadband digital troubleshooting | Catalog entry | Reads home gateway and Wi-Fi diagnostics with the customer's consent, and suggests the next troubleshooting step to the care agent. |
 
@@ -146,14 +137,13 @@ A full recipe adds a worked example and deploy steps. A catalog entry fits on on
 
 | Use case | Title | Depth | Summary |
 |---|---|---|---|
-| [UC-SEC-01](../catalog/security/security-triage/README.md) | Security alert triage | Catalog entry | Labels and summarises alerts from your own security detectors, then proposes containment for an approver to accept or reject. |
 | [UC-SEC-03](../catalog/security/software-onboarding-cve-review/README.md) | Software onboarding and CVE review | Catalog entry | Drafts a cited permit-to-build summary for each vendor release from scans, rule results, and the CVE delta, then recommends a decision. |
 
 <!-- generated:catalog end -->
 
 <!-- generated:ideas start -->
 
-Seven more use cases are open for contribution as [exploration ideas](../catalog/ideas/index.md).
+12 more use cases are open for contribution as [exploration ideas](../catalog/ideas/index.md).
 
 <!-- generated:ideas end -->
 
@@ -191,8 +181,6 @@ Counted from each page's Sources table on 2026-11-20. Each number is how many So
 | [UC-AGOPS-01](../catalog/agentic-operations/closed-loop-incident-handling/README.md) Governed closed-loop incident handling | Full recipe | 6 | 3 | 4 | 0 | 7 | Decision false-ACT budget; Decision minimum ACT probability; Decision REVIEW band; Decision calibration error ceiling; Minimum share of no-write scenarios; Non-inferiority margin; Shadow agreement floor; Canary window; Override rate ceiling; Ceiling for read requests; Ceiling for notify requests; Ceiling for low-risk writes; Ceiling for high-risk writes; Required approver role per action class; Label-mass floor | Retrain the Classification head. You bring: Your fault or alert taxonomy, A golden set your experts label, Gate labels from your approvers, A contract for each tool |
 | [UC-AGOPS-02](../catalog/agentic-operations/router-core-read-only-ops/README.md) Read-only router and 5G core operations | Catalog entry | 5 | 0 | 0 | 0 | 8 | Decision routing threshold; Non-inferiority margin; LLM groundedness floor; Safety abstain-recall floor; Tool error rate threshold; Trace live retention period | No model change: skills and tool contracts. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool |
 | [UC-AGOPS-05](../catalog/agentic-operations/cnf-upgrade-checks/README.md) CNF upgrade pre- and post-checks | Full recipe | 8 | 0 | 2 | 0 | 9 | Change types eligible for ACT; Shadow agreement floor; Canary window; Minimum ACT probability for the act stage; Override rate ceiling; Decision false-ACT budget; Ceiling for low-risk writes; Ceiling for high-risk writes; Required approver role per action class; Label-mass floor; Non-inferiority margin | Retrain the head; LoRA only if a gap remains. You bring: Your fault or alert taxonomy, A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
-| [UC-BIZ-01](../catalog/business-assurance/churn-risk-explanation/README.md) Churn risk explanation | Catalog entry | 5 | 0 | 0 | 0 | 3 | LLM groundedness floor; Safety abstain-recall floor; Decision false-ACT budget; Ceiling for high-risk writes; Required approver role per action class; Trace archive retention period | No model change: skills and tool contracts. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool |
-| [UC-BIZ-02](../catalog/business-assurance/revenue-assurance-triage/README.md) Revenue assurance triage | Catalog entry | 6 | 0 | 0 | 0 | 1 | LLM groundedness floor; Decision false-ACT budget; Ceiling for low-risk writes; Ceiling for high-risk writes; Required approver role per action class; Trace archive retention period | No model change: skills and tool contracts. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool |
 | [UC-CARE-01](../catalog/business-assurance/camara-care-diagnostics/README.md) CAMARA customer-care diagnostics | Full recipe | 2 | 1 | 1 | 0 | 9 | Safety abstain-recall floor; Safety false-abstention ceiling; LLM groundedness floor; Embedding and Reranker recall-at-k floor; Decision routing threshold; Ceiling for read requests; Ceiling for notify requests; Ceiling for low-risk writes; Required approver role per action class; Override rate ceiling; Trace archive retention period | No model change: retrieval and skills. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
 | [UC-CARE-02](../catalog/business-assurance/broadband-digital-troubleshooting/README.md) Broadband digital troubleshooting | Catalog entry | 6 | 0 | 0 | 0 | 2 | Embedding and Reranker recall-at-k floor; Safety abstain-recall floor; Decision false-ACT budget; Ceiling for low-risk writes; Required approver role per action class; Trace archive retention period | No model change: retrieval and skills. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
 | [UC-KNOW-01](../catalog/standards-knowledge/grounded-knowledge-assistant/README.md) Grounded knowledge assistant | Full recipe | 8 | 0 | 2 | 1 | 1 | LLM groundedness floor; LLM citation-correctness floor; Embedding and Reranker recall-at-k floor; Safety abstain-recall floor; Safety false-abstention ceiling; Non-inferiority margin; Decision routing threshold; Groundedness drift band; Abstention rate drift band | No model change: retrieval only. You bring: A golden set your experts label, Gate labels from your approvers, Your domain corpus |
@@ -206,10 +194,7 @@ Counted from each page's Sources table on 2026-11-20. Each number is how many So
 | [UC-OPS-07](../catalog/network-operations/mop-validation/README.md) MOP validation | Full recipe | 4 | 1 | 0 | 0 | 6 | MOP defect recall floor; LLM groundedness floor; Non-inferiority margin; Safety abstain-recall floor; Embedding and Reranker recall-at-k floor; Decision false-ACT budget; Ceiling for notify requests; Ceiling for high-risk writes; Required approver role per action class | No model change: retrieval and skills. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
 | [UC-OPS-08](../catalog/network-operations/transport-ip-diagnostics/README.md) Transport and IP diagnostics | Catalog entry | 5 | 0 | 0 | 0 | 3 | Embedding and Reranker recall-at-k floor; LLM groundedness floor; Safety abstain-recall floor; Decision false-ACT budget; Ceiling for notify requests; Ceiling for low-risk writes | No model change: retrieval and skills. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
 | [UC-OPS-09](../catalog/network-operations/cross-domain-oss-correlation/README.md) Cross-domain OSS correlation | Catalog entry | 4 | 0 | 0 | 0 | 3 | Classification per-class recall floor; Classification other-or-abstain recall floor; Embedding and Reranker recall-at-k floor; Decision false-ACT budget; Ceiling for notify requests; Ceiling for low-risk writes | Retrain the Classification head. You bring: Your fault or alert taxonomy, A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
-| [UC-SEC-01](../catalog/security/security-triage/README.md) Security alert triage | Catalog entry | 5 | 0 | 0 | 0 | 3 | Classification per-class recall floor; Classification other-or-abstain recall floor; Safety abstain-recall floor; LLM groundedness floor; Decision false-ACT budget; Required approver role per action class | Retrain the Classification head. You bring: Your fault or alert taxonomy, A golden set your experts label, Gate labels from your approvers, A contract for each tool |
 | [UC-SEC-03](../catalog/security/software-onboarding-cve-review/README.md) Software onboarding and CVE review | Catalog entry | 5 | 0 | 2 | 0 | 3 | Safety abstain-recall floor; LLM groundedness floor; Open-finding severity that blocks a recommendation | No model change: retrieval and skills. You bring: A golden set your experts label, A contract for each tool, Your domain corpus |
-| [UC-SW-01](../catalog/network-software/ran-core-code-assistant/README.md) RAN and core code assistant | Catalog entry | 4 | 1 | 0 | 0 | 3 | LLM groundedness floor; LLM citation-correctness floor; Embedding and Reranker recall-at-k floor; Safety abstain-recall floor; Safety false-abstention ceiling | No model change: retrieval only. You bring: A golden set your experts label, Your domain corpus |
-| [UC-SW-02](../catalog/network-software/network-automation-review/README.md) Network automation review | Catalog entry | 5 | 0 | 0 | 0 | 4 | Decision false-ACT budget; Decision REVIEW band; Ceiling for notify requests; Ceiling for high-risk writes; Required approver role per action class; Safety abstain-recall floor | No model change: retrieval only. You bring: A golden set your experts label, Gate labels from your approvers, Your domain corpus |
 
 <!-- generated:evidence-summary end -->
 <!-- vale Google.Colons = YES -->

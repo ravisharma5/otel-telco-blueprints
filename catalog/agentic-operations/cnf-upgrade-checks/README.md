@@ -501,7 +501,7 @@ Apply these settings in order.
 
 - Agent-school: 301 adds an approval gate to a closed loop, and 401 governs skills and capability manifests, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Reference implementation: the gate pattern this recipe reuses runs end to end in the [closed-loop offline quickstart](https://github.com/ravisharma5/otel-telco-blueprints-impl/tree/main/closed-loop-incident-handling), which replays incidents, not upgrades
-- Related: the [network automation review](../../network-software/network-automation-review/README.md) entry reviews automation changes, and the [Software onboarding and CVE review](../../security/software-onboarding-cve-review/README.md) entry drafts the permit first
+- Related: the [MOP validation](../../network-operations/mop-validation/README.md) recipe reviews automation changes, and the [Software onboarding and CVE review](../../security/software-onboarding-cve-review/README.md) entry drafts the permit first
 
 ## Limitations
 

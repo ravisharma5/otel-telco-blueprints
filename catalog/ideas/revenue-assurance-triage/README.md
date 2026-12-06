@@ -2,7 +2,7 @@
 id: "UC-BIZ-02"
 type: "use-case"
 title: "Revenue assurance triage"
-doc_status: done
+doc_status: draft
 domain: "business-assurance"
 flagship: false
 depth: "entry"
@@ -36,6 +36,11 @@ placement:
   far-edge: {runs: [], note: "Not used: billing records stay in central systems."}
   regional: {runs: ["safety", "decision", "llm-small"], note: "The Safety check, the gate label, and routine case notes run here."}
   core: {runs: ["llm-large"], note: "The large LLM explains complex cases and drafts each proposal."}
+idea:
+  why: "It explains cases your own detection model flags, a task a general LLM already handles; telecom-standards training adds little here."
+  promote:
+    - "A measured gain over a general LLM on your flagged cases"
+    - "A billing data path that masks customer data"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -166,3 +171,18 @@ _Stub: this catalog entry has no deploy steps yet._
 - It draws no conclusion that a customer committed fraud; analysts and your legal team do.
 - The Decision label probabilities count as uncalibrated until you calibrate them on your own cases.
 - The quality claims cover English only, so explanations in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** It explains cases your own detection model flags, a task a general LLM already handles; telecom-standards training adds little here.
+
+**What would promote it:**
+
+- [ ] A measured gain over a general LLM on your flagged cases
+- [ ] A billing data path that masks customer data
+
+<!-- generated:idea end -->

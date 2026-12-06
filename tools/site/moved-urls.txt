@@ -18,3 +18,13 @@ recipes/research/mobility-failure-analysis/ recipes/ideas/mobility-failure-analy
 use-cases/mobility-failure-analysis/ recipes/ideas/mobility-failure-analysis/
 recipes/research/kpi-rca-reasoning/ recipes/ideas/kpi-rca-reasoning/
 use-cases/kpi-rca-reasoning/ recipes/ideas/kpi-rca-reasoning/
+recipes/network-software/network-automation-review/ recipes/ideas/network-automation-review/
+use-cases/network-automation-review/ recipes/ideas/network-automation-review/
+recipes/network-software/ran-core-code-assistant/ recipes/ideas/ran-core-code-assistant/
+use-cases/ran-core-code-assistant/ recipes/ideas/ran-core-code-assistant/
+recipes/business-assurance/churn-risk-explanation/ recipes/ideas/churn-risk-explanation/
+use-cases/churn-risk-explanation/ recipes/ideas/churn-risk-explanation/
+recipes/business-assurance/revenue-assurance-triage/ recipes/ideas/revenue-assurance-triage/
+use-cases/revenue-assurance-triage/ recipes/ideas/revenue-assurance-triage/
+recipes/security/security-triage/ recipes/ideas/security-triage/
+use-cases/security-triage/ recipes/ideas/security-triage/

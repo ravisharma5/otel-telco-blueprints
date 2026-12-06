@@ -2,7 +2,7 @@
 id: "UC-SW-02"
 type: "use-case"
 title: "Network automation review"
-doc_status: done
+doc_status: draft
 domain: "network-software"
 flagship: false
 depth: "entry"
@@ -35,6 +35,12 @@ placement:
   far-edge: {runs: [], note: "Not used: change review doesn't need to run at the cell site."}
   regional: {runs: ["embedding", "reranker", "safety", "decision"], note: "Retrieval, the Safety check, and the gate label run here."}
   core: {runs: ["llm-large"], note: "The large LLM writes each review note."}
+idea:
+  why: "MOP validation runs the same YANG, NETCONF, and Ansible check mode checks, so playbook and pull-request review is a delivery path of that recipe."
+  promote:
+    - "A Git or CI integration that posts each review on the pull request"
+    - "Defects caught on your own past changes, measured"
+  merged_into: "UC-OPS-07"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -181,3 +187,20 @@ _Stub: this catalog entry has no deploy steps yet._
 - The card reports no validation against methods of procedure, so test review quality on your own changes first.
 - The Decision engine runs on the card's vLLM versions, so check your engine against that list.
 - The quality claims cover English only, so change notes in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** MOP validation runs the same YANG, NETCONF, and Ansible check mode checks, so playbook and pull-request review is a delivery path of that recipe.
+
+**What would promote it:**
+
+- [ ] A Git or CI integration that posts each review on the pull request
+- [ ] Defects caught on your own past changes, measured
+
+Its scope now sits in [UC-OPS-07 MOP validation](../../network-operations/mop-validation/README.md).
+
+<!-- generated:idea end -->

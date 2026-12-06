@@ -2,7 +2,7 @@
 id: "UC-SEC-01"
 type: "use-case"
 title: "Security alert triage"
-doc_status: done
+doc_status: draft
 domain: "security"
 flagship: false
 depth: "entry"
@@ -23,7 +23,6 @@ tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Triages alerts from your security detectors, labels each one with your alert taxonomy, and proposes containment to a human approver. Never detects threats or contains them itself. Depends on independently checked detectors, labelled alerts from your network, and a retrained Classification head."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-08", "PB-09", "PB-11"]
-also_covers: ["Signalling attack classification"]
 clarity_reviewed: "2026-11-20"
 agent_school: []
 card:
@@ -37,6 +36,12 @@ placement:
   far-edge: {runs: [], note: "Not used: triage runs at regional and core sites."}
   regional: {runs: ["classification", "safety", "decision"], note: "The alert label, the Safety check, and the gate label run here."}
   core: {runs: ["llm-large"], note: "The large LLM writes each triage note and containment proposal."}
+idea:
+  why: "The model card says the 31B was not trained or evaluated for defensive security operations, and security teams already run SIEM and SOAR assistants."
+  promote:
+    - "A security evaluation of the 31B on your own alerts"
+    - "A Classification head measured on your labelled alerts"
+    - "Read tools for your SIEM and SOAR platforms"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -172,3 +177,19 @@ _Stub: this catalog entry has no deploy steps yet._
 - The shipped Classification head knows drive-test classes only, so it needs your alert taxonomy first.
 - Alerts can hold subscriber identities; handle them under your data protection rules.
 - The quality claims cover English only, so triage notes in another language need their own evaluation.
+
+## Contribute
+
+<!-- generated:idea start -->
+
+> **Exploration idea, not a recipe.** Try it, test it, and contribute back. [How to promote an idea](../index.md#promote-an-idea).
+
+**Why it's an idea.** The model card says the 31B was not trained or evaluated for defensive security operations, and security teams already run SIEM and SOAR assistants.
+
+**What would promote it:**
+
+- [ ] A security evaluation of the 31B on your own alerts
+- [ ] A Classification head measured on your labelled alerts
+- [ ] Read tools for your SIEM and SOAR platforms
+
+<!-- generated:idea end -->

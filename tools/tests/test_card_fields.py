@@ -32,7 +32,7 @@ EXPORTER_TABLE_HEADERS = {
 VALIDATOR = load_validators(REPO_ROOT / "schemas")["use-case"]
 
 GOALS_FILE = REPO_ROOT / "data/explorer/goals.yaml"
-GOAL_IDS = ["answer", "incidents", "sla-energy", "change", "secure", "software", "customers"]
+GOAL_IDS = ["answer", "incidents", "sla-energy", "change", "secure", "customers"]
 
 CARD = {
     "goal": "incidents",

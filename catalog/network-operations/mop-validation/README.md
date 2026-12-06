@@ -24,6 +24,7 @@ tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Checks each method of procedure (MOP) against inventory, vendor documents, and runbooks, dry-runs it through tools, and recommends approval or rejection to the change approver. Never executes a MOP. Depends on your own MOP-based evaluation against emulated network devices."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
+also_covers: ["Network automation review"]
 agent_school: [301, 401]
 clarity_reviewed: "2026-11-17"
 card:
@@ -82,6 +83,8 @@ flowchart TD
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. Every action class starts at the shadow stage, and a confirmed false ACT drops the use case and its action class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out.
 
 The validation report is NOTIFY from the assist stage up, and a notification job posts it to the change request. The recommendation's proposed step is the change itself, so it is `write_high` and never gets an outcome higher than REVIEW. The agent never executes the MOP: execution stays an approved job in the [action layer](../../../platform/action-layer/README.md), which runs only after the change approver signs off. Where devices support it, that job uses a NETCONF confirmed commit, which reverts unless a confirming commit follows.
+
+Playbook and pull-request review is a delivery path: the same checks run on a pull request, and the result posts as a review comment.
 
 ### Slots and checkpoints
 
