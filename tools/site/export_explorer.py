@@ -86,6 +86,14 @@ EXPORTER_TABLE_HEADERS = {
     "parameters": ("Parameter", "What it controls", "Who sets it", "How to calibrate"),
 }
 TABLE_SECTIONS = {"components": "What you need", "actions": "Governance", "parameters": "Governance"}
+# Columns a table may add to its exporter header. The exporter drops them, so a
+# page that states when the Decision call runs still exports the same rows.
+OPTIONAL_TABLE_COLUMNS = {"actions": ("Decision call",)}
+
+
+def _core_header(header, key: str) -> tuple:
+    """The header with the key's optional columns removed."""
+    return tuple(h for h in header if h not in OPTIONAL_TABLE_COLUMNS.get(key, ()))
 DATA_PATH_SECTION = "Data path and build"
 BUILD_TABLE_HEADER = ("Part", "Type", "Runs on", "What it does")
 
@@ -577,7 +585,7 @@ def _table(doc, rel: str, key: str) -> list[list[str]]:
     expected = EXPORTER_TABLE_HEADERS[key]
     section = doc.section(section_name)
     tables = section.tables if section else []
-    hits = [t for t in tables if tuple(t.header) == expected]
+    hits = [t for t in tables if _core_header(t.header, key) == expected]
     if len(hits) != 1:
         near = [t for t in tables if t.header and t.header[0] == expected[0]]
         missing = [h for h in expected if not near or h not in near[0].header] or list(expected)
@@ -585,7 +593,8 @@ def _table(doc, rel: str, key: str) -> list[list[str]]:
             f"{rel}: {section_name} needs one table with header {' | '.join(expected)}; "
             f"missing header {', '.join(missing)}"
         )
-    rows = [[_plain(c) for c in r.cells] for r in hits[0].rows]
+    keep = [i for i, h in enumerate(hits[0].header) if h not in OPTIONAL_TABLE_COLUMNS.get(key, ())]
+    rows = [[_plain(r.cells[i]) for i in keep] for r in hits[0].rows]
     if not rows:
         raise SystemExit(f"{rel}: {section_name} table {expected[0]} has no rows")
     return rows

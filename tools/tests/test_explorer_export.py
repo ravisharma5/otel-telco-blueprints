@@ -20,6 +20,7 @@ import yaml
 from tools.bplint.markdown import parse_doc
 from tools.tests.conftest import REPO_ROOT
 from tools.tests.test_card_fields import EXPORTER_TABLE_HEADERS as CARD_TABLE_HEADERS
+from tools.tests.test_card_fields import OPTIONAL_TABLE_COLUMNS as CARD_OPTIONAL_COLUMNS
 from tools.tests.test_card_fields import GOAL_IDS
 from tools.tests.test_card_fields import exported_pages, front_matter
 
@@ -814,6 +815,7 @@ def _copy_serving_page(tmp_path):
 
 def test_table_headers_shared(tmp_path):
     assert ex.EXPORTER_TABLE_HEADERS == CARD_TABLE_HEADERS
+    assert ex.OPTIONAL_TABLE_COLUMNS == CARD_OPTIONAL_COLUMNS
     shutil.copytree(REPO_ROOT / "data", tmp_path / "data")
     shutil.copytree(REPO_ROOT / "catalog", tmp_path / "catalog")
     _copy_serving_page(tmp_path)

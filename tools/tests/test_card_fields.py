@@ -28,6 +28,7 @@ EXPORTER_TABLE_HEADERS = {
     "actions": ("Action", "Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP)", "Approval", "AI Act class"),
     "parameters": ("Parameter", "What it controls", "Who sets it", "How to calibrate"),
 }
+OPTIONAL_TABLE_COLUMNS = {"actions": ("Decision call",)}
 
 VALIDATOR = load_validators(REPO_ROOT / "schemas")["use-case"]
 
@@ -437,7 +438,8 @@ def test_exported_tables_exporter_shape(path):
     gov = section_tables(path, "Governance")
 
     def one(tabs, key):
-        hits = [t for t in tabs if tuple(t[0]) == EXPORTER_TABLE_HEADERS[key]]
+        optional = OPTIONAL_TABLE_COLUMNS.get(key, ())
+        hits = [t for t in tabs if tuple(h for h in t[0] if h not in optional) == EXPORTER_TABLE_HEADERS[key]]
         assert len(hits) == 1, f"{path}: expected one table with header {EXPORTER_TABLE_HEADERS[key]}"
         assert len(hits[0]) > 1, f"{path}: table {key} has no data rows"
         return hits[0]
