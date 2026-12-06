@@ -1237,13 +1237,13 @@ def test_idea_rule_defined_once():
         assert '"catalog/ideas/"' not in text, path
 
 
-def test_real_catalog_has_22_use_cases_and_7_ideas(data):
-    assert len(data["use_cases"]) == 22
-    assert len(data["ideas"]) == 7
+def test_real_catalog_has_17_use_cases_and_12_ideas(data):
+    assert len(data["use_cases"]) == 17
+    assert len(data["ideas"]) == 12
     assert not {u["id"] for u in data["use_cases"]} & {i["id"] for i in data["ideas"]}
     merged = {i["id"]: i["merged_into"] for i in data["ideas"] if i["merged_into"]}
     assert merged == {
-        "UC-SEC-02": "UC-SEC-01",
+        "UC-SW-02": "UC-OPS-07",
         "UC-KNOW-02": "UC-KNOW-01",
         "UC-RES-02": "UC-OPS-02",
         "UC-RES-01": "UC-OPS-04",
@@ -1251,7 +1251,7 @@ def test_real_catalog_has_22_use_cases_and_7_ideas(data):
 
 
 # A front-page page with no serving-options row and no try-it link.
-IDEA_SOURCE = "catalog/network-software/ran-core-code-assistant"
+IDEA_SOURCE = "catalog/security/software-onboarding-cve-review"
 
 
 def _with_idea(tmp_path, idea):
@@ -1276,7 +1276,7 @@ def test_idea_page_leaves_the_gallery(tmp_path):
     fm, slug = _with_idea(tmp_path, {"why": "No public evidence yet.", "promote": ["A labelled set"]})
     built = ex.build_explorer_data(tmp_path)
     assert fm["id"] not in {u["id"] for u in built["use_cases"]}
-    assert len(built["use_cases"]) == 21
+    assert len(built["use_cases"]) == 16
     matches = [i for i in built["ideas"] if i["id"] == fm["id"]]
     assert len(matches) == 1
     idea = matches[0]

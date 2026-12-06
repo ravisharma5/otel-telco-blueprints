@@ -164,6 +164,16 @@ PINNED_MOVES: list[tuple[str, str]] = [
     ("use-cases/mobility-failure-analysis/", "recipes/ideas/mobility-failure-analysis/"),
     ("recipes/research/kpi-rca-reasoning/", "recipes/ideas/kpi-rca-reasoning/"),
     ("use-cases/kpi-rca-reasoning/", "recipes/ideas/kpi-rca-reasoning/"),
+    ("recipes/network-software/network-automation-review/", "recipes/ideas/network-automation-review/"),
+    ("use-cases/network-automation-review/", "recipes/ideas/network-automation-review/"),
+    ("recipes/network-software/ran-core-code-assistant/", "recipes/ideas/ran-core-code-assistant/"),
+    ("use-cases/ran-core-code-assistant/", "recipes/ideas/ran-core-code-assistant/"),
+    ("recipes/business-assurance/churn-risk-explanation/", "recipes/ideas/churn-risk-explanation/"),
+    ("use-cases/churn-risk-explanation/", "recipes/ideas/churn-risk-explanation/"),
+    ("recipes/business-assurance/revenue-assurance-triage/", "recipes/ideas/revenue-assurance-triage/"),
+    ("use-cases/revenue-assurance-triage/", "recipes/ideas/revenue-assurance-triage/"),
+    ("recipes/security/security-triage/", "recipes/ideas/security-triage/"),
+    ("use-cases/security-triage/", "recipes/ideas/security-triage/"),
 ]
 MOVE_OLD = "recipes/research/old-name/"
 MOVE_NEW = "recipes/network-operations/alarm-triage-adaptation/"
@@ -323,8 +333,8 @@ def test_moved_list_frozen():
     pairs = merge_site.read_moves(MOVED_PATH)
     for want in PINNED_MOVES:
         assert want in pairs, want
-    assert len(PINNED_MOVES) == 16
-    assert len(pairs) >= 16
+    assert len(PINNED_MOVES) == 26
+    assert len(pairs) >= 26
     olds = [old for old, _ in pairs]
     assert len(set(olds)) == len(olds)
 

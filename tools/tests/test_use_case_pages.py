@@ -103,8 +103,8 @@ EXPECTED_USE_CASE_PAGES: dict[str, str] = {
     "business-assurance/camara-care-diagnostics": "UC-CARE-01",
     "ideas/spec-summarisation": "UC-KNOW-02",
     "standards-knowledge/oss-bss-architecture-guidance": "UC-KNOW-03",
-    "network-software/ran-core-code-assistant": "UC-SW-01",
-    "network-software/network-automation-review": "UC-SW-02",
+    "ideas/ran-core-code-assistant": "UC-SW-01",
+    "ideas/network-automation-review": "UC-SW-02",
     "ideas/oran-ric-xapp-assistant": "UC-SW-03",
     "network-operations/signalling-trace-analysis": "UC-OPS-02",
     "network-operations/ran-rf-health-checks": "UC-OPS-04",
@@ -113,12 +113,12 @@ EXPECTED_USE_CASE_PAGES: dict[str, str] = {
     "agentic-operations/router-core-read-only-ops": "UC-AGOPS-02",
     "ideas/site-change-risk-gate": "UC-AGOPS-04",
     "agentic-operations/cnf-upgrade-checks": "UC-AGOPS-05",
-    "security/security-triage": "UC-SEC-01",
+    "ideas/security-triage": "UC-SEC-01",
     "ideas/signalling-attack-classification": "UC-SEC-02",
     "security/software-onboarding-cve-review": "UC-SEC-03",
     "business-assurance/broadband-digital-troubleshooting": "UC-CARE-02",
-    "business-assurance/churn-risk-explanation": "UC-BIZ-01",
-    "business-assurance/revenue-assurance-triage": "UC-BIZ-02",
+    "ideas/churn-risk-explanation": "UC-BIZ-01",
+    "ideas/revenue-assurance-triage": "UC-BIZ-02",
     "ideas/kpi-rca-reasoning": "UC-RES-01",
     "ideas/mobility-failure-analysis": "UC-RES-02",
     "network-operations/core-network-rca": "UC-OPS-03",
@@ -147,15 +147,15 @@ ENTRY_SPECS: dict[str, dict] = {
         "agent_school": [402],
         "goal": "answer",
     },
-    "network-software/ran-core-code-assistant": {
+    "ideas/ran-core-code-assistant": {
         "id": "UC-SW-01",
         "slots": {"embedding", "reranker", "safety", "llm"},
         "ceiling": "inform",
         "tmf": None,
         "agent_school": [],
-        "goal": "software",
+        "goal": "answer",
     },
-    "network-software/network-automation-review": {
+    "ideas/network-automation-review": {
         "id": "UC-SW-02",
         "slots": {"embedding", "reranker", "safety", "decision", "llm"},
         "ceiling": "recommend-with-approval",
@@ -169,7 +169,7 @@ ENTRY_SPECS: dict[str, dict] = {
         "ceiling": "inform",
         "tmf": None,
         "agent_school": [],
-        "goal": "software",
+        "goal": "answer",
     },
     "network-operations/signalling-trace-analysis": {
         "id": "UC-OPS-02",
@@ -221,7 +221,7 @@ ENTRY_SPECS: dict[str, dict] = {
         "agent_school": [101, 401],
         "goal": "incidents",
     },
-    "security/security-triage": {
+    "ideas/security-triage": {
         "id": "UC-SEC-01",
         "slots": {"classification", "safety", "decision", "llm"},
         "ceiling": "recommend-with-approval",
@@ -253,7 +253,7 @@ ENTRY_SPECS: dict[str, dict] = {
         "agent_school": [],
         "goal": "customers",
     },
-    "business-assurance/churn-risk-explanation": {
+    "ideas/churn-risk-explanation": {
         "id": "UC-BIZ-01",
         "slots": {"llm", "safety", "decision"},
         "ceiling": "recommend-with-approval",
@@ -261,7 +261,7 @@ ENTRY_SPECS: dict[str, dict] = {
         "agent_school": [202],
         "goal": "customers",
     },
-    "business-assurance/revenue-assurance-triage": {
+    "ideas/revenue-assurance-triage": {
         "id": "UC-BIZ-02",
         "slots": {"llm", "safety", "decision"},
         "ceiling": "recommend-with-approval",

@@ -1505,7 +1505,7 @@ def test_security_fit_table_lists_every_use_case():
             assert (front_matter(path) or {})["sandbox"]["fit"] == fit, key
             seen.append(key)
     assert sorted(seen) == sorted(page_key(p) for p in front_page_pages())
-    assert len(seen) == len(set(seen)) == 22
+    assert len(seen) == len(set(seen)) == 17
 
 
 def test_security_sources_unchanged():

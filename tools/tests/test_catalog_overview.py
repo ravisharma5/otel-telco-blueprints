@@ -207,15 +207,15 @@ COVERAGE: dict[str, str] = {
     "spec summarisation": "also_covers:standards-knowledge/grounded-knowledge-assistant",
     "OSS/BSS architecture guidance": "standards-knowledge/oss-bss-architecture-guidance",
     # Network software and automation
-    "RAN and core code assistants": "network-software/ran-core-code-assistant",
-    "network automation": "network-software/network-automation-review",
+    "RAN and core code assistants": "idea:ideas/ran-core-code-assistant",
+    "network automation": "also_covers:network-operations/mop-validation",
     "O-RAN RIC": "idea:ideas/oran-ric-xapp-assistant",
     # Network operations
     "signalling trace analysis": "network-operations/signalling-trace-analysis",
     "core network RCA": "network-operations/core-network-rca",
     "RAN and RF health checks": "network-operations/ran-rf-health-checks",
     "NOC ticket triage": "also_covers:network-operations/alarm-triage-adaptation",
-    "security triage": "security/security-triage",
+    "security triage": "idea:ideas/security-triage",
     # Agentic operations
     "closed-loop incident handling": "also_covers:agentic-operations/closed-loop-incident-handling",
     "customer care diagnostics": "also_covers:business-assurance/camara-care-diagnostics",
@@ -225,10 +225,10 @@ COVERAGE: dict[str, str] = {
     "broadband digital troubleshooting": "business-assurance/broadband-digital-troubleshooting",
     "network RCA reasoning": "also_covers:network-operations/ran-rf-health-checks",
     "5G mobility failure analysis": "also_covers:network-operations/signalling-trace-analysis",
-    "cybersecurity attack classification": "also_covers:security/security-triage",
+    "cybersecurity attack classification": "idea:ideas/signalling-attack-classification",
     # Agenda gaps
-    "churn": "business-assurance/churn-risk-explanation",
-    "revenue assurance": "business-assurance/revenue-assurance-triage",
+    "churn": "idea:ideas/churn-risk-explanation",
+    "revenue assurance": "idea:ideas/revenue-assurance-triage",
     "energy": "network-operations/ran-energy-saving",
     "slice SLA": "network-operations/slice-sla-assurance",
     "MOP validation": "network-operations/mop-validation",
@@ -245,7 +245,7 @@ ALSO_COVERS_WORDS = {
     "spec summarisation": "Standards and change-request summaries",
     "network RCA reasoning": "KPI root-cause reasoning",
     "5G mobility failure analysis": "5G mobility failure analysis",
-    "cybersecurity attack classification": "Signalling attack classification",
+    "network automation": "Network automation review",
 }
 
 
@@ -291,10 +291,10 @@ def test_catalog_covers_application_list_and_gaps():
 
 def test_catalog_counts():
     pages = list(_pages_by_key().values())
-    assert len(pages) == 22
+    assert len(pages) == 17
     recipes = [fm for fm in pages if fm.get("depth") == "recipe"]
     entries = [fm for fm in pages if fm.get("depth") == "entry"]
-    assert len(recipes) == 9 and len(entries) == 13
+    assert len(recipes) == 9 and len(entries) == 8
     assert sum(1 for fm in recipes if fm.get("flagship") is True) == 4
     assert sum(1 for fm in recipes if fm.get("flagship") is False) == 5
     for fm in pages:
