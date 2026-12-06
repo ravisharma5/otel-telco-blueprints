@@ -143,7 +143,13 @@ def use_case_fm(**overrides):
             fm.pop(k, None)
         else:
             fm[k] = v
+    if "wave" not in overrides and not isinstance(fm.get("idea"), dict):
+        # The wave that agrees with the ceiling (WV001); idea pages carry none.
+        fm["wave"] = WAVE_FOR_CEILING.get(fm.get("autonomy_ceiling"), 2)
     return fm
+
+
+WAVE_FOR_CEILING = {"inform": 1, "act-within-policy": 3}
 
 
 def platform_fm(**overrides):
@@ -224,9 +230,14 @@ def ctx_for(tmp_path=None):
     return ctx
 
 
-def lint(tmp_path, text, **kw):
+def lint(tmp_path, text, contract_level=True, **kw):
+    """Lint one doc. contract_level=False drops the budgets.yaml `contract_level`
+    key, so the design-contract checks report errors instead of warnings."""
     doc = make_doc(tmp_path, text, **kw)
-    return run_doc_checks(doc, ctx_for(tmp_path))
+    ctx = ctx_for(tmp_path)
+    if not contract_level:
+        ctx.budgets = {k: v for k, v in ctx.budgets.items() if k != "contract_level"}
+    return run_doc_checks(doc, ctx)
 
 
 def codes(findings, *wanted):
@@ -675,3 +686,65 @@ def test_flagship_idea_page_is_idea001(tmp_path):
 def test_front_page_without_idea_object_has_no_idea001(tmp_path):
     findings = lint(tmp_path, render(use_case_fm(), use_case_sections()), name=FRONT_PATH)
     assert codes(findings, "IDEA001") == []
+
+
+# ---- WV001 ---------------------------------------------------------------
+
+
+def wv001(tmp_path, fm, **kw):
+    return [f for f in lint(tmp_path, render(fm, use_case_sections()), **kw) if f.code == "WV001"]
+
+
+def test_wave_matching_the_ceiling_passes(tmp_path):
+    for ceiling, wave in (("inform", 1), ("inform", 2), ("recommend-with-approval", 2), ("act-within-policy", 3)):
+        sandbox = {"fit": "whole-agent", "why": "Acts on fictional widgets"} if wave == 3 else dict(UC_SANDBOX)
+        fm = use_case_fm(autonomy_ceiling=ceiling, wave=wave, sandbox=sandbox)
+        assert wv001(tmp_path, fm) == [], (ceiling, wave)
+
+
+def test_missing_wave_is_wv001_warning_under_contract_level(tmp_path):
+    (finding,) = wv001(tmp_path, use_case_fm(wave=None))
+    assert finding.severity == "warning"
+    assert "needs an adoption wave" in finding.message
+
+
+def test_missing_wave_is_wv001_error_without_contract_level(tmp_path):
+    (finding,) = wv001(tmp_path, use_case_fm(wave=None), contract_level=False)
+    assert finding.severity == "error"
+
+
+def test_idea_page_with_wave_is_wv001_error(tmp_path):
+    text = render(use_case_fm(idea=IDEA, wave=2), idea_sections())
+    findings = [f for f in lint(tmp_path, text, name=IDEA_PATH) if f.code == "WV001"]
+    assert [(f.severity, "carries no wave" in f.message) for f in findings] == [("error", True)]
+
+
+def test_idea_page_without_wave_has_no_wv001(tmp_path):
+    text = render(use_case_fm(idea=IDEA), idea_sections())
+    assert codes(lint(tmp_path, text, name=IDEA_PATH), "WV001") == []
+
+
+def test_wave_3_without_act_within_policy_is_wv001_error(tmp_path):
+    (finding,) = wv001(tmp_path, use_case_fm(wave=3))
+    assert finding.severity == "error" and "must be 'act-within-policy'" in finding.message
+
+
+def test_act_within_policy_without_wave_3_is_wv001_error(tmp_path):
+    sandbox = {"fit": "whole-agent", "why": "Acts on fictional widgets"}
+    (finding,) = wv001(tmp_path, use_case_fm(autonomy_ceiling="act-within-policy", wave=2, sandbox=sandbox))
+    assert finding.severity == "error" and "the wave must be 3" in finding.message
+
+
+def test_wave_1_above_inform_is_wv001_error(tmp_path):
+    (finding,) = wv001(tmp_path, use_case_fm(wave=1))
+    assert finding.severity == "error" and "must be 'inform'" in finding.message
+
+
+def test_wave_rule_errors_stay_errors_under_contract_level(tmp_path):
+    findings = wv001(tmp_path, use_case_fm(wave=3)) + wv001(tmp_path, use_case_fm(wave=1))
+    assert [f.severity for f in findings] == ["error", "error"]
+
+
+def test_wave_outside_the_enum_is_fm002(tmp_path):
+    findings = lint(tmp_path, render(use_case_fm(wave=4), use_case_sections()))
+    assert codes(findings) == ["FM002"]

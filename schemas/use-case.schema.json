@@ -110,6 +110,10 @@
       "items": { "$ref": "common.schema.json#/$defs/otel_slot" }
     },
     "autonomy_ceiling": { "$ref": "common.schema.json#/$defs/autonomy_ceiling" },
+    "wave": {
+      "description": "Adoption wave: 1 read-only, 2 advisory with live tools, 3 governed ACT on low-risk classes; front-page use cases only. bplint WV001 checks it against autonomy_ceiling.",
+      "enum": [1, 2, 3]
+    },
     "tmf_an_level_target": {
       "description": "A target, never a claim.",
       "type": "integer",

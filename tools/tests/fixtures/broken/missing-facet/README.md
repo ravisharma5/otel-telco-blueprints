@@ -17,6 +17,7 @@ sandbox:
   why: "Reads fictional widget records; the agent runs no code"
 otel_slots: ["llm", "safety"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 one_liner: "Drafts fictional triage labels with human approval. Needs a tool-calling LLM slot."
 platform_blueprints: ["PB-99"]
 agent_school: [301]

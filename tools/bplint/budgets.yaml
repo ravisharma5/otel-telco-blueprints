@@ -25,6 +25,11 @@ units: [rows, tables, steps, bullets, lines, diagrams, page_words]
 # A section whose body starts with this marker is a declared stub.
 stub_marker: "_Stub:"
 
+# Keeps the missing wave, missing Concurrency and approvals, calls-per-request, and
+# stub-status findings at warning level while pages are corrected. Remove this key
+# to make them errors.
+contract_level: warning
+
 types:
   platform:
     page_words: 1800

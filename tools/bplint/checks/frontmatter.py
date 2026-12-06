@@ -20,6 +20,10 @@ that names every listed course, or says that no agent-school course covers
 the use case yet when the list is empty. AS002: every course number must be in
 the pinned list in tools/bplint/agent-school-courses.yaml (read locally, no
 network).
+WV001: a front-page use case (not an idea) needs `wave` (warning while
+budgets.yaml sets `contract_level: warning`); an idea page must not carry it;
+wave 3 if and only if the ceiling is act-within-policy; wave 1 needs the
+inform ceiling.
 IDEA001: a page under catalog/ideas/ needs an idea object, an idea object is
 allowed only there, and an idea page is never a flagship. The generated idea
 block (banner, why it's an idea, what would promote it) sits in the closing
@@ -35,6 +39,7 @@ from pathlib import Path
 from ..ideas import IDEAS_DIR, is_idea
 from ..loader import load_yaml
 from ..report import Finding
+from . import contract_severity
 from ._paths import repo_relative
 
 COURSES_FILE = Path(__file__).resolve().parents[1] / "agent-school-courses.yaml"
@@ -294,6 +299,32 @@ def _sandbox_findings(doc, fm) -> list[Finding]:
     ] + _sandbox_page_findings(doc, fm)
 
 
+def _wave_findings(doc, fm, ctx) -> list[Finding]:
+    """WV001: the adoption wave agrees with the page kind and the autonomy ceiling."""
+    wave = fm.get("wave")
+    ceiling = fm.get("autonomy_ceiling")
+    if is_idea(fm):
+        if wave is None:
+            return []
+        text = "$.wave: an idea page is not on the front page, so it carries no wave; remove it"
+        return [Finding(doc.path, _key_line(doc, "wave"), 1, "error", "WV001", text)]
+    if wave is None:
+        text = (
+            "$.wave: a front-page use case needs an adoption wave "
+            "(1 read-only, 2 advisory with live tools, 3 governed ACT on low-risk classes)"
+        )
+        return [Finding(doc.path, _key_line(doc, "id"), 1, contract_severity(ctx), "WV001", text)]
+    out = []
+    if wave == 3 and ceiling != "act-within-policy":
+        out.append(f"wave 3 is governed ACT, so the autonomy ceiling must be 'act-within-policy'; found '{ceiling}'")
+    if ceiling == "act-within-policy" and wave != 3:
+        out.append(f"autonomy ceiling 'act-within-policy' is governed ACT, so the wave must be 3; found {wave}")
+    if wave == 1 and ceiling != "inform":
+        out.append(f"wave 1 is read-only, so the autonomy ceiling must be 'inform'; found '{ceiling}'")
+    line = _key_line(doc, "wave")
+    return [Finding(doc.path, line, 1, "error", "WV001", f"$.wave: {text}") for text in out]
+
+
 IDEAS_PREFIX = f"catalog/{IDEAS_DIR}/"
 
 
@@ -441,6 +472,7 @@ def check(doc, ctx) -> list[Finding]:
         out.extend(_adaptation_findings(doc, fm))
         out.extend(_sandbox_findings(doc, fm))
         out.extend(_idea_findings(doc, fm, ctx))
+        out.extend(_wave_findings(doc, fm, ctx))
     if not out:
         out.extend(_course_findings(doc, fm))
     return out

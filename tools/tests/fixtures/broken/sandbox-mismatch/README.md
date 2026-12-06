@@ -17,6 +17,7 @@ sandbox:
   why: "Reads fictional widget records; the agent runs no code"
 otel_slots: ["classification", "llm", "safety"]
 autonomy_ceiling: "act-within-policy"
+wave: 3
 placement_tier: ["regional"]
 one_liner: "Drafts fictional triage labels with human approval. Needs a tool-calling LLM slot."
 platform_blueprints: ["PB-99"]

@@ -18,6 +18,7 @@ sandbox:
   why: "Reads fictional widget records; the agent runs no code"
 otel_slots: ["embedding", "reranker", "safety", "decision", "llm", "classification"]
 autonomy_ceiling: "recommend-with-approval"
+wave: 2
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Triages fictional widget faults and recommends fixes for approval. Depends on retrieval, the decision gate, and read-only widget tools."

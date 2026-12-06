@@ -17,6 +17,7 @@ sandbox:
   why: "Reads fictional widget records; the agent runs no code"
 otel_slots: ["llm"]
 autonomy_ceiling: "inform"
+wave: 1
 placement_tier: ["core"]
 one_liner: "Answers fictional widget questions and only informs. Needs an LLM slot."
 platform_blueprints: ["PB-99"]
