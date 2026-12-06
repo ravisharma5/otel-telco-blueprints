@@ -174,6 +174,8 @@ export interface UseCase {
   stage: Stage;
   goal: string;
   depth: Depth;
+  /** Adoption wave: 1 read-only, 2 advisory with live tools, 3 governed action. */
+  wave: Wave;
   adaptation: Adaptation;
   sandbox: Sandbox;
   try_it_url: string | null;
@@ -187,11 +189,14 @@ export interface UseCase {
   states: Record<string, Record<string, State>>;
 }
 
+export type Wave = 1 | 2 | 3;
+
 export interface Filters {
   domains: { id: string; label: string }[];
   stages: Stage[];
   tiers: string[];
   depths: Depth['id'][];
+  waves: Wave[];
   changes: Adaptation['change'][];
 }
 

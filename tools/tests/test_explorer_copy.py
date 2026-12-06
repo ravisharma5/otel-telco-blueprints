@@ -250,6 +250,21 @@ def test_depth_copy_matches_the_exporter():
     assert _copy()["home"]["gallery"]["filters"]["headings"]["depth"]
 
 
+def test_wave_copy_matches_the_overview():
+    """Wave chip labels are short forms of the Recipes overview wave headings."""
+    from tools.site.export_explorer import WAVES
+    from tools.site.render_catalog import WAVE_LABELS
+
+    filters = _copy()["home"]["gallery"]["filters"]
+    heading = filters["headings"]["wave"]
+    assert heading == "Adoption wave" and _words(heading) <= LIMITS["headings"]
+    labels = filters["waves"]
+    assert list(labels) == [str(w) for w in WAVES] == [str(w) for w in WAVE_LABELS]
+    for wave, label in labels.items():
+        assert 0 < _words(label) <= LIMITS["headings"], wave
+        assert WAVE_LABELS[int(wave)].startswith(label), (wave, label)
+
+
 def test_adaptation_copy_matches_the_exporter():
     from tools.site.render_bring import CHANGE_LABELS, EXPERTISE_LABELS, RUNG_LABELS
 

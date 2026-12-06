@@ -259,6 +259,7 @@ REPLACEABLE = "Any component can be replaced."
 GOALS_FILE = REPO_ROOT / "data/explorer/goals.yaml"
 DEPTH_LABELS = {"recipe": "Full recipe", "entry": "Catalog entry"}
 CHANGE_LABELS = {"none": "No model change", "retrain": "You retrain or adapt"}
+WAVE_LABELS = {"1": "Read-only", "2": "Advisory with live tools", "3": "Governed action"}
 HOME_SIZE_LIMIT_KB = 60
 # Bytes of markup per gallery card (cards measured 1.0 to 1.13 KB with 26 use
 # cases). With the rest of the home page near 16.5 KB, HOME_SIZE_LIMIT_KB holds
@@ -502,8 +503,22 @@ def test_gallery_cards(explorer_dist):
         assert card.attrs["data-tiers"].split() == _used_tiers(data, uc)
         assert card.attrs["data-goal"] == uc["goal"]
         assert card.attrs["data-depth"] == uc["depth"]["id"]
+        assert card.attrs["data-wave"] == str(uc["wave"])
         chips = [n.text() for n in card.find_all(lambda n: n.has_class("depth-chip"))]
         assert chips == [DEPTH_LABELS[uc["depth"]["id"]]]
+
+
+@pytest.mark.site_output
+def test_wave_chips_filter_cards(explorer_dist):
+    """The gallery has an Adoption wave chip group, and every card carries the wave its chip matches."""
+    data = _data()
+    tree = _home(explorer_dist)
+    chips = tree.root.find_all(lambda n: n.tag == "button" and n.attrs.get("data-group") == "wave")
+    assert [(c.attrs["data-value"], c.text()) for c in chips] == [(w, WAVE_LABELS[w]) for w in ("1", "2", "3")]
+    cards = {c.attrs["data-card"]: c for c in _cards(tree)}
+    for uc in data["use_cases"]:
+        assert cards[uc["slug"]].attrs["data-wave"] == str(uc["wave"]), uc["slug"]
+    assert {c.attrs["data-wave"] for c in cards.values()} == {"1", "2", "3"}
 
 
 @pytest.mark.site_output
@@ -539,6 +554,9 @@ def test_filter_chips_present_values_only(explorer_dist):
     if len(f["depths"]) >= 2:
         expected_groups.add("depth")
         assert by_group["depth"] == [(d, DEPTH_LABELS[d]) for d in f["depths"]]
+    if len(f["waves"]) >= 2:
+        expected_groups.add("wave")
+        assert by_group["wave"] == [(str(w), WAVE_LABELS[str(w)]) for w in f["waves"]]
     if len(f["changes"]) >= 2:
         expected_groups.add("change")
         assert by_group["change"] == [(c, CHANGE_LABELS[c]) for c in f["changes"]]
@@ -549,6 +567,7 @@ def test_filter_chips_present_values_only(explorer_dist):
         "stage": {uc["stage"]["id"] for uc in data["use_cases"]},
         "tiers": {t for uc in data["use_cases"] for t in _used_tiers(data, uc)},
         "depth": {uc["depth"]["id"] for uc in data["use_cases"]},
+        "wave": {str(uc["wave"]) for uc in data["use_cases"]},
         "change": {uc["adaptation"]["change"] for uc in data["use_cases"]},
     }
     for group, values in by_group.items():
@@ -564,7 +583,7 @@ def test_filter_chips_present_values_only(explorer_dist):
         label = tree.root.find_all(lambda n, i=label_id: n.attrs.get("id") == i)
         assert len(label) == 1 and not label[0].has_class("visually-hidden")
         labels.append(label[0].text())
-    order = ["Domain", "How far it goes", "Where it runs", "Recipe depth", "Model change"]
+    order = ["Domain", "How far it goes", "Where it runs", "Recipe depth", "Adoption wave", "Model change"]
     assert labels == [label for label in order if label in labels] and len(labels) == len(expected_groups)
     if "change" in expected_groups:
         assert labels[-1] == "Model change"

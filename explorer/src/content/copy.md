@@ -145,6 +145,7 @@ home:
         stage: How far it goes
         tiers: Where it runs
         depth: Recipe depth
+        wave: Adoption wave
         change: Model change
       # Shown on the pressed goal chip; {goal} is the title of the goal tile picked.
       goal_chip: "Goal: {goal}"
@@ -152,6 +153,11 @@ home:
         far-edge: Far edge
         regional: Regional site
         core: Core
+      # Adoption wave chips; the Recipes overview heads each wave with the same words.
+      waves:
+        "1": Read-only
+        "2": Advisory with live tools
+        "3": Governed action
     result_count: "{n} of {total} use cases"
     counts:
       slots:

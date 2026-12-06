@@ -855,6 +855,42 @@ def test_filters_only_present_values(data):
     assert data["filters"]["tiers"][0] == "far-edge"
     assert {d["id"] for d in data["filters"]["domains"]} == {uc["domain"] for uc in data["use_cases"]}
     assert {s["id"] for s in data["filters"]["stages"]} == {uc["stage"]["id"] for uc in data["use_cases"]}
+    assert data["filters"]["waves"] == sorted({uc["wave"] for uc in data["use_cases"]})
+
+
+def test_use_cases_carry_wave(data):
+    for uc in data["use_cases"]:
+        fm = front_matter(REPO_ROOT / "catalog" / uc["domain"] / uc["slug"] / "README.md")
+        assert uc["wave"] == fm["wave"] in (1, 2, 3), uc["id"]
+    waves = [uc["wave"] for uc in data["use_cases"]]
+    assert {w: waves.count(w) for w in (1, 2, 3)} == {1: 3, 2: 11, 3: 3}
+    assert data["filters"]["waves"] == [1, 2, 3]
+
+
+def test_filters_list_only_waves_present(tmp_path):
+    """A wave no use case names gets no chip."""
+    shutil.copytree(REPO_ROOT / "data", tmp_path / "data")
+    shutil.copytree(REPO_ROOT / "catalog", tmp_path / "catalog")
+    _copy_serving_page(tmp_path)
+    for page in (tmp_path / "catalog").glob("*/*/README.md"):
+        text = page.read_text(encoding="utf-8")
+        if "\nwave: 1\n" in text:
+            page.write_text(text.replace("\nwave: 1\n", "\nwave: 2\n", 1), encoding="utf-8")
+    assert ex.build_explorer_data(tmp_path)["filters"]["waves"] == [2, 3]
+
+
+def test_missing_wave_fails(tmp_path):
+    shutil.copytree(REPO_ROOT / "data", tmp_path / "data")
+    shutil.copytree(REPO_ROOT / "catalog", tmp_path / "catalog")
+    _copy_serving_page(tmp_path)
+    page = tmp_path / "catalog/standards-knowledge/grounded-knowledge-assistant/README.md"
+    text = page.read_text(encoding="utf-8")
+    assert "\nwave: 1\n" in text
+    page.write_text(text.replace("\nwave: 1\n", "\n", 1), encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        ex.build_explorer_data(tmp_path)
+    msg = str(exc.value)
+    assert "grounded-knowledge-assistant/README.md" in msg and "wave" in msg, msg
 
 
 def test_top_level(data):

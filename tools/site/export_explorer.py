@@ -29,8 +29,9 @@ The platform rows (component role and product) come from the Deploy rows of the
 role, Part as the product). A page that does not carry that section yet still has
 the What you need components table, and the rows come from there.
 
-Each use case carries its goal (card.goal, one id from data/explorer/goals.yaml)
-and its recipe depth. The top-level goals list holds only goals that at least
+Each use case carries its goal (card.goal, one id from data/explorer/goals.yaml),
+its recipe depth, and its adoption wave (1, 2, or 3; filters.waves lists only the
+waves a use case names). The top-level goals list holds only goals that at least
 one use case names, in file order, so the home page never shows an empty goal.
 
 Any missing or inconsistent input stops the run with one line that names the
@@ -99,6 +100,9 @@ DOMAIN_LABELS = {
 }
 SKIPPED_DOMAINS = ("demo",)
 
+
+# Adoption waves in order; the chip labels live in explorer copy (home.gallery.filters.waves).
+WAVES = (1, 2, 3)
 
 # Recipe depth labels, shared with the Recipes overview (render_catalog imports them).
 DEPTH_LABELS = {"recipe": "Full recipe", "entry": "Catalog entry"}
@@ -811,6 +815,8 @@ def _use_case(path: Path, repo_root: Path, data: dict) -> dict | None:
         raise SystemExit(f"{rel}: depth {fm['depth']} has no label")
     if fm["autonomy_ceiling"] not in STAGE_IDS:
         raise SystemExit(f"{rel}: autonomy_ceiling {fm['autonomy_ceiling']} has no stage label")
+    if fm.get("wave") not in WAVES:
+        raise SystemExit(f"{rel}: wave {fm.get('wave')!r} must be 1, 2, or 3")
     adaptation = _adaptation(fm["adaptation"], rel)
     sandbox = _sandbox(fm["sandbox"], rel)
     placement = fm["placement"]
@@ -857,6 +863,7 @@ def _use_case(path: Path, repo_root: Path, data: dict) -> dict | None:
         "stage": {"id": stage_id, "label": STAGE_LABELS[stage_id]},
         "goal": goal,
         "depth": {"id": fm["depth"], "label": DEPTH_LABELS[fm["depth"]]},
+        "wave": fm["wave"],
         "adaptation": adaptation,
         "sandbox": sandbox,
         "try_it_url": data["try_it"].get(fm["id"]),
@@ -973,6 +980,7 @@ def build_explorer_data(repo_root: Path = ROOT) -> dict:
     domains = {u["domain"] for u in use_cases}
     stages = {u["stage"]["id"] for u in use_cases}
     depths = {u["depth"]["id"] for u in use_cases}
+    waves = {u["wave"] for u in use_cases}
     changes = {u["adaptation"]["change"] for u in use_cases}
     goal_counts = {g: sum(1 for u in use_cases if u["goal"] == g) for g in data["goal_ids"]}
     tiers = {
@@ -1005,6 +1013,7 @@ def build_explorer_data(repo_root: Path = ROOT) -> dict:
             "stages": [{"id": s, "label": STAGE_LABELS[s]} for s in STAGE_LABELS if s in stages],
             "tiers": [t for t in TIERS if t in tiers],
             "depths": [d for d in DEPTH_LABELS if d in depths],
+            "waves": [w for w in WAVES if w in waves],
             "changes": [c for c in CHANGE_ORDER if c in changes],
         },
         "use_cases": use_cases,
