@@ -747,7 +747,7 @@ def _idea_cards(tree):
 @pytest.mark.site_output
 def test_home_tabs_mark_use_cases(explorer_dist):
     data = _data()
-    assert (len(data["use_cases"]), len(data["ideas"])) == (22, 7)
+    assert (len(data["use_cases"]), len(data["ideas"])) == (17, 12)
     tree = _home(explorer_dist)
     _check_tabs(tree, data, "use-cases")
     # The tabs sit inside the gallery band, above its heading.
@@ -760,10 +760,10 @@ def test_home_tabs_mark_use_cases(explorer_dist):
 def test_gallery_holds_no_idea(explorer_dist):
     data = _data()
     idea_slugs = {i["slug"] for i in data["ideas"]}
-    assert idea_slugs and len(idea_slugs) == 7
+    assert idea_slugs and len(idea_slugs) == 12
     tree = _home(explorer_dist)
     cards = _cards(tree)
-    assert len(cards) == len(data["use_cases"]) == 22
+    assert len(cards) == len(data["use_cases"]) == 17
     assert not {c.attrs["data-card"] for c in cards} & idea_slugs
     hrefs = [a.attrs.get("href", "") for c in cards for a in c.find_all(lambda n: n.tag == "a")]
     assert not [h for h in hrefs if any(f"/{s}/" in h for s in idea_slugs)]
@@ -792,7 +792,7 @@ def test_ideas_page(explorer_dist):
     assert text["notes"]["contribute"] in paragraphs
 
     cards = _idea_cards(tree)
-    assert len(cards) == len(data["ideas"]) == 7
+    assert len(cards) == len(data["ideas"]) == 12
     by_slug = {c.attrs["data-idea"]: c for c in cards}
     assert list(by_slug) == [i["slug"] for i in data["ideas"]]
     for idea in data["ideas"]:

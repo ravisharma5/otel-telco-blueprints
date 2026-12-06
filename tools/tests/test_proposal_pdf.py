@@ -95,8 +95,8 @@ def test_live_url_mapping():
     assert build_pdf.live_url("../platform/adaptation/README.md") == site + "platform/adaptation/"
     assert build_pdf.live_url("../architecture/placement.md") == site + "architecture/placement/"
     assert (
-        build_pdf.live_url("../catalog/security/security-triage/README.md#sources")
-        == site + "recipes/security/security-triage/#sources"
+        build_pdf.live_url("../catalog/security/software-onboarding-cve-review/README.md#sources")
+        == site + "recipes/security/software-onboarding-cve-review/#sources"
     )
     assert build_pdf.live_url("https://example.org/x") == "https://example.org/x"
     assert build_pdf.live_url("#top") == "#top"

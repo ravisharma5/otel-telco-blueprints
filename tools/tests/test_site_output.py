@@ -214,7 +214,7 @@ MOVED_PATH = REPO_ROOT / "tools/site/moved-urls.txt"
 
 def test_every_moved_url_redirects(site_dir):
     pairs = merge_site.read_moves(MOVED_PATH)
-    assert len(pairs) == 16
+    assert len(pairs) == 26
     fragments = 0
     for old, new in pairs:
         page = site_dir / old / "index.html"
@@ -247,7 +247,7 @@ def test_idea_use_case_urls_are_stubs(site_dir):
     from tools.site.export_explorer import build_explorer_data
 
     ideas = build_explorer_data(REPO_ROOT)["ideas"]
-    assert len(ideas) == 7
+    assert len(ideas) == 12
     for idea in ideas:
         stub = site_dir / "use-cases" / idea["slug"] / "index.html"
         assert stub.is_file(), idea["slug"]
@@ -260,7 +260,7 @@ def test_idea_use_case_urls_are_stubs(site_dir):
 def test_ideas_tab_links_resolve(site_dir):
     html = (site_dir / "ideas/index.html").read_text(encoding="utf-8")
     links = sorted({h for h, _ in _anchors(html) if h and "/recipes/ideas/" in h})
-    assert len(links) == 7
+    assert len(links) == 12
     for href in links:
         rel = href.removeprefix("/otel-telco-blueprints/")
         assert (site_dir / rel / "index.html").is_file(), href

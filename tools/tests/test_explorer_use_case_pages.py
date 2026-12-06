@@ -943,12 +943,12 @@ def test_story_on_ran_energy_saving_and_an_entry(explorer_dist, data, copy):
     assert "Hours before a low-traffic period, the gate workflow reads the energy-saving windows your planner, SON, or vendor energy feature proposed." in text
     assert "nrcell-rural-b3" in text
     assert len(full.find_all(lambda n: n.tag == "li")) == 7
-    entry = by_slug["security-triage"]
+    entry = by_slug["software-onboarding-cve-review"]
     assert entry["depth"]["id"] == "entry"
     node = _story(_page(explorer_dist, entry))
-    assert "Detectors raise more alerts" in node.text()
+    assert "Each vendor release waits for security review" in node.text()
     assert "_Stub" not in node.text() and "Stub:" not in node.text()
-    source = (REPO_ROOT / "catalog/security/security-triage/README.md").read_text(encoding="utf-8")
+    source = (REPO_ROOT / "catalog/security/software-onboarding-cve-review/README.md").read_text(encoding="utf-8")
     how = re.search(r"^## How it works[ \t]*\n(.*?)(?=^## |\Z)", source, re.M | re.S)
     h3 = [h.text() for h in node.find_all(lambda n: n.tag == "h3")]
     if how is None or how.group(1).strip().startswith("_Stub:"):
@@ -1165,7 +1165,7 @@ def test_nothing_here_count(explorer_dist, data):
         notes = _in_parts(tree, _key(CPU_SETUP, "any"), lambda n: n.has_class("nothing-here"))
         assert (len(notes) == 1) == (uc["slug"] not in FAR_EDGE_SLUGS), uc["slug"]
         pages += len(notes) == 1
-    assert pages == len(data["use_cases"]) - len(FAR_EDGE_SLUGS) == 21
+    assert pages == len(data["use_cases"]) - len(FAR_EDGE_SLUGS) == 16
 
 
 @pytest.mark.site_output

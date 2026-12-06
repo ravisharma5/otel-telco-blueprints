@@ -548,7 +548,7 @@ def _idea_paths():
     for path in sorted((REPO_ROOT / "catalog/ideas").glob("*/README.md")):
         fm = yaml.safe_load(path.read_text(encoding="utf-8").split("---", 2)[1])
         rows.append((fm["id"], path.relative_to(REPO_ROOT).as_posix()))
-    assert len(rows) == 7
+    assert len(rows) == 12
     return [rel for _uc, rel in sorted(rows)]
 
 
