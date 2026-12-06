@@ -2,7 +2,7 @@
 id: "UC-RES-02"
 type: "use-case"
 title: "5G mobility failure analysis"
-doc_status: done
+doc_status: draft
 domain: "research"
 flagship: false
 depth: "entry"

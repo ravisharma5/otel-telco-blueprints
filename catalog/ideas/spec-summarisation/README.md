@@ -2,7 +2,7 @@
 id: "UC-KNOW-02"
 type: "use-case"
 title: "Standards and change-request summaries"
-doc_status: done
+doc_status: draft
 domain: "standards-knowledge"
 flagship: false
 depth: "entry"

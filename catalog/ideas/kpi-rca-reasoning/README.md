@@ -2,7 +2,7 @@
 id: "UC-RES-01"
 type: "use-case"
 title: "KPI root-cause reasoning"
-doc_status: done
+doc_status: draft
 domain: "research"
 flagship: false
 depth: "entry"

@@ -22,7 +22,7 @@ autonomy_ceiling: "recommend-with-approval"
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Triages alerts from your security detectors, labels each one with your alert taxonomy, and proposes containment to a human approver. Never detects threats or contains them itself. Depends on independently checked detectors, labelled alerts from your network, and a retrained Classification head."
-platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-08", "PB-09", "PB-11"]
+platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-11"]
 clarity_reviewed: "2026-11-20"
 agent_school: []
 card:
@@ -63,7 +63,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), identity and sandbox ([PB-08](../../../platform/security-identity-sandbox/README.md)), and quality operations ([PB-09](../../../platform/quality-operations/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), identity and sandbox ([PB-08](../../../platform/security-identity-sandbox/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), and the action layer ([PB-07](../../../platform/action-layer/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Detectors: your own detectors raise every alert, each checked on its own before this entry reads it; the models don't detect threats
 - [ ] Alert tools: read-only tools for alerts and their evidence under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization)

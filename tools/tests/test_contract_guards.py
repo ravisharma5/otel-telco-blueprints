@@ -85,19 +85,7 @@ CONTRACT_PENDING: dict[str, set[str]] = {
     "RT001": {ROUTER_OPS},
     "GR001": {SITE_GATE},
     "SV001": {"data/serving/options.yaml"},
-    "PBL001": {
-        ROUTER_OPS,
-        "catalog/business-assurance/broadband-digital-troubleshooting/README.md",
-        "catalog/ideas/churn-risk-explanation/README.md",
-        "catalog/ideas/security-triage/README.md",
-        "catalog/network-operations/alarm-triage-adaptation/README.md",
-        "catalog/network-operations/cross-domain-oss-correlation/README.md",
-        "catalog/network-operations/ran-rf-health-checks/README.md",
-        "catalog/network-operations/signalling-trace-analysis/README.md",
-        "catalog/network-operations/transport-ip-diagnostics/README.md",
-        "catalog/security/software-onboarding-cve-review/README.md",
-        "catalog/standards-knowledge/oss-bss-architecture-guidance/README.md",
-    },
+    "PBL001": {ROUTER_OPS},
 }
 
 # Guard code -> catalog pages that the roll-out fixes (pages without a Data path yet).

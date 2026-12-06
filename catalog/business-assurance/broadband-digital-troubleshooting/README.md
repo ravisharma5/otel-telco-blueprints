@@ -2,7 +2,7 @@
 id: "UC-CARE-02"
 type: "use-case"
 title: "Broadband digital troubleshooting"
-doc_status: done
+doc_status: draft
 domain: "business-assurance"
 flagship: false
 depth: "entry"
@@ -22,7 +22,7 @@ autonomy_ceiling: "recommend-with-approval"
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Helps a care agent troubleshoot a home broadband fault from gateway diagnostics and care articles, and proposes remote fixes for approval. Never talks to the customer. Depends on your device management platform and the customer's consent."
-platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-08", "PB-10", "PB-11"]
+platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 clarity_reviewed: "2026-11-17"
 agent_school: []
 card:
@@ -57,7 +57,7 @@ _Stub: this catalog entry has no worked example or diagram yet._
 ## What you need
 
 - [ ] Models: the five slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
-- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
+- [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), and quality operations ([PB-09](../../../platform/quality-operations/README.md))
 - [ ] Components: one product for each role in the components table
 - [ ] Consent: the customer's consent, or another lawful basis your data protection officer records, before any diagnostic read; map the processing to the [PB-10 privacy map](../../../platform/compliance-operating-model/README.md#privacy-map-for-gdpr-and-eprivacy)
 - [ ] Integrations: read-only diagnostic tools through the MCP gateway, under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization)

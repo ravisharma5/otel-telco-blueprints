@@ -2,7 +2,7 @@
 id: "UC-SEC-02"
 type: "use-case"
 title: "Signalling attack classification"
-doc_status: done
+doc_status: draft
 domain: "security"
 flagship: false
 depth: "entry"

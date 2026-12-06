@@ -2,7 +2,7 @@
 id: "UC-SW-03"
 type: "use-case"
 title: "O-RAN RIC xApp assistant"
-doc_status: done
+doc_status: draft
 domain: "network-software"
 flagship: false
 depth: "entry"
