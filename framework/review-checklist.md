@@ -28,6 +28,7 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 | RF001 | error | Facet (autonomy ceiling or placement tier) missing or invalid |
 | SC001 | error | Sections missing or out of order, or the first section is wrong (at a glance on platform and reference pages, Problem and value on use-case pages), or a Contribute section sits on a page that is not an idea |
 | SC002 | error | A recipe has a stub section, or a section a catalog entry must fill is a stub |
+| SC003 | error | A use-case page still holds a stub (`_Stub:`) but has `doc_status: done` (a warning while pages are corrected) |
 | DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Components and what you build); an optional seventh, Concurrency and approvals, may sit between Safety valves and Components and what you build |
 | DA002 | error | Model call names no endpoint for a slot in `otel_slots`, or holds no JSON example |
 | DA003 | error | The Data path and build section is a stub, or names an endpoint, flag, or image tag the blueprints never use (`/v1/systemone`, `/v1/score`, runtime adapter loading, `:latest`) |

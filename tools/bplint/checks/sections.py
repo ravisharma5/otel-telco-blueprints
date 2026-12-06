@@ -1,4 +1,7 @@
-"""SC001, SC002, AG001: section order, declared stubs, and at-a-glance labels.
+"""SC001, SC002, SC003, AG001: section order, declared stubs, and at-a-glance labels.
+
+SC003: a use-case page whose body holds the stub marker cannot have
+`doc_status: done` (warning while budgets.yaml sets `contract_level: warning`).
 
 The first section is the first title in the type's budgets.yaml section list:
 At a glance on platform and reference pages, Problem and value on use-case
@@ -11,7 +14,7 @@ from __future__ import annotations
 
 from ..ideas import is_idea
 from ..report import Finding
-from . import structure_type
+from . import contract_severity, structure_type
 
 GLANCE = "At a glance"
 
@@ -101,6 +104,19 @@ def _stub_findings(doc, ctx, btype, tcfg) -> list[Finding]:
     return out
 
 
+def _stub_status_findings(doc, ctx, btype) -> list[Finding]:
+    """SC003: a page that still holds a stub is not done."""
+    marker = ctx.budgets.get("stub_marker")
+    fm = doc.front_matter
+    if btype != "use-case" or not marker or fm.get("doc_status") != "done":
+        return []
+    stub = next((s for s in doc.sections if marker in s.body_text), None)
+    if stub is None:
+        return []
+    text = f"section '{stub.title}' holds a stub ('{marker}'), so doc_status cannot be 'done'; fill it or set 'review'"
+    return [Finding(doc.path, stub.line, 1, contract_severity(ctx), "SC003", text)]
+
+
 def _glance_findings(doc, tcfg) -> list[Finding]:
     rows = tcfg.get("at_a_glance_rows") or []
     if not rows:
@@ -136,5 +152,6 @@ def check(doc, ctx) -> list[Finding]:
     return (
         _order_findings(doc, expected, missing)
         + _stub_findings(doc, ctx, btype, tcfg)
+        + _stub_status_findings(doc, ctx, btype)
         + _glance_findings(doc, tcfg)
     )

@@ -1,4 +1,4 @@
-"""Tests for SC001, SC002, AG001, and BG001.
+"""Tests for SC001, SC002, SC003, AG001, and BG001.
 
 Use-case pages have no At a glance: they open with Problem and value, and idea
 pages close with Contribute. AG001 runs on platform pages (and reference pages).
@@ -367,3 +367,40 @@ def test_every_use_case_page_gets_the_data_path_allowance(tmp_path, depth):
     secs["Problem and value"] = words(PAGE_WORDS[depth] + DATA_PATH_WORDS + 10)
     findings = _bg001(tmp_path, use_case_fm(depth=depth), secs)
     assert len(findings) == 1 and f"budget {PAGE_WORDS[depth] + DATA_PATH_WORDS}" in findings[0].message
+
+
+# ---- SC003: a stub page is not done -----------------------------------------
+
+
+def _stub_page(doc_status):
+    secs = use_case_sections()
+    secs["How it works"] = "_Stub: steps come later._"  # an entry may stub How it works (SC002)
+    fm = use_case_fm(doc_status=doc_status, clarity_reviewed="2026-11-01" if doc_status == "done" else None)
+    return render(fm, secs)
+
+
+def test_stub_done_is_sc003_warning_under_contract_level(tmp_path):
+    findings = [f for f in lint(tmp_path, _stub_page("done")) if f.code == "SC003"]
+    assert [(f.severity, "How it works" in f.message) for f in findings] == [("warning", True)]
+
+
+def test_stub_done_is_sc003_error_without_contract_level(tmp_path):
+    findings = [f for f in lint(tmp_path, _stub_page("done"), contract_level=False) if f.code == "SC003"]
+    assert [f.severity for f in findings] == ["error"]
+
+
+@pytest.mark.parametrize("status", ["draft", "review"])
+def test_stub_not_done_has_no_sc003(tmp_path, status):
+    assert codes(lint(tmp_path, _stub_page(status)), "SC003") == []
+
+
+def test_no_stub_done_has_no_sc003(tmp_path):
+    fm = use_case_fm(doc_status="done", clarity_reviewed="2026-11-01")
+    assert codes(lint(tmp_path, render(fm, use_case_sections())), "SC003") == []
+
+
+def test_stub_done_platform_page_has_no_sc003(tmp_path):
+    secs = platform_sections()
+    secs["Operating model"] = "_Stub: later._"
+    fm = platform_fm(doc_status="done", clarity_reviewed="2026-11-01")
+    assert codes(lint(tmp_path, render(fm, secs)), "SC003") == []
