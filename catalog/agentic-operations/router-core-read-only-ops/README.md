@@ -184,7 +184,7 @@ Each question makes one 31B call per tool round plus the answer turn, and one Sa
 - [ ] Agent identity: a workload identity bound to the read roles only, as PB-08 sets out
 - [ ] Subscriber data: subscription reads stay under your data protection officer's controls, and test sets use fictitious subscribers only
 - [ ] Traces: every tool call, Safety outcome, and answer, as PB-09 sets out
-- [ ] Placement: the shared regional pool serves Safety, and the shared core pool serves the 31B, as [PB-04](../../../platform/serving-routing-placement/README.md#shared-model-pools) sets out
+- [ ] Placement: the shared regional pool serves Safety. The shared core pool serves the large LLM, as [PB-04](../../../platform/serving-routing-placement/README.md#shared-model-pools) sets out
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags. The 31B tool-call flags wait on a smoke test.
 
