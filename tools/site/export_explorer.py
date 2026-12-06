@@ -161,7 +161,11 @@ def _sandbox(sb, rel: str) -> dict:
 
 
 def _adaptation(ad, rel: str) -> dict:
-    """The explorer's view of a use case's adaptation field: rung, model change, and expertise labels."""
+    """The explorer's view of a use case's adaptation field: rung, model change, and expertise labels.
+
+    CHANGE_OF_RUNG maps every rung, configure included, to a model change, so a
+    page with no LLM shows "No model change" like the other no-change rungs.
+    """
     if not isinstance(ad, dict) or ad.get("rung") not in RUNG_LABELS:
         raise SystemExit(f"{rel}: adaptation.rung {(ad or {}).get('rung')!r} has no label")
     chosen = ad.get("expertise") or []

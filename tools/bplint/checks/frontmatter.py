@@ -3,13 +3,19 @@
 DP001: a flagship use case must be a recipe (depth: recipe).
 AD001: a use case's adaptation field must agree with its OTel slots: the
 Classification slot, a retraining rung, and a Classification labels item go
-together; taxonomy, gate labels, and corpus follow the Classification,
-Decision, and Embedding slots; tool contracts expertise and a tool contract
-item go together; LoRA training data only with the lora-if-gap rung; a golden
-set always.
-SB001: a use case's sandbox fit must agree with its autonomy ceiling: a use
-case that can act within policy needs whole-agent, and an inform-only use case
-cannot be whole-agent. SB002: the "### Sandbox" subsection of What you need
+together; a page with no LLM slot and no retraining rung uses the configure
+rung, and configure never sits with the LLM or Classification slot; rungs that
+name retrieval or skills need the LLM slot; a RAG corpus item needs the
+Embedding and LLM slots; taxonomy, gate labels, and corpus follow the
+Classification, Decision, and Embedding slots; tool contracts expertise and a
+tool contract item go together; LoRA training data only with the lora-if-gap
+rung; a golden set always.
+SB001: a use case's sandbox fit must agree with its agent loop and autonomy
+ceiling. The agent loop is sandbox.agent_loop, defaulting to whether the LLM
+slot is listed. With no agent loop the fit is none. An agent loop alone needs
+no sandbox: an agent loop that can act within policy needs whole-agent,
+whole-agent needs an agent loop, and an inform-only use case cannot be
+whole-agent. SB002: the "### Sandbox" subsection of What you need
 appears only when a sandbox applies: required when the fit is not 'none',
 absent when it is 'none'. The other page-text rules for the fit live in the
 tests.
@@ -201,6 +207,7 @@ def _depth_findings(doc, fm) -> list[Finding]:
 _RETRAIN_RUNGS = {"head-retrain", "lora-if-gap"}
 # No-model-change rungs whose rendered text says the page retrieves; skills is the one without retrieval.
 _RETRIEVAL_RUNGS = {"retrieval", "retrieval-and-skills"}
+_SKILLS_RUNGS = {"skills", "retrieval-and-skills"}
 
 
 def _adaptation_messages(fm) -> list[str]:
@@ -217,7 +224,15 @@ def _adaptation_messages(fm) -> list[str]:
     out = []
 
     classify = "classification" in slots
+    has_llm = "llm" in slots
     retrains = rung in _RETRAIN_RUNGS
+    if not has_llm and not retrains and rung != "configure":
+        out.append(
+            f"a page with no LLM slot and no retraining rung changes no model and has no agent to give "
+            f"retrieval or skills, so use rung 'configure'; found rung '{rung}'"
+        )
+    if rung == "configure" and (has_llm or classify):
+        out.append("rung 'configure' is for pages with neither the LLM nor the Classification slot")
     labels_ok = not has_bring or (("classification-labels" in mechs) == classify)
     if classify != retrains or not labels_ok:
         out.append(
@@ -229,12 +244,18 @@ def _adaptation_messages(fm) -> list[str]:
     for exp, slot in (("taxonomy", "classification"), ("gate-labels", "decision"), ("corpus", "embedding")):
         if (exp in expertise) != (slot in slots):
             out.append(f"expertise '{exp}' must be listed if and only if '{slot}' is in otel_slots")
-    if has_bring and ("rag-corpus" in mechs) != ("embedding" in slots):
-        out.append("a rag-corpus bring item needs the embedding slot, and the embedding slot needs one")
+    if has_bring and ("rag-corpus" in mechs) != ("embedding" in slots and has_llm):
+        out.append(
+            "a rag-corpus bring item needs the embedding and llm slots, and a page with both needs one"
+        )
     if has_bring and ("tool-contract" in mechs) != ("tool-contracts" in expertise):
         out.append("expertise 'tool-contracts' and a tool-contract bring item must go together")
     if rung in _RETRIEVAL_RUNGS and "embedding" not in slots:
         out.append(f"rung '{rung}' names retrieval, so the embedding slot must be in otel_slots")
+    if rung in _RETRIEVAL_RUNGS and not has_llm:
+        out.append(f"rung '{rung}' retrieves for an LLM, so the llm slot must be in otel_slots")
+    if rung in _SKILLS_RUNGS and not has_llm:
+        out.append(f"rung '{rung}' gives skills to an LLM, so the llm slot must be in otel_slots")
     if rung == "skills" and "embedding" in slots:
         out.append("rung 'skills' does no retrieval; with the embedding slot use 'retrieval-and-skills'")
     if "lora-data" in mechs and rung != "lora-if-gap":
@@ -252,6 +273,15 @@ def _adaptation_findings(doc, fm) -> list[Finding]:
     ]
 
 
+def agent_loop(fm) -> bool:
+    """sandbox.agent_loop when set, else whether the LLM slot is listed."""
+    sb = fm.get("sandbox") if isinstance(fm.get("sandbox"), dict) else {}
+    loop = sb.get("agent_loop")
+    if isinstance(loop, bool):
+        return loop
+    return "llm" in (fm.get("otel_slots") or [])
+
+
 def _sandbox_messages(fm) -> list[str]:
     """SB001 rule failures, one message per rule. Runs after the schema passes."""
     sb = fm.get("sandbox")
@@ -259,10 +289,16 @@ def _sandbox_messages(fm) -> list[str]:
         return []
     fit = sb.get("fit")
     ceiling = fm.get("autonomy_ceiling")
+    loop = agent_loop(fm)
     out = []
-    if ceiling == "act-within-policy" and fit != "whole-agent":
+    if not loop and fit != "none":
         out.append(
-            "a use case that can act within policy can make changes on its own, so sandbox the whole agent "
+            "with no agent loop no agent runs code or needs isolation, so the fit is 'none' "
+            f"(set sandbox.agent_loop if a loop exists); found fit '{fit}'"
+        )
+    if loop and ceiling == "act-within-policy" and fit != "whole-agent":
+        out.append(
+            "an agent loop that can act within policy makes changes on its own, so sandbox the whole agent "
             f"(fit 'whole-agent'); found fit '{fit}'"
         )
     if fit == "whole-agent" and ceiling == "inform":

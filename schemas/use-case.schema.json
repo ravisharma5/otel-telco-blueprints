@@ -55,8 +55,8 @@
       "required": ["rung", "expertise", "bring"],
       "properties": {
         "rung": {
-          "description": "retrieval, skills, and retrieval-and-skills change no model; a rung that names retrieval needs the embedding slot, and skills is the rung without it. head-retrain retrains the Classification head; lora-if-gap also trains a LoRA adapter, only if a measured gap remains after retrieval and skills.",
-          "enum": ["retrieval", "skills", "retrieval-and-skills", "head-retrain", "lora-if-gap"]
+          "description": "configure, retrieval, skills, and retrieval-and-skills change no model. configure sets thresholds and rules only, for a page with no LLM slot and no retraining rung. A rung that names retrieval needs the embedding and LLM slots, and skills is the rung without retrieval; skills rungs need the LLM slot. head-retrain retrains the Classification head; lora-if-gap also trains a LoRA adapter, only if a measured gap remains after retrieval and skills.",
+          "enum": ["configure", "retrieval", "skills", "retrieval-and-skills", "head-retrain", "lora-if-gap"]
         },
         "expertise": {
           "type": "array",
@@ -88,12 +88,16 @@
       }
     },
     "sandbox": {
-      "description": "Which sandbox layer the use case needs on top of the PB-08 base controls. none: the agent only reads through the gateways. execution: sandbox the tools and code it runs. whole-agent: sandbox the agent itself. bplint SB001 checks it against autonomy_ceiling.",
+      "description": "Which sandbox layer the use case needs on top of the PB-08 base controls. none: the agent only reads through the gateways and runs no code, or there is no agent loop. execution: sandbox the tools and code it runs. whole-agent: sandbox the agent itself. bplint SB001 checks it against autonomy_ceiling and the agent loop.",
       "type": "object",
       "additionalProperties": false,
       "required": ["fit", "why"],
       "properties": {
         "fit": { "enum": ["none", "execution", "whole-agent"] },
+        "agent_loop": {
+          "description": "Whether an agent loop exists: an LLM that calls tools and decides its next step. Defaults to whether llm is in otel_slots. Set false when the LLM only writes text in a fixed workflow. A loop alone never needs a sandbox; fit records whether the agent runs code or needs whole-agent isolation.",
+          "type": "boolean"
+        },
         "why": {
           "description": "One line of 12 words or fewer naming the trigger.",
           "type": "string",

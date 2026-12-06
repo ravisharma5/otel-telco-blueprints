@@ -520,6 +520,79 @@ def test_lora_data_only_with_lora_if_gap(tmp_path):
     assert lint(tmp_path, render(ok, use_case_sections())) == []
 
 
+NO_LLM_CLASSIFY_SLOTS = ["classification", "safety"]
+NO_LLM_CLASSIFY_PLACEMENT = {"regional": {"runs": ["classification", "safety"], "note": ""}}
+DECISION_ONLY = {"otel_slots": ["decision"], "placement": {"regional": {"runs": ["decision"], "note": ""}}}
+
+
+def no_llm_fm(rung, slots=None, placement=None, **adaptation):
+    """A page without the LLM slot: Decision only by default, gate policy brought."""
+    ad = {"rung": rung, "expertise": ["golden-set", "gate-labels"], "bring": [_item("gate-policy")]}
+    ad.update(adaptation)
+    return use_case_fm(
+        otel_slots=slots or DECISION_ONLY["otel_slots"],
+        placement=placement or DECISION_ONLY["placement"],
+        adaptation=ad,
+    )
+
+
+def test_configure_rung_passes_without_llm(tmp_path):
+    assert lint(tmp_path, render(no_llm_fm("configure"), use_case_sections())) == []
+
+
+@pytest.mark.parametrize("rung", ["skills", "retrieval"])
+def test_configure_required_without_llm_or_retraining(tmp_path, rung):
+    assert "use rung 'configure'" in ad001(tmp_path, no_llm_fm(rung))
+
+
+def test_configure_with_llm_is_ad001(tmp_path):
+    ad = dict(UC_ADAPTATION, rung="configure")
+    assert "rung 'configure' is for pages with neither" in ad001(tmp_path, use_case_fm(adaptation=ad))
+
+
+def _no_llm_classify(rung):
+    return no_llm_fm(
+        rung,
+        slots=NO_LLM_CLASSIFY_SLOTS,
+        placement=NO_LLM_CLASSIFY_PLACEMENT,
+        expertise=["taxonomy", "golden-set"],
+        bring=[_item("classification-labels")],
+    )
+
+
+def test_head_retrain_without_llm_passes(tmp_path):
+    # A retraining rung needs the Classification slot, not an LLM.
+    assert lint(tmp_path, render(_no_llm_classify("head-retrain"), use_case_sections())) == []
+
+
+def test_configure_with_classification_is_ad001(tmp_path):
+    msg = ad001(tmp_path, _no_llm_classify("configure"))
+    assert "rung 'configure' is for pages with neither" in msg
+    assert "retraining rung" in msg
+
+
+def test_rag_corpus_without_llm_is_ad001(tmp_path):
+    fm = no_llm_fm(
+        "configure",
+        slots=["embedding"],
+        placement={"far-edge": {"runs": ["embedding"], "note": ""}},
+        expertise=["golden-set", "corpus"],
+        bring=[_item("gate-policy"), _item("rag-corpus")],
+    )
+    fm["placement_tier"] = ["far-edge"]
+    assert "rag-corpus bring item needs the embedding and llm slots" in ad001(tmp_path, fm)
+    fm["adaptation"]["bring"] = [_item("gate-policy")]
+    assert lint(tmp_path, render(fm, use_case_sections())) == []
+
+
+def test_skills_without_llm_is_ad001(tmp_path):
+    from tools.bplint.checks.frontmatter import _adaptation_messages
+
+    msgs = _adaptation_messages(no_llm_fm("skills"))
+    assert any("rung 'skills' gives skills to an LLM" in m for m in msgs), msgs
+    assert "skills to an LLM" in ad001(tmp_path, no_llm_fm("skills"))
+
+
 # ---- SB001 ----------------------------------------------------------------
 
 
@@ -586,6 +659,53 @@ def test_sandbox_subsection_with_fit_none_is_sb002(tmp_path):
 def test_sb001_finding_from_the_linter(tmp_path):
     msg = sb001(tmp_path, use_case_fm(sandbox=_sb("whole-agent"), autonomy_ceiling="inform"))
     assert msg.startswith("$.sandbox:") and "inform" in msg
+
+
+def _sb_loop(fit, loop):
+    return dict(_sb(fit), agent_loop=loop)
+
+
+def test_whole_agent_without_agent_loop_is_sb001(tmp_path):
+    fm = use_case_fm(autonomy_ceiling="act-within-policy", sandbox=_sb_loop("whole-agent", False))
+    assert "no agent loop" in sb001(tmp_path, fm)
+
+
+def test_no_llm_means_no_agent_loop(tmp_path):
+    from tools.bplint.checks.frontmatter import _sandbox_messages, agent_loop
+
+    fm = no_llm_fm("configure")
+    assert agent_loop(fm) is False
+    for fit in ("execution", "whole-agent"):
+        msgs = _sandbox_messages(dict(fm, sandbox=_sb(fit), autonomy_ceiling="act-within-policy"))
+        assert len(msgs) == 1 and "no agent loop" in msgs[0], msgs
+    # An act-within-policy page with no LLM keeps fit none.
+    assert _sandbox_messages(dict(fm, sandbox=_sb("none"), autonomy_ceiling="act-within-policy")) == []
+
+
+def test_agent_loop_false_overrides_llm(tmp_path):
+    from tools.bplint.checks.frontmatter import _sandbox_messages, agent_loop
+
+    fm = use_case_fm(autonomy_ceiling="act-within-policy", sandbox=_sb_loop("none", False))
+    assert agent_loop(fm) is False and "llm" in fm["otel_slots"]
+    assert _sandbox_messages(fm) == []
+    assert lint(tmp_path, render(fm, sandbox_sections("none", "act-within-policy"))) == []
+
+
+def test_agent_loop_true_without_llm_is_a_loop():
+    from tools.bplint.checks.frontmatter import _sandbox_messages, agent_loop
+
+    fm = dict(no_llm_fm("configure"), sandbox=_sb_loop("whole-agent", True), autonomy_ceiling="act-within-policy")
+    assert agent_loop(fm) is True and _sandbox_messages(fm) == []
+
+
+@pytest.mark.parametrize("ceiling", ["inform", "recommend-with-approval"])
+def test_read_only_agent_loop_keeps_none(tmp_path, ceiling):
+    # An agent loop alone never needs a sandbox: fit records code execution and isolation needs.
+    from tools.bplint.checks.frontmatter import _sandbox_messages, agent_loop
+
+    fm = use_case_fm(autonomy_ceiling=ceiling, sandbox=_sb("none"))
+    assert agent_loop(fm) is True
+    assert _sandbox_messages(fm) == []
 
 
 def test_sandbox_why_word_limit_message(tmp_path):

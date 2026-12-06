@@ -47,9 +47,10 @@ SKIPPED_DOMAINS = {"demo"}
 PB03_LINK = "../../../platform/adaptation/README.md"
 PB11_LINK = "../../../platform/bring-your-own-data/README.md"
 
-RUNG_ORDER = ["retrieval", "skills", "retrieval-and-skills", "head-retrain", "lora-if-gap"]
+RUNG_ORDER = ["configure", "retrieval", "skills", "retrieval-and-skills", "head-retrain", "lora-if-gap"]
 CHANGE_ORDER = ["none", "retrain"]
 CHANGE_OF_RUNG = {
+    "configure": "none",
     "retrieval": "none",
     "skills": "none",
     "retrieval-and-skills": "none",
@@ -57,8 +58,10 @@ CHANGE_OF_RUNG = {
     "lora-if-gap": "retrain",
 }
 # A rung that names retrieval needs the embedding slot; skills is the rung without
-# it (bplint AD001), so no label claims retrieval a page does not do.
+# it (bplint AD001), so no label claims retrieval a page does not do. configure is
+# the rung for a page with no LLM: thresholds and rules, no retrieval or skills.
 RUNG_LABELS = {
+    "configure": "No model change: thresholds and rules only",
     "retrieval": "No model change: retrieval only",
     "skills": "No model change: skills and tool contracts",
     "retrieval-and-skills": "No model change: retrieval and skills",
@@ -75,6 +78,7 @@ EXPERTISE_LABELS = {
     "corpus": "Your domain corpus",
 }
 RUNG_PAGE_TEXT = {
+    "configure": "No model change: thresholds and rules you set; no retrieval or skills",
     "retrieval": "No model change: retrieval over your corpus",
     "skills": "No model change: a skill per role and a capability manifest per tool",
     "retrieval-and-skills": "No model change: retrieval, a skill per role, and a capability manifest per tool",

@@ -42,6 +42,7 @@ depth:
 # matter. Must match the labels in tools/site/render_bring.py (a test checks).
 adaptation:
   rung:
+    configure: "No model change: thresholds and rules only"
     retrieval: "No model change: retrieval only"
     skills: "No model change: skills and tool contracts"
     retrieval-and-skills: "No model change: retrieval and skills"

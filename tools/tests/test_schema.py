@@ -124,7 +124,7 @@ def test_use_case_adaptation_is_required():
     assert not v.is_valid({k: x for k, x in USE_CASE.items() if k != "adaptation"})
 
 
-@pytest.mark.parametrize("rung", ["retrieval", "skills", "retrieval-and-skills", "head-retrain", "lora-if-gap"])
+@pytest.mark.parametrize("rung", ["configure", "retrieval", "skills", "retrieval-and-skills", "head-retrain", "lora-if-gap"])
 def test_use_case_adaptation_rungs_pass(rung):
     ad = dict(USE_CASE["adaptation"], rung=rung)
     assert _error_paths(_validator("use-case.schema.json"), dict(USE_CASE, adaptation=ad)) == []
@@ -158,6 +158,13 @@ def test_use_case_bad_adaptation_fails(change):
 def test_use_case_sandbox_is_required():
     v = _validator("use-case.schema.json")
     assert not v.is_valid({k: x for k, x in USE_CASE.items() if k != "sandbox"})
+
+
+@pytest.mark.parametrize("loop", [True, False])
+def test_use_case_sandbox_agent_loop_is_boolean(loop):
+    v = _validator("use-case.schema.json")
+    assert _error_paths(v, dict(USE_CASE, sandbox=dict(USE_CASE["sandbox"], agent_loop=loop))) == []
+    assert not v.is_valid(dict(USE_CASE, sandbox=dict(USE_CASE["sandbox"], agent_loop="no")))
 
 
 @pytest.mark.parametrize("fit", ["none", "execution", "whole-agent"])
