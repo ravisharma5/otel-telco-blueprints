@@ -14,8 +14,9 @@ from tools.tests.conftest import FIXTURES, run_bplint
 
 VALID = sorted(p for p in (FIXTURES / "valid").iterdir() if p.is_dir())
 BROKEN = sorted(p for p in (FIXTURES / "broken").iterdir() if p.is_dir())
-# CR001 is an error (CI blocks it); no fixture code is warning-level today.
-WARNING_CODES: set[str] = set()
+# CR001 is an error (CI blocks it).
+# Warning while contract_level is warning; remove when the key goes.
+WARNING_CODES: set[str] = {"DA004"}
 
 
 def _expected(d):
@@ -28,7 +29,7 @@ def _run(d):
 
 def test_fixture_sets_exist():
     assert len(VALID) == 4
-    assert len(BROKEN) == 22
+    assert len(BROKEN) == 23
     for d in BROKEN:
         assert (d / "README.md").is_file() and (d / "expected.txt").is_file(), d.name
 

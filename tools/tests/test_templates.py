@@ -440,7 +440,16 @@ DATA_PATH_H3 = [
     "Model call",
     "Output and destination",
     "Safety valves",
+    "Concurrency and approvals",
     "Components and what you build",
+]
+CONCURRENCY_HEADER = ["Control", "On this page"]
+CONCURRENCY_ROWS = [
+    "Storm throttling and dedup",
+    "One open investigation per target",
+    "Approval expiry",
+    "Re-check before execution",
+    "Where the approval appears",
 ]
 
 
@@ -458,9 +467,11 @@ def test_template_data_path_section_shape(path):
     assert [tbl[0] for tbl in tables(toks)] == [
         ["Source", "Format or standard", "Collector or tool", "Cadence"],
         ["Output", "Fields", "Destination"],
+        CONCURRENCY_HEADER,
         BUILD_HEADER,
     ]
-    build = tables(toks)[2][1]
+    assert [r[0] for r in tables(toks)[2][1]] == CONCURRENCY_ROWS
+    build = tables(toks)[3][1]
     assert {r[1] for r in build} == {"Build", "Deploy"}
     raw = raw_section(body, DATA_PATH)
     for endpoint in ("/v1/chat/completions", "/v1/completions", "/classify", "/rerank", "/v1/embeddings"):
@@ -468,6 +479,15 @@ def test_template_data_path_section_shape(path):
     for key in ('"max_tokens": 1', '"temperature": 0', '"logprobs": true', '"top_logprobs"', '"enable_thinking": false'):
         assert key in raw, key
     assert not re.search(r"/v1/systemone|/v1/score|:latest|VLLM_ALLOW_RUNTIME_LORA_UPDATING", raw)
+    for rule in (
+        "how many model calls each request makes",
+        "never compare or parse Safety's text",
+        "say when the gate skips it",
+        "The small LLM gets no tools",
+        "Name shared MCP servers by id",
+        "Write-capable pages only",
+    ):
+        assert rule in raw, rule
 
 
 @pytest.mark.parametrize("path", [TEMPLATES / "use-case-blueprint.md", TEMPLATES / "use-case-entry.md"], ids=lambda p: p.name)
@@ -607,7 +627,9 @@ def test_entry_budget_fixture_is_maximal():
     assert len(re.findall(r"^- ", raw_section(body, "Deploy and verify"), re.M)) == 5
     data = raw_section(body, DATA_PATH)
     assert len(re.findall(r"^- ", data, re.M)) == 10
-    assert len(tables(tokens(data))) == 3
+    assert len(tables(tokens(data))) == next(
+        s["tables"] for s in BUDGETS["types"]["use-case"]["sections"] if s["title"] == DATA_PATH
+    )
     head, rows = must_add_rows(body)
     assert head == MUST_ADD_HEADER and len(rows) >= 5
     problem = [ln for ln in raw_section(body, "Problem and value").splitlines() if ln.strip()]

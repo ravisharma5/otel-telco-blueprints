@@ -3,11 +3,20 @@
 The check runs only when a use-case page carries the section; a missing section
 is SC001's job (section order in budgets.yaml).
 
-DA001: the section's H3s are exactly SUBHEADINGS, in order.
+DA001: the section's H3s are exactly SUBHEADINGS, in order, with one optional
+       "Concurrency and approvals" H3 between Safety valves and Components and
+       what you build.
 DA002: Model call names the endpoint of every slot in otel_slots and holds a
        ```json example.
 DA003: the section names a call, flag, or image tag the blueprints never use,
        or the section (or one of its H3s) is a stub.
+DA004: a write-capable page (autonomy ceiling recommend-with-approval or
+       act-within-policy) has the "Concurrency and approvals" H3, and its first
+       table is `| Control | On this page |` with the five fixed controls as its
+       first column, in order. A missing H3 follows `contract_level`; the H3 on
+       a page that cannot write, or a wrong table, is always an error.
+DA005: Model call says, outside code fences, how many model calls each
+       request makes (severity follows `contract_level`).
 """
 
 from __future__ import annotations
@@ -16,7 +25,7 @@ import re
 
 from ..markdown import _MD
 from ..report import Finding
-from . import structure_type
+from . import contract_severity, structure_type
 
 SECTION = "Data path and build"
 SUBHEADINGS = (
@@ -28,6 +37,28 @@ SUBHEADINGS = (
     "Components and what you build",
 )
 MODEL_CALL = "Model call"
+CONCURRENCY = "Concurrency and approvals"
+# The optional H3 sits directly before the last subheading.
+SUBHEADINGS_WITH_CONCURRENCY = SUBHEADINGS[:-1] + (CONCURRENCY,) + SUBHEADINGS[-1:]
+WRITE_CAPABLE = {"recommend-with-approval", "act-within-policy"}
+CONCURRENCY_HEADER = ("Control", "On this page")
+CONCURRENCY_ROWS = (
+    "Storm throttling and dedup",
+    "One open investigation per target",
+    "Approval expiry",
+    "Re-check before execution",
+    "Where the approval appears",
+)
+# A calls-per-request sentence. The second branch needs "calls" after "makes",
+# so "Each check makes a read." does not count.
+CALLS_PER_REQUEST = (
+    re.compile(
+        r"(?i)\bcalls?\b.*\bper (request|investigation|question|alarm|upgrade|change|window|batch)\b"
+    ),
+    re.compile(r"(?i)\beach\b.*\bmakes\b.*\bcalls?\b"),
+)
+_FENCE_BLOCK = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.M | re.S)
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
 # Slot -> (label, pattern) pairs that must all match inside Model call.
 # "/v1/completions" must not match the tail of "/v1/chat/completions".
@@ -71,15 +102,80 @@ def _subsections(sec) -> list[tuple[str, int, str]]:
 
 def _subheading_findings(doc, sec, subs) -> list[Finding]:
     titles = tuple(t for t, _, _ in subs)
-    if titles == SUBHEADINGS:
+    if titles in (SUBHEADINGS, SUBHEADINGS_WITH_CONCURRENCY):
         return []
     found = ", ".join(titles) if titles else "none"
     return [
         Finding(
             doc.path, sec.line, 1, "error", "DA001",
-            f"'{SECTION}' needs these subheadings in this order: {', '.join(SUBHEADINGS)}; found {found}",
+            f"'{SECTION}' needs these subheadings in this order: {', '.join(SUBHEADINGS)}"
+            f" (with an optional '{CONCURRENCY}' before the last); found {found}",
         )
     ]
+
+
+def _cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def _first_table(body: str) -> list[list[str]] | None:
+    """Rows (header first, separator dropped) of the first pipe table in body, else None."""
+    rows, started = [], False
+    for ln in _FENCE_BLOCK.sub("", body).splitlines():
+        if ln.lstrip().startswith("|"):
+            started = True
+            rows.append(_cells(ln))
+        elif started:
+            break
+    if len(rows) < 2:
+        return None
+    return [rows[0]] + rows[2:]
+
+
+def _concurrency_findings(doc, ctx, sec, subs) -> list[Finding]:
+    ceiling = doc.front_matter.get("autonomy_ceiling")
+    sub = next(((line, body) for t, line, body in subs if t == CONCURRENCY), None)
+    if sub is None:
+        if ceiling not in WRITE_CAPABLE:
+            return []
+        text = (
+            f"autonomy ceiling '{ceiling}' can write, so '{SECTION}' needs a '{CONCURRENCY}' "
+            f"subheading before '{SUBHEADINGS[-1]}'"
+        )
+        return [Finding(doc.path, sec.line, 1, contract_severity(ctx), "DA004", text)]
+    line, body = sub
+    if ceiling not in WRITE_CAPABLE:
+        text = f"autonomy ceiling '{ceiling}' cannot write, so remove the '{CONCURRENCY}' subheading"
+        return [Finding(doc.path, line, 1, "error", "DA004", text)]
+    table = _first_table(body)
+    want = "| " + " | ".join(CONCURRENCY_HEADER) + " |"
+    if table is None:
+        return [Finding(doc.path, line, 1, "error", "DA004", f"'{CONCURRENCY}' needs the {want} table")]
+    out = []
+    if tuple(table[0]) != CONCURRENCY_HEADER:
+        out.append(f"'{CONCURRENCY}' table header must be {want}")
+    labels = tuple(r[0].replace("**", "").strip() for r in table[1:] if r)
+    if labels != CONCURRENCY_ROWS:
+        out.append(
+            f"'{CONCURRENCY}' table rows must be, in order: {', '.join(CONCURRENCY_ROWS)}; "
+            f"found {', '.join(labels) if labels else 'none'}"
+        )
+    return [Finding(doc.path, line, 1, "error", "DA004", text) for text in out]
+
+
+def _calls_findings(doc, ctx, subs) -> list[Finding]:
+    call = next(((line, body) for t, line, body in subs if t == MODEL_CALL), None)
+    if call is None:
+        return []  # DA001 reports the missing subheading
+    line, body = call
+    prose = _COMMENT.sub("", _FENCE_BLOCK.sub("", body))
+    if any(p.search(ln) for ln in prose.splitlines() for p in CALLS_PER_REQUEST):
+        return []
+    text = (
+        "Model call needs a sentence saying how many model calls each request makes, "
+        "for example 'Each request makes two model calls: ... per request.'"
+    )
+    return [Finding(doc.path, line, 1, contract_severity(ctx), "DA005", text)]
 
 
 def _endpoint_findings(doc, subs) -> list[Finding]:
@@ -145,4 +241,6 @@ def check(doc, ctx) -> list[Finding]:
         _subheading_findings(doc, sec, subs)
         + _endpoint_findings(doc, subs)
         + _forbidden_findings(doc, sec, marker, subs)
+        + _concurrency_findings(doc, ctx, sec, subs)
+        + _calls_findings(doc, ctx, subs)
     )

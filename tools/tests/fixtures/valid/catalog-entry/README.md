@@ -72,6 +72,7 @@ The `llm` slot answers from the widget manual and cites the page, and nothing ch
 ### Model call
 
 `llm`: `POST /v1/chat/completions`, with the question and the passages that match it.
+Each request makes one model call: one LLM call per request.
 
 ```json
 {"model": "otel-llm", "messages": [{"role": "user", "content": "Rated voltage of wid-0042?"}]}

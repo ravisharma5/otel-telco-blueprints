@@ -72,7 +72,7 @@ def test_data_path_section_is_ordered_after_how_it_works():
     i = titles.index(DATA_PATH)
     assert titles[i - 1] == "How it works" and titles[i + 1] == "What you need"
     sec = UC_BUDGETS["sections"][i]
-    assert (sec["tables"], sec["bullets"], sec["lines"]) == (3, 10, 10)
+    assert (sec["tables"], sec["bullets"], sec["lines"]) == (4, 10, 10)
 
 
 def test_other_missing_sections_stay_errors(tmp_path):

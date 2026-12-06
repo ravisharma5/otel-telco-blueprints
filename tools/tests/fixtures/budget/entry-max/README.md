@@ -103,7 +103,7 @@ Every source is read-only.
 `llm`: `POST /v1/chat/completions`, with the window, the passages, and the read-only tool list.
 `decision`: `POST /v1/chat/completions`, with "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 5, and "chat_template_kwargs": {"enable_thinking": false}.
 
-Every call carries the window id.
+Each window makes six calls, all carrying the window id.
 
 ```json
 {"model": "otel-llm", "messages": [{"role": "user", "content": "Triage window wsite-07-0001"}]}
@@ -130,6 +130,16 @@ Each output carries the window id, so the trace links it to its alerts.
 - A STOP label ends the flow with no action.
 - More than 200 alerts in a window skips the model and pages a person.
 - When a slot is down, the flow writes the alerts to the fault record unchanged.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | Repeat alarms for one fictional widget fold into one queue item |
+| One open investigation per target | A second alarm for the same widget joins the open item |
+| Approval expiry | An approval lapses after 30 minutes and must be asked again |
+| Re-check before execution | The flow re-reads the widget state before anyone acts |
+| Where the approval appears | The demo engineer review queue |
 
 ### Components and what you build
 

@@ -71,6 +71,7 @@ The target KPI is time to first triage, stated here as a target only.
 
 `llm`: `POST /v1/chat/completions`, with the alarm text and the triage instruction.
 `safety`: `POST /v1/completions`, with a "prompt" built from the card template; on thin context it answers "I do not have enough information based on the provided context to answer your question."
+Each request makes two model calls: one LLM call and one Safety call per request.
 
 ```json
 {"model": "otel-llm", "messages": [{"role": "user", "content": "Triage fictional alarm wid-0001"}]}

@@ -70,6 +70,7 @@ The target KPI is time to first triage, stated here as a target only.
 ### Model call
 
 `llm`: `POST /v1/chat/completions`, with the alarm text and the triage instruction.
+Each request makes two model calls: one LLM call and one Safety call per request.
 
 ```json
 {"model": "otel-llm", "messages": [{"role": "user", "content": "Triage fictional alarm wid-0001"}]}
@@ -89,6 +90,16 @@ The target KPI is time to first triage, stated here as a target only.
 
 - An engineer approves every label before anyone acts on it.
 - No label closes an alarm.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | Repeat alarms for one fictional widget fold into one queue item |
+| One open investigation per target | A second alarm for the same widget joins the open item |
+| Approval expiry | An approval lapses after 30 minutes and must be asked again |
+| Re-check before execution | The flow re-reads the widget state before anyone acts |
+| Where the approval appears | The demo engineer review queue |
 
 ### Components and what you build
 

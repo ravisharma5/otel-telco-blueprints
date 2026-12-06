@@ -28,9 +28,11 @@ Run `make lint` from the repo root. Fix every error, and fix or justify every wa
 | RF001 | error | Facet (autonomy ceiling or placement tier) missing or invalid |
 | SC001 | error | Sections missing or out of order, or the first section is wrong (at a glance on platform and reference pages, Problem and value on use-case pages), or a Contribute section sits on a page that is not an idea |
 | SC002 | error | A recipe has a stub section, or a section a catalog entry must fill is a stub |
-| DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Components and what you build) |
+| DA001 | error | The Data path and build section lacks its six subheadings in order (Source and feed, Preparation, Model call, Output and destination, Safety valves, Components and what you build); an optional seventh, Concurrency and approvals, may sit between Safety valves and Components and what you build |
 | DA002 | error | Model call names no endpoint for a slot in `otel_slots`, or holds no JSON example |
 | DA003 | error | The Data path and build section is a stub, or names an endpoint, flag, or image tag the blueprints never use (`/v1/systemone`, `/v1/score`, runtime adapter loading, `:latest`) |
+| DA004 | error | A write-capable page (autonomy ceiling recommend-with-approval or act-within-policy) has no Concurrency and approvals subheading (a warning while pages are corrected); a page that cannot write has one; or its table lacks the Control and On this page header or the five rows in order: Storm throttling and dedup, One open investigation per target, Approval expiry, Re-check before execution, Where the approval appears |
+| DA005 | error | Model call does not say how many model calls each request makes (a warning while pages are corrected) |
 | AG001 | error | A required at-a-glance row is missing (platform and reference pages) |
 | DP001 | error | A flagship use case has `depth: entry`; a flagship is always a recipe |
 | AD001 | error | A use case's adaptation field disagrees with its OTel slots |

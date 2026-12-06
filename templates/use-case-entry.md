@@ -81,9 +81,9 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
 
 ## Data path and build
 
-<!-- budget: 3 tables, 10 bullets, 10 lines ; purpose: how data reaches each slot and what you build -->
+<!-- budget: 4 tables, 10 bullets, 10 lines ; purpose: how data reaches each slot and what you build -->
 
-<!-- Six H3s in this order. Add no Mermaid fence here; How it works holds the diagram. Report no results. -->
+<!-- Six H3s in this order, plus Concurrency and approvals before the last one on write-capable pages. Add no Mermaid fence here; How it works holds the diagram. Report no results. -->
 
 ### Source and feed
 
@@ -115,7 +115,18 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
      Then one json request fence and one json response fence. When the page makes more than one model call,
      number the calls in runtime order, each with its lead-in, request, and response. -->
 
+<!-- State how many model calls each request makes (design counts, not measurements). -->
+
+<!-- Safety: send the question and the passages or tool results the LLM used, in the card prompt on POST /v1/completions;
+     any of the trained abstain phrases or empty output means abstain; never compare or parse Safety's text. -->
+
+<!-- Decision: show a call only where the gate table lets the label change the outcome (write_low at a REVIEW or ACT ceiling);
+     say when the gate skips it. -->
+
+<!-- The small LLM gets no tools; any request with tools goes to the 31B. -->
+
 `<slot>`: `POST <endpoint>`, with <the fields the request names>.
+Each request makes <n> model calls: <one call per slot, in runtime order> per request.
 
 ```json
 {"model": "<served model name>", "messages": [{"role": "user", "content": "<request text>"}]}
@@ -139,7 +150,21 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
 - <What caps the rate or the size of a request>
 - <What happens when a source or a slot is down>
 
+### Concurrency and approvals
+
+<!-- Write-capable pages only (autonomy ceiling recommend-with-approval or act-within-policy). Fixed five rows, in order. -->
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | <How repeated alarms or requests for one target fold into one item> |
+| One open investigation per target | <How a second request for the same target joins the open one> |
+| Approval expiry | <How long an approval stays valid before it must be asked again> |
+| Re-check before execution | <What the flow re-reads just before it acts, and what stops it> |
+| Where the approval appears | <The queue, ticket, or tool where the approver sees and grants it> |
+
 ### Components and what you build
+
+<!-- Name shared MCP servers by id with a link to the integration page; list only tools unique to this page as Build rows. -->
 
 <!-- One table that replaces a separate components table. Deploy rows: the components you install and configure, each named by
      its role and the Red Hat product used, or "your choice". Build rows: your code, config, and data. At least one of each. -->
@@ -154,7 +179,8 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
 <!-- budget: 12 bullets ; purpose: checklist of models, platform blueprints, integrations, tools and data, adaptation, prerequisites -->
 
 <!-- Start the text after each label in lowercase. The tables and the flags fence don't count as bullets. Components live in the
-     Components and what you build table in Data path and build, not here. -->
+     Components and what you build table in Data path and build, not here.
+     Placement: name the shared model pools this page uses (link the serving page's Shared model pools section). -->
 
 - [ ] Models: <the slots in `otel_slots`, each pinned by revision with its licence chain recorded>
 - [ ] Platform blueprints: <the pages for PB-nn, with links>

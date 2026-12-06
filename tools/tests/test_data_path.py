@@ -1,10 +1,11 @@
-"""Tests for DA001, DA002, DA003: the Data path and build section."""
+"""Tests for DA001 to DA005: the Data path and build section."""
 
 from __future__ import annotations
 
 import pytest
 
 from tools.tests.test_frontmatter_checks import (
+    CONCURRENCY_BLOCK,
     codes,
     lint,
     platform_fm,
@@ -32,11 +33,23 @@ CHAT_CALL = (
 )
 
 
-def data_body(model_call=CHAT_CALL, subheadings=None, bodies=None):
-    """Render the section body: H3s in order, each with a one-line body."""
-    bodies = dict(bodies or {})
+CONCURRENCY = "Concurrency and approvals"
+# The default page is write-capable, so it carries the optional seventh H3 (DA004).
+SUBHEADINGS_7 = SUBHEADINGS[:-1] + [CONCURRENCY] + SUBHEADINGS[-1:]
+CONCURRENCY_TABLE = CONCURRENCY_BLOCK.split("\n", 2)[2].strip()
+CALLS_SENTENCE = "Each request makes one model call per request."
+
+
+def data_body(model_call=CHAT_CALL, subheadings=None, bodies=None, calls=True):
+    """Render the section body: H3s in order, each with a one-line body.
+
+    calls=True adds the calls-per-request sentence (DA005) to Model call.
+    """
+    bodies = {CONCURRENCY: CONCURRENCY_TABLE, **(bodies or {})}
+    if calls:
+        model_call = f"{CALLS_SENTENCE}\n\n{model_call}"
     parts = []
-    for title in subheadings if subheadings is not None else SUBHEADINGS:
+    for title in subheadings if subheadings is not None else SUBHEADINGS_7:
         body = bodies.get(title, model_call if title == "Model call" else f"Text about {title.lower()}.")
         parts.append(f"### {title}\n\n{body}\n")
     return "\n".join(parts)
@@ -173,3 +186,117 @@ def test_da_findings_carry_line_numbers(tmp_path):
     lines = text.splitlines()
     # front matter is part of the file, so the line points at the H3 itself
     assert lines[finding.line - 1] == "### Safety valves"
+
+
+# ---- DA001: the optional seventh H3 ----------------------------------------
+
+
+def test_seventh_h3_in_place_passes_da001(tmp_path):
+    assert da(tmp_path, page(data_body(subheadings=SUBHEADINGS_7)), "DA001") == []
+
+
+def test_seventh_h3_out_of_order_is_da001(tmp_path):
+    subs = SUBHEADINGS[:4] + [CONCURRENCY] + SUBHEADINGS[4:]  # before Safety valves
+    findings = da(tmp_path, page(data_body(subheadings=subs)), "DA001")
+    assert len(findings) == 1 and CONCURRENCY in findings[0].message
+
+
+# ---- DA004 -----------------------------------------------------------------
+
+
+def da_lint(tmp_path, text, code, **kw):
+    return [f for f in lint(tmp_path, text, **kw) if f.code == code]
+
+
+def test_concurrency_table_passes_da004(tmp_path):
+    assert da(tmp_path, page(data_body()), "DA004") == []
+
+
+def test_missing_concurrency_h3_is_da004_warning_under_contract_level(tmp_path):
+    (finding,) = da_lint(tmp_path, page(data_body(subheadings=SUBHEADINGS)), "DA004")
+    assert finding.severity == "warning" and CONCURRENCY in finding.message
+
+
+def test_missing_concurrency_h3_is_da004_error_without_contract_level(tmp_path):
+    (finding,) = da_lint(tmp_path, page(data_body(subheadings=SUBHEADINGS)), "DA004", contract_level=False)
+    assert finding.severity == "error"
+
+
+def test_act_within_policy_page_needs_the_h3_too(tmp_path):
+    fm = use_case_fm(
+        autonomy_ceiling="act-within-policy", sandbox={"fit": "whole-agent", "why": "Acts on fictional widgets"}
+    )
+    (finding,) = da(tmp_path, page(data_body(subheadings=SUBHEADINGS), fm=fm), "DA004")
+    assert "act-within-policy" in finding.message
+
+
+@pytest.mark.parametrize("ceiling", ["inform", "notify"])
+def test_page_that_cannot_write_without_the_h3_has_no_da004(tmp_path, ceiling):
+    fm = use_case_fm(autonomy_ceiling=ceiling)
+    assert da(tmp_path, page(data_body(subheadings=SUBHEADINGS), fm=fm), "DA004") == []
+
+
+def test_concurrency_h3_on_inform_page_is_da004_error(tmp_path):
+    fm = use_case_fm(autonomy_ceiling="inform")
+    (finding,) = da(tmp_path, page(data_body(), fm=fm), "DA004")
+    assert finding.severity == "error" and "cannot write" in finding.message
+
+
+def test_concurrency_wrong_labels_is_da004_error(tmp_path):
+    table = CONCURRENCY_TABLE.replace("Approval expiry", "Approval timeout")
+    (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: table})), "DA004")
+    assert finding.severity == "error" and "Approval timeout" in finding.message
+
+
+def test_concurrency_reordered_labels_is_da004_error(tmp_path):
+    rows = CONCURRENCY_TABLE.splitlines()
+    table = "\n".join(rows[:2] + [rows[3], rows[2]] + rows[4:])
+    (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: table})), "DA004")
+    assert finding.severity == "error" and "in order" in finding.message
+
+
+def test_concurrency_wrong_header_is_da004_error(tmp_path):
+    table = CONCURRENCY_TABLE.replace("| Control | On this page |", "| Control | Value |")
+    (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: table})), "DA004")
+    assert finding.severity == "error" and "header" in finding.message
+
+
+def test_concurrency_h3_without_table_is_da004_error(tmp_path):
+    (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: "Approvals expire."})), "DA004")
+    assert finding.severity == "error"
+
+
+# ---- DA005 -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Each request makes two model calls: one LLM call and one Safety call per request.",
+        "The flow makes three calls per alarm.",
+        "Each investigation makes up to four model calls.",
+    ],
+)
+def test_calls_per_request_sentence_passes_da005(tmp_path, sentence):
+    body = data_body(f"{sentence}\n\n{CHAT_CALL}", calls=False)
+    assert da(tmp_path, page(body), "DA005") == []
+
+
+def test_missing_calls_sentence_is_da005_warning_under_contract_level(tmp_path):
+    (finding,) = da_lint(tmp_path, page(data_body(calls=False)), "DA005")
+    assert finding.severity == "warning"
+
+
+def test_missing_calls_sentence_is_da005_error_without_contract_level(tmp_path):
+    (finding,) = da_lint(tmp_path, page(data_body(calls=False)), "DA005", contract_level=False)
+    assert finding.severity == "error"
+
+
+def test_each_check_makes_a_read_is_not_a_calls_sentence(tmp_path):
+    body = data_body(f"Each check makes a read.\n\n{CHAT_CALL}", calls=False)
+    assert len(da(tmp_path, page(body), "DA005")) == 1
+
+
+def test_calls_sentence_inside_a_fence_does_not_count(tmp_path):
+    fenced = "```text\nEach request makes two model calls per request.\n```\n\n" + CHAT_CALL
+    assert len(da(tmp_path, page(data_body(fenced, calls=False)), "DA005")) == 1

@@ -69,6 +69,18 @@ UC_GLANCE_VALUES = {"One-liner": UC_ONE_LINER, "Autonomy ceiling": "Recommend wi
 PB_GLANCE_VALUES = {"One-liner": PB_ONE_LINER}
 
 
+# The Concurrency and approvals H3 a write-capable page needs (DA004).
+CONCURRENCY_BLOCK = """### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | Repeat alarms for one widget fold into one item |
+| One open investigation per target | A second alarm joins the open item |
+| Approval expiry | An approval lapses after 30 minutes |
+| Re-check before execution | The flow re-reads the widget state first |
+| Where the approval appears | The engineer review queue |
+"""
+
 # A valid minimal "Data path and build" body. Model call names every slot's
 # endpoint, so tests that change otel_slots never trip DA002 by accident.
 DATA_PATH_BODY = """### Source and feed
@@ -88,6 +100,7 @@ DATA_PATH_BODY = """### Source and feed
 `decision`: `POST /v1/chat/completions`, with `max_tokens` 1, `logprobs`, and `top_logprobs`.
 `safety`: `POST /v1/completions`, with the card prompt.
 `classification`: `POST /classify`; `reranker`: `POST /rerank`; `embedding`: `POST /v1/embeddings`.
+Each request makes one LLM call and one Safety call per request.
 
 ```json
 {"model": "otel-llm", "messages": [{"role": "user", "content": "Triage wid-0001"}]}
@@ -108,12 +121,13 @@ DATA_PATH_BODY = """### Source and feed
 - An engineer approves every label.
 - No label closes an alarm.
 
+{CONCURRENCY}
 ### Components and what you build
 
 | Part | Type | Runs on | What it does |
 |---|---|---|---|
 | Replay set and prompts | Build | Your lab | Checks the triage labels; your team owns them |
-| Demo runtime | Deploy | Regional site | Serves the model |"""
+| Demo runtime | Deploy | Regional site | Serves the model |""".replace("{CONCURRENCY}", CONCURRENCY_BLOCK)
 
 
 def use_case_fm(**overrides):
@@ -172,12 +186,19 @@ def platform_fm(**overrides):
 UC_DEPLOY_VERIFY = "Link the how-to steps.\n\n- Agent-school: 301 (fictional link target)"
 
 
-def use_case_sections():
-    """Use-case sections in budget order; use-case pages have no At a glance."""
+def use_case_sections(ceiling="recommend-with-approval"):
+    """Use-case sections in budget order; use-case pages have no At a glance.
+
+    A ceiling that cannot write (inform, notify) drops the Concurrency and
+    approvals H3, which DA004 allows on write-capable pages only.
+    """
+    data_path = DATA_PATH_BODY
+    if ceiling not in ("recommend-with-approval", "act-within-policy"):
+        data_path = data_path.replace(CONCURRENCY_BLOCK + "\n", "")
     return {
         "Problem and value": "One line about the problem.",
         "How it works": "1. Step one\n2. Step two",
-        "Data path and build": DATA_PATH_BODY,
+        "Data path and build": data_path,
         "What you need": "- A model slot\n- A platform blueprint",
         "Governance": "| Control | Owner |\n|---|---|\n| Approval | NOC |",
         "Sources": SOURCES_HEADER + "\n" + SOURCES_ROW,
@@ -505,9 +526,9 @@ def test_lora_data_only_with_lora_if_gap(tmp_path):
 SANDBOX_SUB = "\n\n### Sandbox\n\n<!-- generated:sandbox start -->\n<!-- generated:sandbox end -->"
 
 
-def sandbox_sections(fit):
+def sandbox_sections(fit, ceiling="recommend-with-approval"):
     """use_case_sections with the Sandbox subsection in What you need when the fit is not none (SB002)."""
-    secs = use_case_sections()
+    secs = use_case_sections(ceiling)
     if fit != "none":
         secs["What you need"] += SANDBOX_SUB
     return secs
@@ -515,7 +536,7 @@ def sandbox_sections(fit):
 
 def sb001(tmp_path, fm):
     """The SB001 messages joined; every finding must be SB001."""
-    findings = lint(tmp_path, render(fm, sandbox_sections(fm["sandbox"]["fit"])))
+    findings = lint(tmp_path, render(fm, sandbox_sections(fm["sandbox"]["fit"], fm["autonomy_ceiling"])))
     assert findings and set(codes(findings)) == {"SB001"}, [f"{f.code} {f.message}" for f in findings]
     return " | ".join(f.message for f in findings)
 

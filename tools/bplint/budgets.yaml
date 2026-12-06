@@ -73,7 +73,7 @@ types:
     # The entry budget comes from the maximal-entry fixture
     # (tools/tests/fixtures/budget/entry-max): 843 prose words, rounded up to 850.
     # The 843 leaves out the fixture's Data path and build section, which
-    # data_path_words covers (the fixture holds 1093 prose words in all).
+    # data_path_words covers (the fixture holds 1097 prose words in all).
     page_words:
       recipe: 1350
       entry: 850
@@ -98,7 +98,7 @@ types:
         diagrams: 1
         steps: 8
       - title: Data path and build
-        tables: 3
+        tables: 4           # source, output, components, and the Concurrency and approvals table on write-capable pages
         bullets: 10
         lines: 10
         # Keeps a missing section at warning level while pages are rolled out.
@@ -141,7 +141,7 @@ types:
       - title: The principle
         lines: 5
       - title: The design
-        tables: 4
+        tables: 5
         steps: 8
         diagrams: 1
       - title: Trade-offs and limits

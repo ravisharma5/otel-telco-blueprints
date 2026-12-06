@@ -47,7 +47,7 @@ Page budget: 1350 prose words for a recipe (about 3 pages), 850 prose words for 
 |---|---|---|
 | 1 | Problem and value | 5 lines (two short paragraphs: the problem, then the value) |
 | 2 | How it works | 1 diagram, 8 steps |
-| 3 | Data path and build | 3 tables, 10 bullets, 10 lines (six fixed H3s, from Source and feed to Components and what you build) |
+| 3 | Data path and build | 4 tables, 10 bullets, 10 lines (six fixed H3s, from Source and feed to Components and what you build, plus Concurrency and approvals before the last one on write-capable pages) |
 | 4 | What you need | 12 bullets (checklist), then the standard replaceable line |
 | 5 | Governance | 3 tables (gate outcome per action, named parameters, RACI) |
 | 6 | Sources | 1 table (canonical Sources table) |
@@ -66,7 +66,7 @@ Page budget: 1350 prose words (about 3 pages). Tables and code, including Mermai
 | 0 | At a glance | 1 table, 5 rows: Question answered, Answer, Audience, OTel slots, Platform blueprints |
 | 1 | The question | 3 lines |
 | 2 | The principle | 5 lines |
-| 3 | The design | 4 tables, 8 steps, 1 diagram |
+| 3 | The design | 5 tables, 8 steps, 1 diagram |
 | 4 | Trade-offs and limits | 1 table |
 | 5 | Used by | 12 bullets (links only) |
 
