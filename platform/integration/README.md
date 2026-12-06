@@ -111,6 +111,134 @@ NOTIFY works two ways. From the assist stage up, an agent may hold direct notify
 | Put every tool description change under review before release | A swapped description can steer the agent toward the wrong tool (tool poisoning) |
 | Use a stateful mock for every API with writes during evaluation and data generation | A static mock that returns one fixed ID teaches the model to cite that ID |
 
+### Shared MCP server catalog
+
+<!-- generated:mcp-servers start -->
+
+#### `tmf-assurance`
+
+| Contract | Value |
+|---|---|
+| Fronts | TMF642 Alarm Management; TMF621 Trouble Ticket; TMF628 Performance Management (plus the TMF657 service quality module where a page uses it) |
+| Tools (class) | `list_alarms` (read); `get_alarm` (read); `search_tickets` (read); `get_ticket` (read); `read_kpis` (read) |
+| Response allow-list | Alarm: `id`, `state`, `perceivedSeverity`, `alarmType`, `probableCause`, `isRootCause`, `serviceAffecting`, `plannedOutageIndicator`, `alarmedObject.id`, correlated alarm ids, `alarmRaisedTime`, threshold crossing, `specificProblemCode`. Ticket: `id`, `status`, `severity`, related entity id and type. Acknowledge, comment, and ticket create go through notify tools or the action request, never this server |
+| Masking | Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and unparsed `alarmDetails` dropped; ticket party data dropped |
+| Typed fields | `alarmType` and `perceivedSeverity` from the TMF642 enums (both security violation values map to one); `probableCause` from an operator allow-list seeded from 3GPP TS 32.111-2 Annex B; `specificProblemCode` from an operator code table; `alarmDetails` parsed by a per-vendor pattern into `counterDeltas` or `threshold`; indicator and counter names from an allow-list; numbers as numbers; any other value is `other` |
+| Caps | Rows and tokens per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
+| Runs on | Regional or core site, beside the OSS, behind the MCP Gateway |
+| On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
+| Use cases | None yet |
+
+#### `tmf-inventory`
+
+| Contract | Value |
+|---|---|
+| Fronts | TMF639 Resource Inventory; TMF638 Service Inventory |
+| Tools (class) | `get_resource` (read); `list_relationships` (read) |
+| Response allow-list | Resource id, category, and relationship ids and types |
+| Masking | Party and place data dropped |
+| Typed fields | Resource category and relationship type from an operator allow-list; any other value is `other` |
+| Caps | Rows and relationship depth per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
+| Runs on | Regional or core site, beside the inventory, behind the MCP Gateway |
+| On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
+| Use cases | None yet |
+
+#### `device-ro`
+
+| Contract | Value |
+|---|---|
+| Fronts | gNMI `Get` and `Subscribe` mode `ONCE` on OpenConfig state paths; NETCONF `<get>` with allow-listed subtree filters; Allow-listed `show` commands under AAA command authorization |
+| Tools (class) | `device_get` (read); `device_show` (read) |
+| Response allow-list | State paths only (`type: STATE` forced); allow-listed subtrees and `show` commands; no `Set`, no `edit-config` |
+| Masking | Secret leaves denied (for example `auth-password`); descriptions hashed |
+| Typed fields | State leaves as typed values (numbers as numbers, enums as enums); counter names from an allow-list; any other value is `other` |
+| Caps | Paths per call and tokens per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; the server logs in to devices as a read-only user with a client certificate |
+| Runs on | Regional site, on the management network, behind the MCP Gateway |
+| On a bad record | Drop and count an unparseable record; fail closed when the device is unreachable |
+| Use cases | None yet |
+
+#### `k8s-cnf-ro`
+
+| Contract | Value |
+|---|---|
+| Fronts | Kubernetes API: pods, container statuses, events, operators, quotas, EndpointSlices; cert-manager `Certificate` status |
+| Tools (class) | `get_pods` (read); `get_events` (read); `get_operators` (read); `get_quotas` (read); `get_certificates` (read) |
+| Response allow-list | Pod and container names, typed reasons, restart counts, exit codes, event reasons and counts, operator and quota status, certificate `notAfter` |
+| Masking | Event `message` and probe output dropped; the service account cannot read Secrets |
+| Typed fields | Container waiting and terminated reasons and kubelet event reasons from allow-lists (for example `CrashLoopBackOff`, `OOMKilled`, `Unhealthy`); probe type from the fixed message prefix (`liveness`, `readiness`, `startup`); `exitCode`, `restartCount`, and `count` as integers; any other value is `other` |
+| Caps | Objects per call and tokens per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; a read-only service account per cluster |
+| Runs on | On each cluster site or the hub, behind the MCP Gateway |
+| On a bad record | Drop and count an unparseable record; fail closed when the API is unreachable |
+| Use cases | None yet |
+
+#### `gitops-ro`
+
+| Contract | Value |
+|---|---|
+| Fronts | Argo CD applications: sync, health, drift, and sync windows; Git repository and pull-request diffs |
+| Tools (class) | `get_app_status` (read); `get_sync_windows` (read); `get_pr_diff` (read) |
+| Response allow-list | Application name, sync status, health status, drift summary, sync windows, and capped pull-request diffs |
+| Masking | Diff lines that match a secret pattern dropped; author identities hashed |
+| Typed fields | Sync and health status from the Argo CD values; any other value is `other` |
+| Caps | Diff size and tokens per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; the server holds no write token |
+| Runs on | Core site or hub, beside the GitOps controller, behind the MCP Gateway |
+| On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
+| Use cases | None yet |
+
+#### `core-sba-ro`
+
+| Contract | Value |
+|---|---|
+| Fronts | NRF `NFStatus` (3GPP TS 29.510); NWDAF analytics (3GPP TS 23.288 and TS 29.520) on an operator-approved path; Subscription reads by handle, through provisioning or UDM |
+| Tools (class) | `nrf_status` (read); `nwdaf_nf_load` (read); `subscription_get` (read) |
+| Response allow-list | NF instance id, type, and status; NF load analytics; allow-listed subscription fields by handle |
+| Masking | Subscribers by handle only; no per-UE analytics; never the UDR directly or authentication data |
+| Typed fields | NF type and status from the TS 29.510 values; load level as a number; any other value is `other` |
+| Caps | Lookups per call and tokens per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; every lookup audited |
+| Runs on | Regional or core site, beside the core network functions, behind the MCP Gateway |
+| On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
+| Use cases | None yet |
+
+#### `dryrun-sandbox`
+
+| Contract | Value |
+|---|---|
+| Fronts | NETCONF validate, or candidate and discard with no commit; Ansible check mode; YANG validation returning paths only |
+| Tools (class) | `validate_config` (read); `check_mode_run` (read); `check_config_paths` (read) |
+| Response allow-list | Result valid or invalid, plus the failing paths only |
+| Masking | No device output and no configuration values returned |
+| Typed fields | Result from a fixed set (valid, invalid); paths from the YANG model; any other value is `other` |
+| Caps | Paths per result capped; a capped result says it was cut |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; no commit right on any device |
+| Runs on | The execution sandbox described in PB-08 Security, identity, and sandbox |
+| On a bad record | Drop and count an unparseable record; fail closed when a check cannot run |
+| Use cases | None yet |
+
+#### `aap-action-intake`
+
+| Contract | Value |
+|---|---|
+| Fronts | `submit_action_request` in the decision gate schema; MCP Server for AAP in read-only mode, for job status |
+| Tools (class) | `submit_action_request` (action request); `get_job_status` (read) |
+| Response allow-list | Validates each request against the decision gate schema and runs the authoritative Safety evidence check on proposals, independent of the agent; returns request id, gate label, status, and reason, never job output |
+| Masking | Job output and credentials never returned |
+| Typed fields | Request fields from the decision gate schema; the class from the capability register, never from the agent; job status from a fixed set; any other value is `other` |
+| Caps | One open request per target (a per-target lock); a duplicate on the same capability and target joins the open request; a second request on a locked target is STOP |
+| Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
+| Runs on | Core site, beside the action orchestration, behind the MCP Gateway |
+| On a bad record | Reject a request that fails schema validation, with the reason; STOP when the lock, the evidence store, or the Safety check is unavailable |
+| Evidence source | Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it |
+| Evidence check | Resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify |
+| Use cases | None yet |
+
+<!-- generated:mcp-servers end -->
+
 ### Knowledge sources and usage rights
 
 Keep a corpus register, and record the licence of every corpus before you index it. A source with an empty usage-rights entry stays out of the index.

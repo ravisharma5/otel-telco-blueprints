@@ -40,6 +40,7 @@ DATA_SCHEMAS = {
     "slot-variants.yaml": "serving-slot-variants.schema.json",
     "flags.yaml": "serving-flags.schema.json",
     "setups.yaml": "serving-setups.schema.json",
+    "pools.yaml": "serving-pools.schema.json",
 }
 SIZING_HEADER = ["Slot", "Precision", "Weights", "Hardware class"]
 MARKERS = ("sizing", "flags-per-slot", "setups", "setup-flags")
@@ -818,3 +819,309 @@ def test_internal_doc_guard_bites(tmp_path):
 
 def test_no_internal_doc_reference():
     assert internal_doc_hits(tracked_files()) == []
+
+
+# ---------- shared model pools (serving page) and shared MCP servers (integration page) ----------
+
+from tools.bplint.slug import github_slug  # noqa: E402
+from tools.tests.test_platform_pages import INTEGRATION  # noqa: E402
+
+INTEGRATION_DIR = REPO_ROOT / "data/integration"
+MCP_SCHEMA = "integration-mcp-servers.schema.json"
+POOL_HEADER = ["Pool", "Tier", "Slot and build", "Weights", "Use cases"]
+POOL_TIERS = ("regional", "core")
+POOL_FIX = (
+    "update data/serving/pools.yaml to match front-page placement "
+    "(plans that change placement edit pools.yaml in the same change), then run `make render`"
+)
+CANONICAL_SERVERS = [
+    "tmf-assurance",
+    "tmf-inventory",
+    "device-ro",
+    "k8s-cnf-ro",
+    "gitops-ro",
+    "core-sba-ro",
+    "dryrun-sandbox",
+    "aap-action-intake",
+]
+MCP_ROWS = [
+    "Fronts",
+    "Tools (class)",
+    "Response allow-list",
+    "Masking",
+    "Typed fields",
+    "Caps",
+    "Authorization",
+    "Runs on",
+    "On a bad record",
+]
+EVIDENCE_ROWS = ["Evidence source", "Evidence check"]
+MCP_HEADING = re.compile(r"^#### `([a-z0-9-]+)`[ \t]*$", re.M)
+
+
+def pools() -> list[dict]:
+    return load("pools.yaml")["pools"]
+
+
+def servers() -> list[dict]:
+    return load("mcp-servers.yaml", INTEGRATION_DIR)["servers"]
+
+
+def front_page_roles() -> set[tuple[str, str]]:
+    """(tier, role) for every regional or core role a front-page page's placement runs."""
+    out = set()
+    for fm, _, _ in render_serving._front_pages():
+        for tier in POOL_TIERS:
+            for role in ((fm.get("placement") or {}).get(tier) or {}).get("runs") or []:
+                out.add((tier, role))
+    return out
+
+
+def raw_rows(table_text: str) -> list[list[str]]:
+    """Cells of every row of the first markdown table in table_text, separator row dropped."""
+    rows = []
+    for line in table_text.splitlines():
+        if not line.startswith("|"):
+            if rows:
+                break
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if all(re.fullmatch(r"-+", c) for c in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def server_tables(text: str) -> dict[str, list[list[str]]]:
+    """Server id -> the contract table rows under its H4."""
+    out = {}
+    matches = list(MCP_HEADING.finditer(text))
+    for i, m in enumerate(matches):
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        out[m.group(1)] = raw_rows(text[m.end() : end])
+    return out
+
+
+def generated(text: str, name: str) -> str:
+    m = re.search(
+        rf"^<!-- generated:{name} start -->\n(.*?)^<!-- generated:{name} end -->$", text, re.M | re.S
+    )
+    assert m, f"no generated:{name} block"
+    return m.group(1)
+
+
+def test_mcp_schema_is_valid():
+    Draft202012Validator.check_schema(json.loads((SCHEMAS / MCP_SCHEMA).read_text()))
+
+
+def test_mcp_servers_validate():
+    errors = [e.message for e in validator(MCP_SCHEMA).iter_errors(load("mcp-servers.yaml", INTEGRATION_DIR))]
+    assert errors == []
+
+
+def test_mcp_schema_rejects_unknown_keys():
+    data = load("mcp-servers.yaml", INTEGRATION_DIR)
+    v = validator(MCP_SCHEMA)
+    for path, _ in _objects(data):
+        bad = copy.deepcopy(data)
+        target = bad
+        for step in path:
+            target = target[step]
+        target["unexpected_key"] = "x"
+        assert not v.is_valid(bad), f"extra key accepted at {path}"
+
+
+def test_mcp_schema_rejects_unknown_tool_class():
+    data = load("mcp-servers.yaml", INTEGRATION_DIR)
+    data["servers"][0]["tools"][0]["class"] = "admin"
+    assert not validator(MCP_SCHEMA).is_valid(data)
+
+
+def test_no_status_or_release_in_mcp_servers():
+    for s in strings(load("mcp-servers.yaml", INTEGRATION_DIR)):
+        assert not STATUS_LABEL.search(s), s
+        assert not STATUS_WORDS.search(s), s
+        assert not PLANNING_ID_RE.search(s), s
+        assert not PRODUCT_RELEASE.search(s), s
+        assert not re.search(r"\bv\d+\.\d+", s), f"spec versions belong in Sources URLs: {s}"
+
+
+def test_render_validates_data_against_schema(tmp_path):
+    data_dir = tmp_path / "serving"
+    shutil.copytree(DATA_DIR, data_dir)
+    data = load("pools.yaml", data_dir)
+    data["pools"][0]["tier"] = "far-edge"
+    (data_dir / "pools.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(SystemExit, match="pools.yaml fails its schema"):
+        render_serving.pools_table(data_dir)
+
+
+# ----- pools -----
+
+
+def test_shared_pools_marker_under_its_h3():
+    text = reference_design_text(SERVING)
+    h3 = text.index("### Shared model pools\n")
+    start = text.index("<!-- generated:shared-pools start -->")
+    end = text.index("<!-- generated:shared-pools end -->")
+    nxt = text.find("\n### ", h3 + 1)
+    assert h3 < start < end < nxt
+    pos = h3_order(["Sizing by hardware class", "Shared model pools", "Edge options and limits"])
+    assert pos == sorted(pos)
+
+
+def test_shared_pools_block_equals_data():
+    text = SERVING.read_text(encoding="utf-8")
+    assert generated(text, "shared-pools") == f"\n{render_serving.pools_table()}\n\n", "run `make render`"
+
+
+def test_pools_cover_front_page_placement():
+    have = {(p["tier"], p["role"]) for p in pools()}
+    missing = sorted(front_page_roles() - have)
+    assert not missing, f"no shared pool for {missing}: {POOL_FIX}"
+
+
+def test_every_pool_has_a_use_case():
+    unused = [p["id"] for p in pools() if not render_serving.pool_use_cases(p)]
+    assert not unused, f"pools no front-page placement uses: {unused}: {POOL_FIX}"
+
+
+def test_one_pool_per_tier_and_role():
+    keys = [(p["tier"], p["role"]) for p in pools()]
+    assert len(keys) == len(set(keys)), f"duplicate (tier, role) pools: {POOL_FIX}"
+    ids = [p["id"] for p in pools()]
+    assert len(ids) == len(set(ids))
+    assert all(p["id"] == f"{p['tier']}-{p['role']}" for p in pools())
+
+
+def test_pool_variants_exist_with_the_pool_role():
+    variants = {v["id"]: v for v in load("slot-variants.yaml")["variants"]}
+    for p in pools():
+        for vid in p["variants"]:
+            assert vid in variants, f"{p['id']}: unknown variant {vid}"
+            assert variants[vid]["role"] == p["role"], f"{p['id']}: {vid} is {variants[vid]['role']}"
+
+
+def test_pool_weights_come_from_sizing_rows():
+    """Every weights figure in the pools table is a sizing_table weights cell (no invented numbers)."""
+    sizing = load("slot-variants.yaml")["sizing_table"]
+    weights = {r["weights"] for r in sizing}
+    slots = {r["slot"] for r in sizing}
+    rows = raw_rows(generated(SERVING.read_text(encoding="utf-8"), "shared-pools"))
+    assert rows[0] == POOL_HEADER
+    assert len(rows) - 1 == len(pools())
+    for row in rows[1:]:
+        for part in row[3].split("; "):
+            slot, sep, value = part.rpartition(": ")
+            assert value in weights, f"{row[0]}: weights {value!r} not in slot-variants.yaml"
+            assert not sep or slot in slots, f"{row[0]}: slot {slot!r} not in slot-variants.yaml"
+
+
+def test_pools_table_has_no_gpu_counts_or_latency():
+    block = generated(SERVING.read_text(encoding="utf-8"), "shared-pools")
+    assert not re.search(r"\d+\s*ms\b|latency|GPUs? per|\d+\s*GPUs?\b|tok/s", block, re.I)
+
+
+def test_pool_use_cases_link_front_page_pages():
+    rows = raw_rows(generated(SERVING.read_text(encoding="utf-8"), "shared-pools"))
+    for row, pool in zip(rows[1:], pools(), strict=True):
+        links = re.findall(r"\]\(\.\./\.\./(catalog/[^)]+)\)", row[4])
+        assert len(links) == len(render_serving.pool_use_cases(pool)), row[0]
+        for rel in links:
+            assert (REPO_ROOT / rel).is_file(), rel
+
+
+# ----- MCP servers -----
+
+
+def test_mcp_servers_marker_under_its_h3():
+    text = reference_design_text(INTEGRATION)
+    h3 = text.index("### Shared MCP server catalog\n")
+    start = text.index("<!-- generated:mcp-servers start -->")
+    end = text.index("<!-- generated:mcp-servers end -->")
+    nxt = text.find("\n### ", h3 + 1)
+    assert h3 < start < end < nxt
+
+
+def test_integration_page_matches_data():
+    text = INTEGRATION.read_text(encoding="utf-8")
+    assert render_serving.render(text, page=render_serving.INTEGRATION_PAGE) == text, "run `make render`"
+
+
+def test_mcp_render_check_bites(tmp_path):
+    data_dir = tmp_path / "integration"
+    shutil.copytree(INTEGRATION_DIR, data_dir)
+    data = load("mcp-servers.yaml", data_dir)
+    data["servers"][0]["caps"] = "No cap"
+    (data_dir / "mcp-servers.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    text = INTEGRATION.read_text(encoding="utf-8")
+    assert render_serving.render(text, data_dir=data_dir, page=render_serving.INTEGRATION_PAGE) != text
+
+
+def test_render_main_check_covers_both_pages():
+    assert set(render_serving.TARGETS) == {SERVING, INTEGRATION}
+    assert render_serving.main(["--check"]) == 0
+
+
+def test_mcp_servers_are_the_canonical_eight():
+    assert [s["id"] for s in servers()] == CANONICAL_SERVERS
+
+
+def test_mcp_server_anchors_on_integration_page():
+    """Each server id is an H4 whose bplint slug (GitHub slug) is the id itself."""
+    text = INTEGRATION.read_text(encoding="utf-8")
+    headings = re.findall(r"^#{1,6} (.+?)[ \t]*$", text, re.M)
+    slugs = [github_slug(h) for h in headings]
+    for sid in CANONICAL_SERVERS:
+        assert f"#### `{sid}`" in text, sid
+        assert slugs.count(sid) == 1, f"anchor #{sid} missing or duplicated"
+
+
+def test_mcp_server_tables_have_contract_rows():
+    tables = server_tables(generated(INTEGRATION.read_text(encoding="utf-8"), "mcp-servers"))
+    assert list(tables) == CANONICAL_SERVERS
+    by_id = {s["id"]: s for s in servers()}
+    for sid, rows in tables.items():
+        assert rows[0] == ["Contract", "Value"], sid
+        extra = [label for label in EVIDENCE_ROWS if label.lower().replace(" ", "_") in by_id[sid]]
+        assert [r[0] for r in rows[1:]] == [*MCP_ROWS, *extra, "Use cases"], sid
+
+
+def test_action_intake_has_evidence_rows():
+    rows = dict(
+        (r[0], r[1])
+        for r in server_tables(generated(INTEGRATION.read_text(encoding="utf-8"), "mcp-servers"))[
+            "aap-action-intake"
+        ][1:]
+    )
+    assert "Evidence source" in rows and "Evidence check" in rows
+    check = rows["Evidence check"]
+    assert "hash" in check and "STOP" in check and "abstain" in check
+    assert "gateway" in rows["Evidence source"].lower() and "never writes" in rows["Evidence source"]
+    assert "Safety evidence check" in rows["Response allow-list"]
+    assert "lock" in rows["Caps"]
+
+
+def test_mcp_typed_fields_send_unknown_values_as_other():
+    for s in servers():
+        assert "`other`" in s["typed_fields"], s["id"]
+
+
+def test_mcp_fail_behaviour_fails_closed():
+    for s in servers():
+        text = s["fail_behaviour"].lower()
+        assert "fail closed" in text or "stop" in text or "reject" in text, s["id"]
+
+
+def test_server_use_cases_from_links(tmp_path):
+    page = tmp_path / "catalog/network-operations/demo/README.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "---\nid: UC-OPS-99\ntitle: Demo\n---\n\nUses [`tmf-assurance`]"
+        "(../../../platform/integration/README.md#tmf-assurance).\n",
+        encoding="utf-8",
+    )
+    catalog = tmp_path / "catalog"
+    assert render_serving.server_use_cases("tmf-assurance", catalog) == ["UC-OPS-99"]
+    assert render_serving.server_use_cases("tmf-inventory", catalog) == []
+    assert render_serving.server_use_cases("tmf", catalog) == []
