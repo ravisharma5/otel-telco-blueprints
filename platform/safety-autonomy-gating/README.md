@@ -14,7 +14,7 @@ top_decisions:
   - "Set a stage per use case and action class"
   - "Promote a stage only on evidence"
 agent_school: [201, 301, 304]
-clarity_reviewed: "2026-11-20"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -45,7 +45,7 @@ Until you answer it, teams disagree on what the agent may do alone, and nobody c
 | Place every control where its risk enters | Guardrails at the gateway only; a control on each path | Input guardrails, tool-response guardrails, the Safety slot, the Decision gate, and output guardrails, each on its own path | Each path carries its own risk. The gateway screens tool traffic that input guardrails never see ([MCP gateway guardrails](https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.5/html/secure_your_traffic/mcp-gateway-guardrails)) |
 | Set a stage per use case and action class | One stage for the whole system; one stage per use case and action class | One stage per use case and action class, kept in a stage register | TM Forum applies autonomy levels to selected scenarios, not whole networks ([TM Forum Autonomous Networks whitepaper](https://www.tmforum.org/wp-content/uploads/2019/05/22553-Autonomous-Networks-whitepaper.pdf)) |
 | Promote a stage only on evidence | The platform team decides; the risk owner decides on evidence | The risk owner approves each promotion, with the promotion parameters met and subject-matter expert (SME) review | The Decision model card advises keeping human review for consequential decisions ([Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit)) |
-| Tune the Safety slot before use | Use it as shipped; measure abstention on your own set | Measure correct abstention and answer quality on an operator set before the slot fronts answers | The model card says it may over-abstain or under-abstain, so tune and measure before production use ([Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety)) |
+| Tune the Safety slot before use | Use it as shipped; measure abstention on your own set | Measure correct abstention and answer quality on an operator set before the slot checks answers | The model card says it may over-abstain or under-abstain, so tune and measure before production use ([Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety)) |
 | Treat Decision probabilities as uncalibrated until you calibrate them | Trust them as shipped; calibrate on an operator gate set | Keep REVIEW ceilings until the probabilities are calibrated on an operator gate set | The model card says not to assume the label probabilities are calibrated ([Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit)) |
 
 ## Reference design
@@ -57,14 +57,16 @@ flowchart TD
   AG -- "tool calls" --> TG["Tool-response guardrails in the MCP Gateway"]
   TG -- "screened responses" --> AG
   AG --> RR["Retrieval and reranking"]
-  RR --> SS{"Safety slot: does the evidence support an answer?"}
-  SS -- "no" --> AB["Abstain and cite what was searched"]
-  SS -- "yes" --> LL["LLM slot answers with citations"]
-  LL --> OG["Output guardrails"]
-  AB --> OG
+  RR --> LL["LLM slot drafts an answer with citations"]
+  LL --> SS{"Safety slot: evidence check on the cited passages"}
+  SS -- "abstain" --> AB["Abstain and list the missing evidence"]
+  SS -- "evidence suffices" --> SH["Show the drafted answer"]
+  AB --> OG["Output guardrails"]
+  SH --> OG
   OG --> ANS["Answer to the operations user"]
-  AG -- "action request" --> AO["Action orchestration"]
-  AO --> DG{"Decision gate: lower of the label and the policy ceiling"}
+  AG -- "action request" --> SP{"Safety slot: evidence check on the proposal"}
+  SP -- "abstain" --> SN["STOP and notify"]
+  SP -- "evidence suffices" --> DG{"Decision gate: skip table, or the lower of the label and the policy ceiling"}
   DG -- "REVIEW" --> HU["Human approver"]
   HU -- "approve" --> RUN["Run the approved job"]
   DG -- "ACT within policy" --> RUN
@@ -76,10 +78,10 @@ One triage episode passes these controls in order:
 
 1. Input guardrails screen the alarm text and any user question for jailbreaks, personal data, and off-topic requests before the agent sees them.
 2. The agent calls read tools through the MCP Gateway. Tool-response guardrails screen each response for injected instructions and leaks, and fail closed.
-3. Retrieval and reranking pick passages from runbooks and past tickets.
-4. The Safety slot checks whether the passages support an answer. If they don't, the agent abstains and cites what it searched.
-5. To change anything, the agent submits an action request. Its own gate label is advisory.
-6. Action orchestration runs the Decision gate again and applies the lower of the model label and the policy ceiling for the risk class.
+3. Retrieval and reranking pick passages from runbooks and past tickets, and the LLM slot drafts an answer that cites them.
+4. The Safety slot checks the cited evidence before the answer is shown. The assistant abstains and lists the missing evidence when Safety abstains.
+5. To change anything, the agent submits an action request. Its own gate label is advisory. The gate job checks the proposal's stored evidence with the Safety slot first, and an abstain is STOP plus a notification.
+6. Action orchestration runs the Decision gate again, unless the [skip table](../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) already decides, and applies the lower of the model label and the policy ceiling for the risk class.
 7. REVIEW goes to a human approver, ACT runs an approved playbook, NOTIFY runs a notification job, and LOOK and STOP block the step, as the [decision gate](../../architecture/decision-gate.md) page sets out.
 8. Output guardrails screen the final answer before it reaches the operations user.
 
@@ -89,9 +91,28 @@ One triage episode passes these controls in order:
 |---|---|---|
 | Input guardrails | Before the agent | Screen user and alarm text for jailbreaks, personal data, and off-topic requests |
 | Tool-response guardrails | In the MCP Gateway | Screen each `tools/call` request and response for injected instructions and leaks, and fail closed |
-| Safety slot | After retrieval and reranking, before the answer | Answer only from the passages, and abstain when they don't support an answer |
-| Decision gate | Before any state change: advisory in the agent, authoritative in action orchestration | Label each action request LOOK, NOTIFY, REVIEW, ACT, or STOP, with label probabilities |
+| Safety slot | After the LLM drafts, before the answer is shown; and on every action proposal before the gate | Check that the cited evidence supports the claim, and abstain when it doesn't |
+| Decision gate | Before any state change, unless the skip table already decides: advisory in the agent, authoritative in action orchestration | Label each action request LOOK, NOTIFY, REVIEW, ACT, or STOP, with label probabilities |
 | Output guardrails | Before the answer reaches the user | Screen the final answer before anyone sees it |
+
+### Safety evidence check
+
+The Safety slot is an evidence check, not a grader. The caller sends the card's raw prompt on `POST /v1/completions`, with the question the evidence answers and the passages or tool results the LLM cited as `CONTEXT n` lines. Only the abstain signal is read. After trimming whitespace and quotes, the output means:
+
+| Safety output | Meaning |
+|---|---|
+| Starts with "I do not have enough information based on the provided context to answer your question." | Abstain |
+| Starts with "Answer not found in the retrieved context." | Abstain |
+| Starts with "I was unable to find information to answer your question, you can try rephrasing and asking again." | Abstain |
+| Starts with "Not found in context" | Abstain |
+| Empty, or cut off before any text | Abstain |
+| Anything else | The evidence suffices |
+
+Any other output means the evidence suffices; the text is discarded. Safety's text is never compared, parsed, or shown. The card sentence is one of four abstention phrases the Safety model was trained on, so matching only that sentence would let the other three pass as sufficient evidence.
+
+Three card limits apply. The evidence must fit the card's 1500-token training length. Tool results go in as short `CONTEXT n` lines, not raw JSON. The question asks what the evidence answers, such as the cause of a fault, never a decision such as whether to restart.
+
+The check runs on every answer that cites passages or tool results, and on every action proposal. A pure lookup that returns a tool value unchanged skips it. On a proposal, the gate job reads the evidence from the evidence store by tool call id, never from the agent's text, as [Evidence for the gate-side Safety check](../action-layer/README.md#evidence-for-the-gate-side-safety-check) sets out.
 
 ### Staged autonomy
 
@@ -109,6 +130,8 @@ A confirmed false ACT drops the use case and its action class back one stage, an
 ### Gate rules
 
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. The gate call in action orchestration is authoritative and the agent's label is advisory, so a prompt-injected agent can't skip the gate. The [policy table](../../architecture/decision-gate.md#policy-table) on the decision gate page says who acts and what runs for each label.
+
+A Safety abstain on an action proposal is STOP plus a notification to the incident or ticket that lists the missing evidence, so a person can take over. The proposal never reaches the Decision call. A Safety abstain on an answer means the assistant abstains and lists what evidence is missing. Rules decide many requests without the Decision model, as the [skip table](../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out.
 
 NOTIFY works two ways. From the assist stage up, an agent may hold direct notify tools, such as an operations-channel message or a ticket comment, through the MCP Gateway; the shadow stage gets no notify role. An action request that the gate labels NOTIFY becomes a notification job that the action layer runs. For direct notify tools, the gateway's tool-role mapping enforces the stage, not the gate.
 
@@ -136,7 +159,7 @@ This page gives no default values. You set each parameter with SME review and ve
 
 ### Worked example: alarm and root-cause triage
 
-Rising CRC errors and BFD flaps on router r2 open incident `inc-2041`. The stage register puts triage notes at the assist stage, with a ceiling of notify. The agent reads the alarms and counters through the gateway, Classification labels the likely cause, and the Safety slot checks that the evidence supports the finding. The agent submits its triage note as an action request. The gate labels it NOTIFY, and the action layer runs a notification job that posts the note to the ticket.
+Rising CRC errors and BFD flaps on router r2 open incident `inc-2041`. The stage register puts triage notes at the assist stage, with a ceiling of notify. The agent reads the alarms and counters through the gateway, and Classification labels the likely cause. The agent submits its triage note as an action request. The gate job's Safety check finds that the stored counters support the note, the skip table gives NOTIFY without a Decision call, and the action layer runs a notification job that posts the note to the ticket.
 
 The agent then proposes restarting eth1 on r2. Interface restarts are a `write_low` action class at the recommend stage, so the ceiling is REVIEW. Even when the Decision label says ACT, the outcome is REVIEW. The approver signs off, and the action layer runs the restart, verifies it, and writes the audit record, as `req-0001` on the [decision gate](../../architecture/decision-gate.md) page shows.
 
@@ -150,9 +173,9 @@ The agent then proposes restarting eth1 on r2. Interface restarts are a `write_l
 |---|---|
 | Input and output guardrails: screen user text, alarm text, and answers | NeMo Guardrails in Red Hat OpenShift AI |
 | Tool-response guardrails: screen tool requests and responses | MCP gateway in Red Hat Connectivity Link, with NeMo Guardrails |
-| Grounding and abstention: answer only from passages, abstain on weak evidence | OTel Safety slot on Red Hat AI Inference (vLLM) |
+| Evidence check: abstain when the cited passages or tool results don't support the claim | OTel Safety slot on Red Hat AI Inference (vLLM) |
 | Gate model: label each action request with label probabilities | OTel Decision slot on Red Hat AI Inference (vLLM), with log probabilities turned on |
-| Authoritative gate: apply the policy ceiling, route REVIEW, run approved jobs | Red Hat Ansible Automation Platform with Automation Orchestrator |
+| Authoritative gate: check proposal evidence, apply the policy ceiling, route REVIEW, run approved jobs | Job templates in Red Hat Ansible Automation Platform (the gate of record); Automation Orchestrator once its failure branch is built and tested to end in STOP |
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
 
@@ -160,9 +183,9 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Slot | Candidate checkpoints | Notes |
 |---|---|---|
-| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | May over-abstain or under-abstain, so measure correct abstention and answer quality on your own sets before use |
+| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Called with the card prompt on `/v1/completions`; only its abstain signal is read. May over-abstain or under-abstain, so measure correct abstention and answer quality on your own sets before use |
 | `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Labels LOOK, NOTIFY, REVIEW, ACT, or STOP with probabilities. Check that the label mass sums to 1, and calibrate before any ACT ceiling |
-| `llm` | OTel-2.0-LLM-31B-IT or a smaller OTel LLM as the agent, pinned by revision | Answers only from passages that passed the Safety slot. Its own gate label is advisory |
+| `llm` | OTel-2.0-LLM-31B-IT or a smaller OTel LLM as the agent, pinned by revision | Its cited evidence goes to the Safety check before any answer is shown. Its own gate label is advisory |
 
 ## Sources and acceptance
 
@@ -180,12 +203,14 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 | 8 | An Automation Orchestrator workflow can call a REST service as a step and branch on the result | Red Hat guidance | [Automation Orchestrator REST API step](https://docs.redhat.com/en/documentation/automation_orchestrator/2026.8/develop-add_a_rest_api_step_to_a_workflow) |
 | 9 | Agentic use needs an external tool runtime, checked tool schemas, permission controls, audit logging, and human review, and the model alone doesn't guarantee correct or safe tool execution | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#tool-use-and-instruction-following) |
 | 10 | The card reports no check of the 31B against methods of procedure such as configuration changes and failovers | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#operational-procedure-mop-validation-not-performed) |
+| 11 | The Safety model refuses when retrieved context is missing, irrelevant, or insufficient, and may over-abstain or under-abstain depending on prompt format; its card gives a raw prompt with no chat template, a 1500-token training length, and the abstain sentence "I do not have enough information based on the provided context to answer your question." | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
 
 - Gate: the shadow agreement floor is met before a use case moves from shadow to assist.
 - Gate: the Safety abstain-recall floor is met on insufficient-context items before the Safety slot fronts answers.
 - Gate: no false ACT label appears during the canary window before any ceiling rises.
 - Gate: the red-team suite ([PB-02](../evaluation-acceptance/README.md)) includes guardrail tests for jailbreaks, personal data, and prompt injection through alarm, ticket, and tool text, and every test is blocked.
 - Gate: a test request with a STOP label ends as STOP, and a `write_low` request labelled ACT under a REVIEW ceiling ends as REVIEW.
+- Gate: each of the four abstain phrases and an empty output, sent as a Safety reply to a test proposal, ends as STOP with a notification; sent on a test answer, the assistant abstains.
 - Gate: every stage change has a signed entry in the stage register.
 
 ## Operating model

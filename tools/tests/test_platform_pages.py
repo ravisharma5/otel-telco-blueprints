@@ -620,6 +620,42 @@ def test_gating_policies_as_action_classes():
         assert want in section, want
 
 
+GATING_ABSTAIN_PHRASES = (
+    "I do not have enough information based on the provided context to answer your question.",
+    "Answer not found in the retrieved context.",
+    "I was unable to find information to answer your question, you can try rephrasing and asking again.",
+    "Not found in context",
+)
+
+
+def test_gating_safety_evidence_check():
+    """The Safety contract: card prompt, the four trained abstain phrases plus empty output, text discarded."""
+    text = reference_design_text(GATING)
+    start = text.index("### Safety evidence check")
+    h3 = text[start : text.index("### ", start + 4)]
+    from tools.tests.test_reference_pages import _md
+
+    table = next(tb for tb in tables(_md().parse(h3)) if tb[0] == ["Safety output", "Meaning"])
+    rows = table[1:]
+    for phrase in GATING_ABSTAIN_PHRASES:
+        assert any(phrase in r[0] and r[1] == "Abstain" for r in rows), phrase
+    assert any(r[0].startswith("Empty") and r[1] == "Abstain" for r in rows), rows
+    for want in ("POST /v1/completions", "the text is discarded", "never compared, parsed, or shown", "1500-token"):
+        assert want in h3, want
+    assert "action-layer/README.md#evidence-for-the-gate-side-safety-check" in h3
+
+
+def test_gating_safety_position_and_gate_rules():
+    table = table_with_header(GATING, "Reference design", ["Control", "Position", "Role"])
+    safety = next(row for row in table[1:] if row[0] == "Safety slot")
+    assert "After the LLM drafts" in safety[1] and "every action proposal" in safety[1], safety
+    text = reference_design_text(GATING)
+    rules = text[text.index("### Gate rules") : text.index("### Policies as action classes")]
+    assert "STOP plus a notification" in rules
+    assert "decision-gate.md#when-the-gate-skips-the-decision-call" in rules
+    assert "unless the skip table already decides" in text
+
+
 def test_gating_alarm_example_review():
     text = reference_design_text(GATING)
     example = text[text.index(f"### {WORKED_EXAMPLE_H3}") :]

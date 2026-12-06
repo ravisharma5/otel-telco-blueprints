@@ -79,15 +79,11 @@ SITE_GATE = "catalog/ideas/site-change-risk-gate/README.md"
 # Guard code -> pages that fail today and that a change before the roll-out fixes.
 CONTRACT_PENDING: dict[str, set[str]] = {
     "SF001": {CLOSED_LOOP, CNF_UPGRADE, ROUTER_OPS, CORE_RCA},
-    "SF002": {"platform/safety-autonomy-gating/README.md"},
     "DS001": {CLOSED_LOOP, CNF_UPGRADE, ROUTER_OPS, CORE_RCA, SITE_GATE},
     "SL001": {ROUTER_OPS},
     "TX001": {CLOSED_LOOP, CNF_UPGRADE},
     "RT001": {ROUTER_OPS},
-    "GR001": {
-        "platform/safety-autonomy-gating/README.md",
-        SITE_GATE,
-    },
+    "GR001": {SITE_GATE},
     "SV001": {
         "data/serving/flags.yaml",
         "data/serving/options.yaml",
