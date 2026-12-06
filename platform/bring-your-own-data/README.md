@@ -221,7 +221,7 @@ This page gives no default values. The thresholds that each gate applies belong 
 | Skill catalog and manifest registry: version skills and capability manifests | Git repository with OpenShift GitOps |
 | MCP tool gateway: routes, authorizes, and audits every tool call | MCP gateway in Red Hat Connectivity Link |
 | Decision gate: label each action request and apply the policy ceiling | OTel Decision slot on Red Hat AI Inference (vLLM), with Red Hat Ansible Automation Platform |
-| Action layer: run playbooks with verification and rollback jobs | Automation Orchestrator for Red Hat Ansible Automation Platform |
+| Action layer: run playbooks with verification and rollback jobs | Job templates in Red Hat Ansible Automation Platform; Automation Orchestrator once its failure branch is built and tested to end in STOP |
 | Training: retrain the Classification head and train LoRA adapters | Training Hub in Red Hat OpenShift AI |
 | Evaluation: run the PB-02 gates | EvalHub in Red Hat OpenShift AI |
 | Model registry: bind each retrained model or adapter to its base revision and evaluation report | Model Registry in Red Hat OpenShift AI |

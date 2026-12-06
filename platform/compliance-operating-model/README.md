@@ -241,7 +241,7 @@ At the recommend stage, the `approver` reviews `dec-0001` at REVIEW on the [deci
 | Component role | Red Hat product used |
 |---|---|
 | Governance record store: holds classification records, rule-to-control maps, residency statements, and value cases | Operator-built, versioned in Git, and delivered with OpenShift GitOps |
-| Evidence from the gate and action layer: gate decisions, approvals, and audit records | Automation Orchestrator for Red Hat Ansible Automation Platform |
+| Evidence from the gate and action layer: gate decisions, approvals, and audit records | Job templates in Red Hat Ansible Automation Platform; Automation Orchestrator once its failure branch is built and tested to end in STOP |
 | Evidence from traces: episodes and spans, kept on site | MLflow in Red Hat OpenShift AI and the Red Hat build of Tempo |
 | Evidence from acceptance: evaluation reports on each version | EvalHub in Red Hat OpenShift AI |
 | Identity and consent for CAMARA calls: the operator's Authorization Server and Consent Master | Operator-built, with the Red Hat build of Keycloak for identity |

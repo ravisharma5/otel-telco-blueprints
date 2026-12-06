@@ -85,9 +85,6 @@ CONTRACT_PENDING: dict[str, set[str]] = {
     "TX001": {CLOSED_LOOP, CNF_UPGRADE},
     "RT001": {ROUTER_OPS},
     "GR001": {
-        "platform/action-layer/README.md",
-        "platform/bring-your-own-data/README.md",
-        "platform/compliance-operating-model/README.md",
         "platform/safety-autonomy-gating/README.md",
         SITE_GATE,
     },

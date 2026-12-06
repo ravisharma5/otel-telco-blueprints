@@ -656,13 +656,65 @@ def _ordered_steps(text: str) -> list[str]:
     return steps
 
 
+# Automation Orchestrator is named only with the condition that lets it take over.
+ORCHESTRATOR_CONDITION = "once its failure branch is built and tested to end in STOP"
+
+
 def test_action_two_paths():
+    """The job template is the gate of record; Automation Orchestrator is conditional."""
     table = table_with_header(ACTION, "Reference design", ["Path"])
     rows = [" | ".join(row) for row in table[1:]]
-    assert any("Automation Orchestrator" in r and "default" in r.lower() for r in rows), rows
-    assert any(
-        "job template" in r.lower() and "`uri`" in r and "alternative" in r.lower() for r in rows
-    ), rows
+    assert rows[0].startswith("Gate of record") and "`uri`" in rows[0] and "job template" in rows[0], rows
+    orchestrator = [r for r in rows if "Automation Orchestrator" in r]
+    assert orchestrator and all(ORCHESTRATOR_CONDITION in r for r in orchestrator), rows
+    assert not any("default" in r.lower() for r in orchestrator), rows
+
+
+def test_action_orchestrator_always_conditional():
+    """Every prose or table mention of Automation Orchestrator outside Sources carries its condition."""
+    text = section_text(ACTION, "Reference design") + section_text(ACTION, "Decisions you must make")
+    text += section_text(ACTION, "Components")
+    units = [u for u in re.split(r"(?<=[.!?])\s+|\n", text) if "Automation Orchestrator" in u]
+    assert units, "Automation Orchestrator not named"
+    for unit in units:
+        assert re.search(r"\bonce\b|takes over", unit), unit
+        assert "default" not in unit.lower(), unit
+
+
+def test_action_gate_of_record_component():
+    rows = tables(sections(body(ACTION)).get("Components", []))[0][1:]
+    gate = next(row for row in rows if row[0].startswith("Action orchestration"))
+    assert "job templates" in gate[1].lower() and "(the gate of record)" in gate[1], gate
+    assert ORCHESTRATOR_CONDITION in gate[1], gate
+
+
+CONCURRENCY_LABELS = [
+    "Storm throttling and dedup",
+    "One open investigation per target",
+    "Approval expiry",
+    "Re-check before execution",
+    "Where the approval appears",
+]
+
+
+def test_action_concurrency_table():
+    table = table_with_header(ACTION, "Reference design", ["Control", "Mechanism", "Where it runs"])
+    assert [row[0] for row in table[1:]] == CONCURRENCY_LABELS
+    text = section_text(ACTION, "Reference design")
+    for want in ("group_by_attributes", "servicenow.itsm", "timeout", "Kubernetes Lease", "audit record"):
+        assert want in text, want
+    assert "Use-case pages that propose writes fill the same five rows" in text
+
+
+def test_action_evidence_resolution():
+    text = section_text(ACTION, "Reference design")
+    start = text.index("### Evidence for the gate-side Safety check")
+    end = text.index("### ", start + 4)
+    h3 = text[start:end]
+    for want in ("call id", "SHA-256", "correlation id", "evidence store", "STOP", "`CONTEXT n`"):
+        assert want in h3, want
+    assert "integration/README.md#aap-action-intake" in h3
+    assert "quality-operations/README.md#trace-each-agent-step" in h3
 
 
 def test_action_write_path_steps():
@@ -688,7 +740,7 @@ def test_action_write_path_steps():
 def test_action_components():
     rows = tables(sections(body(ACTION)).get("Components", []))[0][1:]
     products = [row[1] for row in rows]
-    assert any("Automation Orchestrator" in cell for cell in products)
+    assert all(ORCHESTRATOR_CONDITION in cell for cell in products if "Automation Orchestrator" in cell)
     assert any("Event-Driven Ansible" in cell for cell in products)
     mcp = [row for row in rows if "MCP Server" in row[1]]
     assert mcp and all("read-only" in " ".join(row) for row in mcp), mcp
