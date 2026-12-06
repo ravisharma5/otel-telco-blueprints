@@ -251,14 +251,9 @@ def ctx_for(tmp_path=None):
     return ctx
 
 
-def lint(tmp_path, text, contract_level=True, **kw):
-    """Lint one doc. contract_level=False drops the budgets.yaml `contract_level`
-    key, so the design-contract checks report errors instead of warnings."""
-    doc = make_doc(tmp_path, text, **kw)
-    ctx = ctx_for(tmp_path)
-    if not contract_level:
-        ctx.budgets = {k: v for k, v in ctx.budgets.items() if k != "contract_level"}
-    return run_doc_checks(doc, ctx)
+def lint(tmp_path, text, **kw):
+    """Lint one doc."""
+    return run_doc_checks(make_doc(tmp_path, text, **kw), ctx_for(tmp_path))
 
 
 def codes(findings, *wanted):
@@ -843,15 +838,10 @@ def test_wave_matching_the_ceiling_passes(tmp_path):
         assert wv001(tmp_path, fm) == [], (ceiling, wave)
 
 
-def test_missing_wave_is_wv001_warning_under_contract_level(tmp_path):
+def test_missing_wave_is_wv001_error(tmp_path):
     (finding,) = wv001(tmp_path, use_case_fm(wave=None))
-    assert finding.severity == "warning"
-    assert "needs an adoption wave" in finding.message
-
-
-def test_missing_wave_is_wv001_error_without_contract_level(tmp_path):
-    (finding,) = wv001(tmp_path, use_case_fm(wave=None), contract_level=False)
     assert finding.severity == "error"
+    assert "needs an adoption wave" in finding.message
 
 
 def test_idea_page_with_wave_is_wv001_error(tmp_path):
@@ -879,11 +869,6 @@ def test_act_within_policy_without_wave_3_is_wv001_error(tmp_path):
 def test_wave_1_above_inform_is_wv001_error(tmp_path):
     (finding,) = wv001(tmp_path, use_case_fm(wave=1))
     assert finding.severity == "error" and "must be 'inform'" in finding.message
-
-
-def test_wave_rule_errors_stay_errors_under_contract_level(tmp_path):
-    findings = wv001(tmp_path, use_case_fm(wave=3)) + wv001(tmp_path, use_case_fm(wave=1))
-    assert [f.severity for f in findings] == ["error", "error"]
 
 
 def test_wave_outside_the_enum_is_fm002(tmp_path):

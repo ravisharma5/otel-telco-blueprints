@@ -212,14 +212,9 @@ def test_concurrency_table_passes_da004(tmp_path):
     assert da(tmp_path, page(data_body()), "DA004") == []
 
 
-def test_missing_concurrency_h3_is_da004_warning_under_contract_level(tmp_path):
+def test_missing_concurrency_h3_is_da004_error(tmp_path):
     (finding,) = da_lint(tmp_path, page(data_body(subheadings=SUBHEADINGS)), "DA004")
-    assert finding.severity == "warning" and CONCURRENCY in finding.message
-
-
-def test_missing_concurrency_h3_is_da004_error_without_contract_level(tmp_path):
-    (finding,) = da_lint(tmp_path, page(data_body(subheadings=SUBHEADINGS)), "DA004", contract_level=False)
-    assert finding.severity == "error"
+    assert finding.severity == "error" and CONCURRENCY in finding.message
 
 
 def test_act_within_policy_page_needs_the_h3_too(tmp_path):
@@ -282,13 +277,8 @@ def test_calls_per_request_sentence_passes_da005(tmp_path, sentence):
     assert da(tmp_path, page(body), "DA005") == []
 
 
-def test_missing_calls_sentence_is_da005_warning_under_contract_level(tmp_path):
+def test_missing_calls_sentence_is_da005_error(tmp_path):
     (finding,) = da_lint(tmp_path, page(data_body(calls=False)), "DA005")
-    assert finding.severity == "warning"
-
-
-def test_missing_calls_sentence_is_da005_error_without_contract_level(tmp_path):
-    (finding,) = da_lint(tmp_path, page(data_body(calls=False)), "DA005", contract_level=False)
     assert finding.severity == "error"
 
 

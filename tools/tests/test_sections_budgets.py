@@ -379,14 +379,9 @@ def _stub_page(doc_status):
     return render(fm, secs)
 
 
-def test_stub_done_is_sc003_warning_under_contract_level(tmp_path):
+def test_stub_done_is_sc003_error(tmp_path):
     findings = [f for f in lint(tmp_path, _stub_page("done")) if f.code == "SC003"]
-    assert [(f.severity, "How it works" in f.message) for f in findings] == [("warning", True)]
-
-
-def test_stub_done_is_sc003_error_without_contract_level(tmp_path):
-    findings = [f for f in lint(tmp_path, _stub_page("done"), contract_level=False) if f.code == "SC003"]
-    assert [f.severity for f in findings] == ["error"]
+    assert [(f.severity, "How it works" in f.message) for f in findings] == [("error", True)]
 
 
 @pytest.mark.parametrize("status", ["draft", "review"])

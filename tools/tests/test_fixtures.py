@@ -14,9 +14,9 @@ from tools.tests.conftest import FIXTURES, run_bplint
 
 VALID = sorted(p for p in (FIXTURES / "valid").iterdir() if p.is_dir())
 BROKEN = sorted(p for p in (FIXTURES / "broken").iterdir() if p.is_dir())
-# CR001 is an error (CI blocks it).
-# Warning while contract_level is warning; remove when the key goes.
-WARNING_CODES: set[str] = {"DA004"}
+# Every fixture code is an error (CI blocks it), including CR001 and the
+# design-contract codes WV001, DA004, DA005, and SC003.
+WARNING_CODES: set[str] = set()
 
 
 def _expected(d):

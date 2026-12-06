@@ -13,10 +13,10 @@ DA003: the section names a call, flag, or image tag the blueprints never use,
 DA004: a write-capable page (autonomy ceiling recommend-with-approval or
        act-within-policy) has the "Concurrency and approvals" H3, and its first
        table is `| Control | On this page |` with the five fixed controls as its
-       first column, in order. A missing H3 follows `contract_level`; the H3 on
-       a page that cannot write, or a wrong table, is always an error.
+       first column, in order. The H3 on a page that cannot write is an error
+       too.
 DA005: Model call says, outside code fences, how many model calls each
-       request makes (severity follows `contract_level`).
+       request makes.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import re
 
 from ..markdown import _MD
 from ..report import Finding
-from . import contract_severity, structure_type
+from . import structure_type
 
 SECTION = "Data path and build"
 SUBHEADINGS = (
@@ -142,7 +142,7 @@ def _concurrency_findings(doc, ctx, sec, subs) -> list[Finding]:
             f"autonomy ceiling '{ceiling}' can write, so '{SECTION}' needs a '{CONCURRENCY}' "
             f"subheading before '{SUBHEADINGS[-1]}'"
         )
-        return [Finding(doc.path, sec.line, 1, contract_severity(ctx), "DA004", text)]
+        return [Finding(doc.path, sec.line, 1, "error", "DA004", text)]
     line, body = sub
     if ceiling not in WRITE_CAPABLE:
         text = f"autonomy ceiling '{ceiling}' cannot write, so remove the '{CONCURRENCY}' subheading"
@@ -175,7 +175,7 @@ def _calls_findings(doc, ctx, subs) -> list[Finding]:
         "Model call needs a sentence saying how many model calls each request makes, "
         "for example 'Each request makes two model calls: ... per request.'"
     )
-    return [Finding(doc.path, line, 1, contract_severity(ctx), "DA005", text)]
+    return [Finding(doc.path, line, 1, "error", "DA005", text)]
 
 
 def _endpoint_findings(doc, subs) -> list[Finding]:

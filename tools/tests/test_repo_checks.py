@@ -96,14 +96,10 @@ def test_non_blueprints_and_bad_front_matter_ignored(tmp_path):
 # Roll-out: pages without "Data path and build" get one SC001 warning each until
 # every page carries the section and budgets.yaml drops its `missing` key.
 ROLLOUT_WARNING = ("warning", "SC001", "missing section 'Data path and build'")
-# Design-contract checks stay warnings while budgets.yaml sets `contract_level:
-# warning`; remove this set when the key goes.
-CONTRACT_WARNINGS = {"WV001", "DA004", "DA005", "SC003"}
 
 
 def _rollout(f):
-    sev, code = f["severity"], f["code"]
-    return (sev, code, f["message"]) == ROLLOUT_WARNING or (sev == "warning" and code in CONTRACT_WARNINGS)
+    return (f["severity"], f["code"], f["message"]) == ROLLOUT_WARNING
 
 
 def test_cli_discovery_run_is_clean():

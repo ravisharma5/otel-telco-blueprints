@@ -23,16 +23,14 @@ pages. The contracts:
   placement matches the slots, and write-capable and front-page pages link the
   action, quality, and compliance pages.
 
-Pages that fail today sit in CONTRACT_PENDING (fixed before the roll-out) or
-ROLLOUT_PENDING (catalog pages the roll-out fixes). A pending page is skipped.
-CONTRACT_STRICT=1 ignores CONTRACT_PENDING, so a fixing change can prove its
-pages pass. Every guard is parametrized with the repo-relative path as its id,
+Catalog pages that still fail sit in ROLLOUT_PENDING, which the Data path
+roll-out empties page by page. A pending page is skipped. Every other page must
+pass. Every guard is parametrized with the repo-relative path as its id,
 so `-k <slug>` selects one page.
 """
 
 from __future__ import annotations
 
-import os
 import re
 from collections import deque
 from pathlib import Path
@@ -71,10 +69,9 @@ GUARD_CODES = {
 }
 
 
-# Guard code -> pages that fail today and that a change before the roll-out fixes.
-CONTRACT_PENDING: dict[str, set[str]] = {}
-
-# Guard code -> catalog pages that the roll-out fixes (pages without a Data path yet).
+# Guard code -> catalog pages that the Data path roll-out fixes (pages without a
+# Data path yet). Each roll-out change removes its page from every set it fixes,
+# and the final roll-out change asserts that this dict is empty.
 ROLLOUT_PENDING: dict[str, set[str]] = {
     "SF002": {
         "catalog/business-assurance/camara-care-diagnostics/README.md",
@@ -102,19 +99,16 @@ ROLLOUT_PENDING: dict[str, set[str]] = {
 
 
 def skip_if_pending(code: str, rel: str) -> None:
-    """Skip a page listed for this guard; CONTRACT_STRICT=1 ignores CONTRACT_PENDING."""
+    """Skip a page that the roll-out has not reached for this guard."""
     if rel in ROLLOUT_PENDING.get(code, set()):
-        pytest.skip(f"pending: {code}")
-    if os.environ.get("CONTRACT_STRICT") != "1" and rel in CONTRACT_PENDING.get(code, set()):
         pytest.skip(f"pending: {code}")
 
 
 def test_pending_keys_exist():
-    for name, pending in (("CONTRACT_PENDING", CONTRACT_PENDING), ("ROLLOUT_PENDING", ROLLOUT_PENDING)):
-        for code, paths in pending.items():
-            assert code in GUARD_CODES, f"{name}: unknown guard code {code}"
-            for rel in paths:
-                assert (REPO_ROOT / rel).is_file(), f"{name}[{code}]: no file {rel}"
+    for code, paths in ROLLOUT_PENDING.items():
+        assert code in GUARD_CODES, f"ROLLOUT_PENDING: unknown guard code {code}"
+        for rel in paths:
+            assert (REPO_ROOT / rel).is_file(), f"ROLLOUT_PENDING[{code}]: no file {rel}"
 
 
 def test_rollout_pending_holds_catalog_pages_only():

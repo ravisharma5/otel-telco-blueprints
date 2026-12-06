@@ -43,13 +43,6 @@ def structure_type(doc, ctx) -> str | None:
     return t if t in (ctx.budgets.get("types") or {}) else None
 
 
-def contract_severity(ctx) -> str:
-    """Severity for the design-contract checks (WV001 missing wave, DA004 missing
-    Concurrency and approvals, DA005, SC003): "warning" while budgets.yaml sets
-    `contract_level: warning`, else "error"."""
-    return "warning" if (ctx.budgets or {}).get("contract_level") == "warning" else "error"
-
-
 DOC_CHECKS: list = []
 REPO_CHECKS: list = []
 
