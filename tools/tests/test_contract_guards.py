@@ -1,0 +1,572 @@
+"""Recipe design contracts: content guards that fail on the known anti-patterns.
+
+Each guard has a code, a pure helper that returns problems for a piece of text,
+inline cases that prove the helper bites, and a test that runs it on the live
+pages. The contracts:
+
+- Safety evidence check (SF001, SF002): the Safety slot is called with the card
+  prompt on /v1/completions; output counts as abstain when it is any trained
+  abstain phrase or empty, never by an exact-string, comparator, or keyword
+  rule; and Safety never routes to an LLM, an agent, or a routing step, except
+  through a gate, STOP, approval, or job.
+- Decision skip (DS001): rules decide notify, read, and write_high outcomes, so
+  a page states when the gate skips the Decision call, and a Decision request
+  example runs on a write_low class only.
+- Deterministic routing (RT001, SV001): the Decision slot labels gate requests;
+  it never picks the model size or routes content.
+- No small-LLM tools (SL001): a request to the small LLM carries no tools.
+- Typed extraction (TX001): free-text alarm and event fields become typed,
+  allow-listed values with an "other" bucket instead of being dropped.
+- Gate of record (GR001): Automation Orchestrator runs the gate only once a
+  condition holds, never by default.
+- Hygiene (KF001, PL001, PBL001): Key flags name only the page's slots,
+  placement matches the slots, and write-capable and front-page pages link the
+  action, quality, and compliance pages.
+
+Pages that fail today sit in CONTRACT_PENDING (fixed before the roll-out) or
+ROLLOUT_PENDING (catalog pages the roll-out fixes). A pending page is skipped.
+CONTRACT_STRICT=1 ignores CONTRACT_PENDING, so a fixing change can prove its
+pages pass. Every guard is parametrized with the repo-relative path as its id,
+so `-k <slug>` selects one page.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from collections import deque
+from pathlib import Path
+
+import pytest
+import yaml
+
+from tools.bplint.checks.data_path import WRITE_CAPABLE
+from tools.tests.conftest import REPO_ROOT
+from tools.tests.test_platform_pages import CODE_FENCE, _id, platform_pages, section_text
+from tools.tests.test_reference_pages import body, front_matter, mermaid_fences, sections, tables
+from tools.tests.test_use_case_pages import (
+    DATA_PATH,
+    JSON_BLOCK,
+    SAFETY_ABSTAIN,
+    data_path_section,
+    flat,
+    h3_raw,
+    use_case_pages,
+)
+
+# ---------- pending sets ----------
+
+GUARD_CODES = {
+    "SF001",
+    "SF002",
+    "DS001",
+    "RT001",
+    "SL001",
+    "TX001",
+    "GR001",
+    "SV001",
+    "KF001",
+    "PL001",
+    "PBL001",
+}
+
+CLOSED_LOOP = "catalog/agentic-operations/closed-loop-incident-handling/README.md"
+CNF_UPGRADE = "catalog/agentic-operations/cnf-upgrade-checks/README.md"
+ROUTER_OPS = "catalog/agentic-operations/router-core-read-only-ops/README.md"
+CORE_RCA = "catalog/network-operations/core-network-rca/README.md"
+SITE_GATE = "catalog/ideas/site-change-risk-gate/README.md"
+
+# Guard code -> pages that fail today and that a change before the roll-out fixes.
+CONTRACT_PENDING: dict[str, set[str]] = {
+    "SF001": {CLOSED_LOOP, CNF_UPGRADE, ROUTER_OPS, CORE_RCA},
+    "SF002": {"architecture/index.md", "platform/safety-autonomy-gating/README.md"},
+    "DS001": {CLOSED_LOOP, CNF_UPGRADE, ROUTER_OPS, CORE_RCA, SITE_GATE},
+    "SL001": {ROUTER_OPS},
+    "TX001": {CLOSED_LOOP, CNF_UPGRADE},
+}
+
+# Guard code -> catalog pages that the roll-out fixes (pages without a Data path yet).
+ROLLOUT_PENDING: dict[str, set[str]] = {
+    "SF002": {
+        "catalog/business-assurance/camara-care-diagnostics/README.md",
+        "catalog/network-operations/ran-energy-saving/README.md",
+        "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
+    },
+}
+
+
+def skip_if_pending(code: str, rel: str) -> None:
+    """Skip a page listed for this guard; CONTRACT_STRICT=1 ignores CONTRACT_PENDING."""
+    if rel in ROLLOUT_PENDING.get(code, set()):
+        pytest.skip(f"pending: {code}")
+    if os.environ.get("CONTRACT_STRICT") != "1" and rel in CONTRACT_PENDING.get(code, set()):
+        pytest.skip(f"pending: {code}")
+
+
+def test_pending_keys_exist():
+    for name, pending in (("CONTRACT_PENDING", CONTRACT_PENDING), ("ROLLOUT_PENDING", ROLLOUT_PENDING)):
+        for code, paths in pending.items():
+            assert code in GUARD_CODES, f"{name}: unknown guard code {code}"
+            for rel in paths:
+                assert (REPO_ROOT / rel).is_file(), f"{name}[{code}]: no file {rel}"
+
+
+def test_rollout_pending_holds_catalog_pages_only():
+    """Architecture and platform pages are fixed before the roll-out, never by it."""
+    for code, paths in ROLLOUT_PENDING.items():
+        for rel in paths:
+            assert rel.startswith("catalog/"), f"ROLLOUT_PENDING[{code}]: {rel} is not a catalog page"
+
+
+# ---------- page sets ----------
+
+
+def architecture_pages() -> list[Path]:
+    return sorted(p for p in (REPO_ROOT / "architecture").glob("*.md") if p.is_file())
+
+
+def catalog_pages() -> list[Path]:
+    return sorted((REPO_ROOT / "catalog").glob("**/README.md"))
+
+
+def has_data_path(path: Path) -> bool:
+    return f"\n## {DATA_PATH}\n" in body(path)
+
+
+def slots_of(path: Path) -> set[str]:
+    return set((front_matter(path) or {}).get("otel_slots") or [])
+
+
+def params(paths: list[Path]):
+    return pytest.mark.parametrize("path", paths, ids=_id)
+
+
+ALL_PAGES = architecture_pages() + platform_pages() + catalog_pages()
+DATA_PATH_PAGES = [p for p in use_case_pages() if has_data_path(p)]
+
+# ---------- text units: prose sentences and table rows ----------
+
+ANY_FENCE = re.compile(r"^[ \t]*```[^\n]*\n.*?^[ \t]*```[ \t]*$", re.M | re.S)
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+TABLE_SEP_CELL = re.compile(r":?-{3,}:?")
+BLOCK_START = re.compile(r"^(?:[-*+]\s+|\d+[.)]\s+)")
+
+
+def split_sentences(text: str) -> list[str]:
+    text = re.sub(r"\s+", " ", text).strip()
+    return [s for s in re.split(r"(?<=[.?!])\s+", text) if s]
+
+
+def drop_h2(text: str, name: str) -> str:
+    """Text with the "## <name>" section removed."""
+    m = re.search(rf"^## {re.escape(name)}[ \t]*$", text, re.M)
+    if not m:
+        return text
+    nxt = re.search(r"^## ", text[m.end() :], re.M)
+    return text[: m.start()] + (text[m.end() + nxt.start() :] if nxt else "")
+
+
+def table_cells(line: str) -> list[str]:
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+
+def body_units(text: str) -> list[str]:
+    """Prose sentences (wrapped lines joined) and table data rows (cells joined
+    with " | "). Code fences, HTML comments, and the Sources section are dropped."""
+    text = drop_h2(ANY_FENCE.sub("", HTML_COMMENT.sub("", text)), "Sources")
+    units: list[str] = []
+    para: list[str] = []
+    rows: list[str] = []
+
+    def flush_para() -> None:
+        if para:
+            units.extend(split_sentences(" ".join(para)))
+            para.clear()
+
+    def flush_table() -> None:
+        if rows:
+            cells = [table_cells(r) for r in rows]
+            data = cells[2:] if len(cells) > 1 and all(TABLE_SEP_CELL.fullmatch(c) or not c for c in cells[1]) else cells
+            units.extend(" | ".join(c) for c in data)
+            rows.clear()
+
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("|"):
+            flush_para()
+            rows.append(s)
+            continue
+        flush_table()
+        if not s:
+            flush_para()
+        elif s.startswith("#"):
+            flush_para()
+            units.append(s.lstrip("#").strip())
+        elif BLOCK_START.match(s):
+            flush_para()
+            para.append(BLOCK_START.sub("", s))
+        else:
+            para.append(s)
+    flush_para()
+    flush_table()
+    return units
+
+
+def front_matter_units(fm: dict) -> list[str]:
+    """Sentences from the one_liner and from list items under *decisions keys."""
+    out: list[str] = []
+    if isinstance(fm.get("one_liner"), str):
+        out += split_sentences(fm["one_liner"])
+    for key, value in fm.items():
+        if key.endswith("decisions") and isinstance(value, list):
+            out += [s for item in value if isinstance(item, str) for s in split_sentences(item)]
+    return out
+
+
+def text_units(path: Path) -> list[str]:
+    return front_matter_units(front_matter(path) or {}) + body_units(body(path))
+
+
+def test_text_units_cases():
+    text = (
+        "A sentence that wraps\nacross two lines once it ends. Second one.\n\n"
+        "| Col A | Col B |\n|---|---|\n| Automation Orchestrator | once a test passes |\n\n"
+        "```json\n{\"routing\": 1}\n```\n\n## Sources\n\nDecision routing quoted from a card.\n"
+    )
+    units = body_units(text)
+    assert "A sentence that wraps across two lines once it ends." in units
+    assert "Automation Orchestrator | once a test passes" in units
+    assert not any("Col A" in u for u in units)
+    assert not any("routing" in u for u in units)
+
+
+# ---------- SF001: Safety evidence check ----------
+
+SAFETY_PROMPT_MARKERS = (
+    "You are a precise telecom assistant in a RAG pipeline.",
+    "User Question",
+    "Retrieved Contexts",
+    "Answer:",
+    "/v1/completions",
+    SAFETY_ABSTAIN,
+)
+SAFETY_FORBIDDEN = (
+    "NONE UNMET",
+    "answer exactly",
+    "comparator",
+    "keyword set",
+    "names another",
+    "counts as abstain",
+    "pass rule",
+    "drops any value",
+)
+ABSTAIN_PHRASES = (
+    "I do not have enough information based on the provided context to answer your question",
+    "Answer not found in the retrieved context",
+    "I was unable to find information to answer your question, you can try rephrasing and asking again",
+    "Not found in context",
+)
+SAFETY_ANCHOR = "safety-autonomy-gating/README.md#safety-evidence-check"
+
+
+def sf001_problems(section: str) -> list[str]:
+    """Problems in a Data path section of a page that runs the Safety slot."""
+    out = []
+    call = flat(h3_raw(section, "Model call") or "")
+    out += [f"Safety call lacks {m!r}" for m in SAFETY_PROMPT_MARKERS if m not in call]
+    low = section.lower()
+    out += [f"Data path uses the {w!r} pattern" for w in SAFETY_FORBIDDEN if w.lower() in low]
+    text = flat(section).lower()
+    named = sum(p.lower() in text for p in ABSTAIN_PHRASES)
+    if SAFETY_ANCHOR not in section and not (named >= 2 and re.search(r"\bempty\b", text)):
+        out.append(f"Data path neither names the abstain set (two phrases and empty output) nor links {SAFETY_ANCHOR}")
+    return out
+
+
+GOOD_SAFETY_SECTION = f"""
+### Model call
+
+1. **Check the evidence.** `safety`: `POST /v1/completions`.
+
+    ```json
+    {{"model": "otel-safety", "prompt": "You are a precise telecom assistant in a RAG pipeline.\\nUser Question\\nq\\n\\nRetrieved Contexts\\nc\\n\\nAnswer:"}}
+    ```
+
+    ```json
+    {{"choices": [{{"text": " {SAFETY_ABSTAIN}"}}]}}
+    ```
+
+### Safety valves
+
+- Output abstains when it is any trained abstain phrase, as the [evidence check](../../../platform/{SAFETY_ANCHOR}) sets out.
+"""
+
+
+def test_sf001_good_section_passes():
+    assert sf001_problems(GOOD_SAFETY_SECTION) == []
+
+
+def test_sf001_abstain_set_named_passes():
+    named = GOOD_SAFETY_SECTION.replace(
+        f"[evidence check](../../../platform/{SAFETY_ANCHOR})",
+        f"set ({ABSTAIN_PHRASES[1]}, {ABSTAIN_PHRASES[3]}, or empty output)",
+    )
+    assert sf001_problems(named) == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "The check passes only if the answer is exactly `NONE UNMET`.",
+        "A comparator matches the quoted value against the tool result, and the pass rule holds.",
+    ],
+    ids=["none-unmet", "comparator"],
+)
+def test_sf001_forbidden_patterns_fail(extra):
+    assert any("pattern" in p for p in sf001_problems(GOOD_SAFETY_SECTION + extra + "\n"))
+
+
+def test_sf001_no_abstain_set_fails():
+    bare = GOOD_SAFETY_SECTION.replace(f"(../../../platform/{SAFETY_ANCHOR})", "(../../../platform/x.md)")
+    assert any("abstain set" in p for p in sf001_problems(bare))
+
+
+@params([p for p in DATA_PATH_PAGES if "safety" in slots_of(p)])
+def test_sf001_safety_evidence_check(path):
+    skip_if_pending("SF001", _id(path))
+    assert sf001_problems(data_path_section(path)) == [], _id(path)
+
+
+# ---------- SF002: Safety never routes to an LLM, agent, or routing step ----------
+
+SAFETY_NODE = re.compile(r"(?i)\bsafety\b")
+TARGET_NODE = re.compile(r"(?i)\bLLM\b|\bagent\b|routing")
+STOP_NODE = re.compile(r"(?i)gate|\bSTOP\b|approv|\bjob\b")
+NODE_DEF_QUOTED = re.compile(
+    r"\b([A-Za-z_]\w*)\s*(?:\[\[|\[\(|\(\(|\{\{|\[|\{|\(|>)\s*\"([^\"]*)\"\s*(?:\]\]|\)\]|\)\)|\}\}|\]|\}|\))"
+)
+NODE_DEF_BARE = re.compile(r"\b([A-Za-z_]\w*)\s*(?:\[\[|\(\(|\{\{|\[|\{|\()([^\]\}\)\"|]*?)(?:\]\]|\)\)|\}\}|\]|\}|\))")
+EDGE_LABEL = re.compile(
+    r"--\s*\"[^\"]*\"\s*-->|--\s+[^\"\-|>][^>]*?\s+-->|==\s*\"[^\"]*\"\s*==>|==\s+[^\"=]+?\s+==>"
+    r"|-\.\s*\"[^\"]*\"\s*\.->|-\.\s+[^\"]+?\s+\.->"
+)
+PIPE_LABEL = re.compile(r"\|[^|]*\|")
+ARROW = re.compile(r"\s*(<?(?:-\.+-|-{2,}|={2,})>?)\s*")
+SKIP_LINE = re.compile(r"^(?:flowchart|graph|subgraph|end\b|classDef|class\s|style\s|linkStyle|click\s|direction\s|%%)")
+
+
+def mermaid_graph(text: str) -> tuple[dict[str, str], dict[str, set[str]]]:
+    """Labels by node id and directed adjacency for a Mermaid flowchart."""
+    labels: dict[str, str] = {}
+    edges: dict[str, set[str]] = {}
+
+    def define(m: re.Match) -> str:
+        labels.setdefault(m.group(1), m.group(2).strip())
+        return m.group(1)
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("```") or SKIP_LINE.match(line):
+            continue
+        line = NODE_DEF_QUOTED.sub(define, line)
+        line = NODE_DEF_BARE.sub(define, line)
+        line = re.sub(r":::\w+", "", line)
+        line = EDGE_LABEL.sub(lambda m: "==>" if m.group(0).startswith("==") else "-->", line)
+        line = PIPE_LABEL.sub("", line)
+        parts = ARROW.split(line)
+        groups = [[t for t in re.findall(r"\w+", part)] for part in parts[0::2]]
+        arrows = parts[1::2]
+        for ident in (i for g in groups for i in g):
+            labels.setdefault(ident, ident)
+        for (src, arrow), dst in zip(zip(groups, arrows, strict=False), groups[1:], strict=False):
+            for a in src:
+                for b in dst:
+                    edges.setdefault(a, set()).add(b)
+                    if arrow.startswith("<"):
+                        edges.setdefault(b, set()).add(a)
+    return labels, edges
+
+
+def safety_reaches(labels: dict[str, str], edges: dict[str, set[str]]) -> str | None:
+    """"<safety> -> <target>" when a Safety node reaches an LLM, agent, or routing
+    node without passing a gate, STOP, approval, or job node; else None."""
+    for start, label in labels.items():
+        if not SAFETY_NODE.search(label) or STOP_NODE.search(label):
+            continue
+        seen, queue = {start}, deque([start])
+        while queue:
+            for nxt in edges.get(queue.popleft(), set()):
+                if nxt in seen:
+                    continue
+                seen.add(nxt)
+                lab = labels.get(nxt, nxt)
+                if STOP_NODE.search(lab):
+                    continue
+                if TARGET_NODE.search(lab):
+                    return f"{label} -> {lab}"
+                queue.append(nxt)
+    return None
+
+
+def sf002_problem(fence: str) -> str | None:
+    return safety_reaches(*mermaid_graph(fence))
+
+
+@pytest.mark.parametrize(
+    "fence, ok",
+    [
+        ('S{"Safety slot: does the evidence support an answer?"} -- yes --> L["LLM"]', False),
+        ('S["Safety check"] --> R{"Routing decision"} --> L["LLM"]', False),
+        ('S["Safety evidence check"] --> G{"Decision gate"} --> A["Agent"]', True),
+        ('E["Evidence Safety check"] --> A["Agent"]', False),
+        ('S["Safety check"] -->|no| AB["Abstain"] --> OG["Output guardrails"]', True),
+        ('S["Safety check"] -. "yes" .-> J["Notification job"] --> A["Agent"]', True),
+        ('S["Safety check"]\n  S -- "yes" --> X["Answer"]\n  X --> AG["Agent runtime"]', False),
+        ('S["Safety check"] & T["Tools"] --> L["LLM drafts"]', False),
+    ],
+    ids=["direct-yes", "indirect-routing", "gate-stop", "word-anywhere", "abstain", "job-stop", "multi-line", "group"],
+)
+def test_sf002_cases(fence, ok):
+    assert (sf002_problem("flowchart TD\n  " + fence) is None) is ok
+
+
+@params(ALL_PAGES)
+def test_sf002_safety_never_routes_to_llm(path):
+    skip_if_pending("SF002", _id(path))
+    problems = [p for f in mermaid_fences(body(path)) if (p := sf002_problem(f))]
+    assert problems == [], _id(path)
+
+
+# ---------- DS001: Decision skip and write_low examples ----------
+
+SKIP_ANCHOR = "decision-gate.md#when-the-gate-skips-the-decision-call"
+DECISION_OPTIONS = re.compile(r"LOOK.*NOTIFY.*REVIEW.*ACT.*STOP", re.S)
+RISK_CLASS = re.compile(r'\\?"risk_class\\?"\s*:\s*\\?"(\w+)\\?"')
+DS_FORBIDDEN = ("write_high", '"notify"', '\\"notify\\"', '"read"', '\\"read\\"')
+
+
+def is_decision_request(fence: str) -> bool:
+    if not re.search(r'"(?:messages|prompt)"', fence):
+        return False
+    return bool(re.search(r'"model"\s*:\s*"[^"]*decision', fence, re.I) or DECISION_OPTIONS.search(fence))
+
+
+def ds001_fence_problems(model_call: str) -> list[str]:
+    """Every Decision request fence names write_low and no other risk class."""
+    out = []
+    for fence in JSON_BLOCK.findall(model_call):
+        if not is_decision_request(fence):
+            continue
+        classes = RISK_CLASS.findall(fence)
+        if not classes or set(classes) != {"write_low"}:
+            out.append(f"Decision request must run on write_low, found risk classes {classes or 'none'}")
+        out += [f"Decision request holds {w}" for w in DS_FORBIDDEN if w in fence]
+    return out
+
+
+def governance_has_decision_column(path: Path) -> bool:
+    try:
+        sec = section_text(path, "Governance")
+    except AssertionError:
+        return False
+    return any("Decision call" in cell for t in tables(sections("## X\n" + sec).get("X", [])) for cell in t[0])
+
+
+def ds001_problems(path: Path) -> list[str]:
+    out = []
+    if not governance_has_decision_column(path) and SKIP_ANCHOR not in body(path):
+        out.append(f"Governance has no 'Decision call' column and the page does not link {SKIP_ANCHOR}")
+    return out + ds001_fence_problems(h3_raw(data_path_section(path), "Model call") or "")
+
+
+def _decision_fence(state: str) -> str:
+    return (
+        '```json\n{"model": "otel-decision", "messages": [{"role": "user", "content": "State:\\n'
+        + state
+        + '\\nOptions:\\nA. LOOK\\nB. NOTIFY\\nC. REVIEW\\nD. ACT\\nE. STOP"}]}\n```\n'
+    )
+
+
+@pytest.mark.parametrize(
+    "risk, ok",
+    [("write_low", True), ("write_high", False), ("notify", False), ("read", False)],
+)
+def test_ds001_fence_cases(risk, ok):
+    fence = _decision_fence('{\\"risk_class\\":\\"' + risk + '\\"}')
+    assert (ds001_fence_problems(fence) == []) is ok
+
+
+def test_ds001_fence_without_risk_class_fails():
+    assert ds001_fence_problems(_decision_fence("{}"))
+
+
+def test_ds001_unescaped_risk_class_counts():
+    fence = '```json\n{"model": "otel-decision", "risk_class": "write_high", "messages": []}\n```\n'
+    assert ds001_fence_problems(fence)
+
+
+@params([p for p in DATA_PATH_PAGES if "decision" in slots_of(p)])
+def test_ds001_decision_skip(path):
+    skip_if_pending("DS001", _id(path))
+    assert ds001_problems(path) == [], _id(path)
+
+
+# ---------- SL001: no tools for the small LLM ----------
+
+SMALL_MODEL = re.compile(r'"model"\s*:\s*"[^"]*small[^"]*"')
+TOOLS_KEY = re.compile(r'"tools"\s*:')
+
+
+def sl001_problems(text: str) -> list[str]:
+    return [
+        "small-LLM request carries tools"
+        for fence in JSON_BLOCK.findall(text)
+        if SMALL_MODEL.search(fence) and TOOLS_KEY.search(fence)
+    ]
+
+
+def test_sl001_cases():
+    bad = '```json\n{"model": "otel-llm-small", "messages": [], "tools": [{"type": "function"}]}\n```\n'
+    good = '```json\n{"model": "otel-llm-small", "messages": []}\n```\n'
+    assert sl001_problems(bad) and not sl001_problems(good)
+
+
+@params(DATA_PATH_PAGES)
+def test_sl001_no_small_llm_tools(path):
+    skip_if_pending("SL001", _id(path))
+    assert sl001_problems(data_path_section(path)) == [], _id(path)
+
+
+# ---------- TX001: typed extraction of free-text fields ----------
+
+FREE_TEXT_FIELD = re.compile(r"alarmDetails|specificProblem|\bevent\s+`?message`?")
+
+
+def tx001_problems(preparation: str) -> list[str]:
+    if not FREE_TEXT_FIELD.search(preparation):
+        return []
+    out = []
+    if not re.search(r"\btyped\b", preparation):
+        out.append("Preparation names a free-text field but no typed field")
+    if not re.search(r"\ballow-list(?:ed)?\b", preparation):
+        out.append("Preparation names a free-text field but no allow-list")
+    if not re.search(r"\bother\b", preparation):
+        out.append("Preparation names a free-text field but no 'other' value")
+    return out
+
+
+def test_tx001_cases():
+    dropped = "- The alarm tool drops `ackUserId` and `alarmDetails`.\n"
+    typed = (
+        "- The alarm tool maps `alarmDetails` to typed, allow-listed fields; "
+        "an unknown value becomes `other`.\n"
+    )
+    assert tx001_problems(dropped)
+    assert tx001_problems(typed) == []
+    assert tx001_problems("- Read tools return allow-listed fields only.\n") == []
+
+
+@params(DATA_PATH_PAGES)
+def test_tx001_typed_extraction(path):
+    skip_if_pending("TX001", _id(path))
+    assert tx001_problems(h3_raw(data_path_section(path), "Preparation") or "") == [], _id(path)
