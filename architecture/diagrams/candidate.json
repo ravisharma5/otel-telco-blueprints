@@ -584,7 +584,7 @@
       "title": "Three routing layers",
       "items": [
         "The AI Gateway decides who may call which model",
-        "The Decision slot picks the slot and the LLM size",
+        "Rules pick the slot and the LLM size",
         "The inference scheduler picks the replica"
       ]
     },

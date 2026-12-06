@@ -3,7 +3,7 @@ type: "reference"
 title: "Architecture overview"
 question: "How do the six OTel model slots map onto Red Hat products, and how do requests flow?"
 doc_status: done
-clarity_reviewed: "2026-11-11"
+clarity_reviewed: "2026-12-06"
 platform_blueprints: ["PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-11"]
 otel_slots: ["llm", "embedding", "reranker", "safety", "decision", "classification"]
 ---
@@ -40,8 +40,8 @@ The design names model slots, not checkpoints, because OTel checkpoints keep cha
 | LLM | Answers with citations; a tool-calling checkpoint also runs the agent loop | Red Hat AI Inference (vLLM); Distributed Inference with llm-d in the core, KServe at the edge |
 | Embedding | Turns documents and queries into vectors for retrieval | Red Hat AI Inference (vLLM) in pooling mode on KServe |
 | Reranker | Reorders retrieved passages so the best evidence comes first | Red Hat AI Inference (vLLM) in pooling mode on KServe |
-| Safety | Checks whether the evidence supports an answer, and abstains when it does not | Red Hat AI Inference (vLLM) on KServe |
-| Decision | Labels each request or proposed step as LOOK, NOTIFY, REVIEW, ACT, or STOP with label probabilities, and picks the model size for content routing | Red Hat AI Inference (vLLM) on KServe, with log probabilities turned on |
+| Safety | Checks whether the evidence the LLM used supports an answer, through the card's abstain signal; its own answer is discarded | Red Hat AI Inference (vLLM) on KServe |
+| Decision | Gives the gate label (LOOK, NOTIFY, REVIEW, ACT, or STOP, with label probabilities) where the policy lets it change the outcome | Red Hat AI Inference (vLLM) on KServe, with log probabilities turned on |
 | Classification | Assigns fixed root-cause labels, offered to the agent as a governed tool | Red Hat AI Inference (vLLM) in pooling mode on KServe |
 
 ![Architecture overview: inputs pass guardrails to the agent runtime, which reaches models through the AI Gateway, tools through the MCP Gateway, and the network only through the Decision gate](diagrams/overview.svg)
@@ -55,11 +55,11 @@ The layers extend the components of Table 1 in the [Red Hat Developer blueprint 
 | Data and knowledge | Data and execution | Load, embed, store, and rerank operator knowledge; [PB-11](../platform/bring-your-own-data/README.md) lists the data and policies to bring by network domain and harness mechanism | Vector store; OTel Embedding and Reranker on Red Hat AI Inference (vLLM) with KServe; Data Science Pipelines for loading |
 | Model endpoint inferencing | Data and execution | Run every OTel slot behind an OpenAI-compatible API | Red Hat AI Inference (vLLM) on KServe; Distributed Inference with llm-d for generative slots in the core |
 | Network capabilities | Data and execution | Offer read, notify, and action-request tools for network and business systems | Standards-based MCP servers (TM Forum, CAMARA, device command line); classifier-as-tool |
-| AI Gateway | Data and execution | Decide who may call which model, which slot handles a request, and which replica serves it | Models-as-a-Service front door; OTel Decision model for content routing; llm-d scheduler for replica choice |
+| AI Gateway | Data and execution | Decide who may call which model, which slot handles a request, and which replica serves it | Models-as-a-Service front door; your routing rules, by request type and tool set; llm-d scheduler for replica choice |
 | MCP Gateway | Data and execution | Authorize every tool call by token claims, and apply rate limits and audit | MCP gateway in Red Hat Connectivity Link with Kuadrant policies and Keycloak |
 | Agent runtime | Data and execution | Own the loop, context, and tool calls inside a sandbox; [PB-08](../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) sets the sandbox layer each use case needs | Harness (LangGraph or custom) in a sandbox on Red Hat OpenShift |
-| Safety and governance | Data and execution | Screen inputs and outputs, abstain without evidence, and gate each step | NeMo Guardrails; OTel Safety slot for abstention; OTel Decision slot as the gate |
-| Action | Data and execution | Be the only path to a state change, with gate, approval, execution, verification, and audit | Red Hat Ansible Automation Platform with Automation Orchestrator and Event-Driven Ansible |
+| Safety and governance | Data and execution | Screen inputs and outputs, abstain without evidence, and gate each step | NeMo Guardrails; OTel Safety slot for an evidence check through abstention; OTel Decision slot as the gate |
+| Action | Data and execution | Be the only path to a state change, with gate, approval, execution, verification, and audit | Red Hat Ansible Automation Platform job templates as the gate of record, with Event-Driven Ansible; Automation Orchestrator once its failure branch is built and tested to end in STOP |
 | Placement | Placement | Run each slot on the site that fits its latency and data rules | Red Hat OpenShift (core); single-node OpenShift with Red Hat OpenShift AI (regional); RHEL with Podman or Red Hat Device Edge (far edge) |
 | Evaluation | Lifecycle | Gate every promotion on measured results | EvalHub in Red Hat OpenShift AI |
 | Adaptation | Lifecycle | Generate data, train adapters, and version models | SDG Hub, Training Hub, and Model Registry |
@@ -79,15 +79,16 @@ flowchart TD
   IG --> H["Agent runtime rewrites the query"]
   H --> E["Embedding slot retrieves candidates"]
   E --> R["Reranker slot picks the best passages"]
-  R --> S{"Safety slot: does the evidence support an answer?"}
-  S -- "no" --> AB["Abstain and cite what was searched"]
-  S -- "yes" --> D["Decision slot picks the LLM size"]
-  D --> L["LLM slot answers with citations"]
-  L --> OG["Output guardrails"]
+  R --> RT["Routing rule picks the LLM size"]
+  RT --> L["LLM slot drafts an answer with citations"]
+  L --> S{"Safety slot: does the cited evidence support an answer?"}
+  S -- "abstain" --> AB["Abstain and list the missing evidence"]
+  S -- "evidence suffices" --> OG["Output guardrails"]
+  AB --> OG
   OG --> A["Answer to the operations user"]
 ```
 
-This flow is read-only and needs no tool calling. Each step writes to the trace: retrieval ids, rerank scores, the abstain decision, model size, tokens, and latency.
+This flow is read-only and needs no tool calling. Each step writes to the trace: retrieval ids, rerank scores, the Safety outcome, the route taken, tokens, and latency. The Safety slot's own text is never shown.
 
 ### Flow: investigate then act
 
@@ -97,27 +98,33 @@ flowchart TD
   AG -- "read and notify tools" --> TG["MCP Gateway"]
   AG -- "one action-request tool" --> TG
   TG -- "reads and notifications" --> SYS["Network and business systems"]
-  TG -- "action request" --> AO["Action orchestration"]
-  AO --> DG{"Decision slot labels the request"}
-  DG -- "ACT and policy allows" --> EX["Run the approved job"]
-  DG -- "REVIEW" --> HU["Human approver"]
+  TG -- "action request" --> AO["Action orchestration: the job template is the gate of record"]
+  AO --> SC{"Safety evidence check on the proposal"}
+  SC -- "abstain" --> SN["STOP and notify"]
+  SC -- "evidence suffices" --> SK{"Skip table"}
+  SK -- "rules decide: no Decision call" --> PO{"Outcome within the policy ceiling"}
+  SK -- "label can change the outcome" --> DG["Decision slot labels the request"]
+  DG --> PO
+  PO -- "ACT" --> EX["Run the approved job"]
+  PO -- "REVIEW" --> HU["Human approver"]
   HU -- "approve" --> EX
-  DG -- "NOTIFY" --> NO["Send a notification, no change"]
-  DG -- "LOOK or STOP" --> BL["Block and return the reason to the agent"]
+  PO -- "NOTIFY" --> NO["Send a notification, no change"]
+  PO -- "LOOK or STOP" --> BL["Block and return the reason"]
   EX --> VR["Verify, and roll back on failure"]
   VR --> AU["Audit record"]
   NO --> AU
   BL --> AU
+  SN --> AU
 ```
 
-The agent reads and notifies through the MCP Gateway and asks for a change through one action-request tool. The orchestrator runs the gate itself, so a prompt-injected agent cannot skip it. Only the automation platform holds write credentials. The [decision gate](decision-gate.md) page gives the label policy.
+The agent reads and notifies through the MCP Gateway and asks for a change through one action-request tool. A job template in the automation platform is the gate of record. It checks the cited evidence with the Safety slot and runs the gate itself, so a prompt-injected agent cannot skip either step. The skip table decides whether the Decision call runs at all. Only the automation platform holds write credentials. The [decision gate](decision-gate.md) page gives the label policy and the skip table.
 
 ## Trade-offs and limits
 
 | Trade-off | What to do |
 |---|---|
 | Generative steps take seconds | Put the Decision or Classification slot in fast closed loops, and use the LLM for explanations and human review |
-| Three routing layers can blur | Keep them apart: the front door decides who may call which model, the Decision model picks the slot, and llm-d picks the replica |
+| Three routing layers can blur | Keep them apart: the front door decides who may call which model, your routing rules pick the slot, and llm-d picks the replica |
 | The replica scheduler does not choose the tier | Choose far edge, regional, or core in the caller or with multi-cluster DNS policy |
 | A new OTel revision changes behavior behind the same slot | Pin each revision, and rerun evaluation before you promote it |
 | More services mean more moving parts than one large model | Start with the grounded-answer flow, and add the action layer when the readiness questions for autonomy are answered |

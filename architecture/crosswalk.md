@@ -3,7 +3,7 @@ type: "reference"
 title: "Crosswalk to the agent blueprint table"
 question: "How does this design line up with the 13-component agent blueprint table that agent-school uses?"
 doc_status: draft
-clarity_reviewed: "2026-11-10"
+clarity_reviewed: "2026-12-06"
 platform_blueprints: ["PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09"]
 otel_slots: ["llm", "embedding", "reranker", "safety", "decision", "classification"]
 ---
@@ -46,7 +46,7 @@ The article's Table 1 has no row numbers. The numbers here follow agent-school's
 | 5 | Agentic loop runtime (Agent-as-a-Service) | Agent runtime | Run the loop as a managed service with the Responses API in Red Hat OpenShift AI |
 | 6 | Model | Model endpoint inferencing | Serve the six OTel slots by name, pinned to a revision, on Red Hat AI Inference (vLLM) |
 | 7 | AI gateway (MaaS) | AI Gateway | Decide who may call which model and how many tokens with the Models-as-a-Service front door |
-| 8 | Semantic routing | AI Gateway | Pick the slot and model size for each request with the OTel Decision model on Red Hat AI Inference (vLLM) |
+| 8 | Semantic routing | AI Gateway | Deterministic routing rules in your app that match on request type and tool set |
 | 9 | Inference routing | AI Gateway | Pick the replica by prefix cache and load with the Distributed Inference with llm-d scheduler |
 | 10 | Model workers | Model endpoint inferencing | Generate tokens, log probabilities, and pooled outputs with Red Hat AI Inference (vLLM) on KServe, and with llm-d for generative slots in the core |
 | 11 | Skills | Network capabilities | Offer read, notify, and action-request tools through standards-based MCP servers, with the Classification slot as a governed tool |
@@ -73,7 +73,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 |---|---|
 | This page represents another project's table | Keep it as a draft until the agent-school maintainers review it, and never rename, renumber, or merge a row |
 | Extension rows sit close to some Table 1 rows | Say which row each extension complements, such as the gate next to tool governance and knowledge next to skills |
-| Semantic routing here uses the OTel Decision model instead of a dedicated router | Keep the row, and swap the component if a router fits your traffic better |
+| Semantic routing here uses fixed rules, not a model | Keep the row, and version the rules with the app so the trace shows which rule chose each route |
 | Product picks change faster than the table | Keep row numbers and names fixed, and update only the product column |
 
 ## Used by
