@@ -15,8 +15,9 @@ adaptation:
     - {item: "Gate workflow and energy report skills and manifests", domains: ["ran"], mechanism: "skill-manifest"}
     - {item: "Window ceilings, playbooks, and rollback jobs", domains: ["ran"], mechanism: "gate-policy"}
 sandbox:
-  fit: "whole-agent"
-  why: "Can act within policy on booster-cell energy windows"
+  fit: "none"
+  agent_loop: false
+  why: "No agent loop; the 31B writes a report and runs no code"
 otel_slots: ["llm", "decision", "safety"]
 autonomy_ceiling: "act-within-policy"
 tmf_an_level_target: 3
@@ -158,16 +159,6 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Window ceilings, playbooks, and rollback jobs | RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Sandbox the whole agent: run it under OpenShell policy inside a micro-VM | Can act within policy on booster-cell energy windows | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 

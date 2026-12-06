@@ -7,16 +7,15 @@ domain: "agentic-operations"
 flagship: false
 depth: "recipe"
 adaptation:
-  rung: "skills"
+  rung: "configure"
   expertise: ["golden-set", "gate-labels", "tool-contracts"]
   bring:
     - {item: "Read-only site state tool contracts", domains: ["ran", "vran-oran"], mechanism: "tool-contract"}
     - {item: "Change types with risk classes and ceilings", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
     - {item: "Gate labels on recorded past changes", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
-    - {item: "Site gate skill and capability manifests", domains: ["ran", "vran-oran"], mechanism: "skill-manifest"}
 sandbox:
-  fit: "whole-agent"
-  why: "Can act within policy on low-risk change types once earned"
+  fit: "none"
+  why: "No agent loop; the workflow runs no code from a model"
 otel_slots: ["decision"]
 autonomy_ceiling: "act-within-policy"
 tmf_an_level_target: 3
@@ -222,26 +221,15 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Model change | Your expertise | How far to climb |
 |---|---|---|
-| No model change: a skill per role and a capability manifest per tool | A golden set your experts label; gate labels from your approvers; a contract for each tool | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
+| No model change: thresholds and rules you set | A golden set your experts label; gate labels from your approvers; a contract for each tool | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
 
 | Item | Network component | Mechanism | Owner | Matrix row |
 |---|---|---|---|---|
 | Read-only site state tool contracts | RAN; vRAN and O-RAN | MCP tool contract | Platform team | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 | Change types with risk classes and ceilings | RAN; vRAN and O-RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 | Gate labels on recorded past changes | RAN; vRAN and O-RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
-| Site gate skill and capability manifests | RAN; vRAN and O-RAN | Skill or capability manifest | SME | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 
 <!-- generated:what-you-bring end -->
-
-### Sandbox
-
-<!-- generated:sandbox start -->
-
-| Sandbox fit | Trigger on this page | Where to read |
-|---|---|---|
-| Sandbox the whole agent: run it under OpenShell policy inside a micro-VM | Can act within policy on low-risk change types once earned | [PB-08: when a use case needs a sandbox](../../../platform/security-identity-sandbox/README.md#when-a-use-case-needs-a-sandbox) |
-
-<!-- generated:sandbox end -->
 
 ### What you must add
 

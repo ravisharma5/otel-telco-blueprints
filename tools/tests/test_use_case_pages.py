@@ -1726,7 +1726,8 @@ def _ladder_rungs() -> list[str]:
 
 
 def test_adaptation_ladder_rungs():
-    rungs = _ladder_rungs()[:3]
+    # Configure is the rung for pages with no LLM; the alarm triage recipe runs one, so it starts at Retrieval.
+    rungs = [r for r in _ladder_rungs() if r != "Configure"][:3]
     assert rungs == ["Retrieval", "Skills and capability manifests", "LoRA"], rungs
     table = next(
         t for t in tables(sections(body(TRIAGE)).get("How it works", [])) if any("Rung" in h for h in t[0])

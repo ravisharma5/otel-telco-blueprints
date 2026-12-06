@@ -81,7 +81,8 @@ One climb, from a gap to a served adapter:
 
 | Rung | What you build | Gate to climb | Redo on base change |
 |---|---|---|---|
-| Retrieval | Operator corpora behind the knowledge service, each with a usage-rights entry | Start here | Re-index only if the embedding model changes |
+| Configure | Thresholds and rules for a use case that runs no LLM | Start here when the use case runs no LLM | Re-check the thresholds on a replay |
+| Retrieval | Operator corpora behind the knowledge service, each with a usage-rights entry | Start here when the use case runs an LLM | Re-index only if the embedding model changes |
 | Skills and capability manifests | One SKILL.md per role and one manifest per MCP capability | Retrieval holds the facts, but the agent picks the wrong procedure or tool | Rerun the task suite; skills and manifests carry over |
 | LoRA | An adapter trained on SDG Hub data and bound to one base revision | The suite still shows a measured gap in vocabulary, tool calls, or output format | Retrain and re-gate the adapter |
 | OSFT | A full fine-tune on a large proprietary corpus, served from its own pool | A LoRA adapter cannot close the gap, and you have the corpus and the budget | Retrain and re-gate the full model |

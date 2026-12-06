@@ -15,7 +15,7 @@ otel_slots: ["llm", "decision", "classification", "embedding", "reranker"]
 | Field | Value |
 |---|---|
 | Question answered | How far should an operator customise an OTel model, and when should they go further? |
-| Answer | Start with retrieval, then skills and capability manifests, then LoRA, then OSFT, and climb only when evaluation shows the current rung falls short |
+| Answer | Start with retrieval, then skills and capability manifests, then LoRA, then OSFT, and climb only when evaluation shows the current rung falls short. A use case with no LLM only configures thresholds and rules |
 | Audience | Architects, platform teams, and model owners |
 | OTel slots | LLM, Decision, Classification, Embedding, Reranker |
 | Platform blueprints | PB-02, PB-03, PB-09 |
@@ -27,7 +27,7 @@ Without a rule, teams fine-tune first and then retrain every adapter each time a
 
 ## The principle
 
-Start at retrieval. Climb one rung only when a measured evaluation gap on the operator's task suite shows the current rung is not enough.
+Start at retrieval, or at configure when the use case runs no LLM. Climb one rung only when a measured evaluation gap on the operator's task suite shows the current rung is not enough.
 Each rung costs more to build, and more to redo when the base model changes. Let the evaluation result decide the climb, not preference.
 
 ## The design
@@ -47,7 +47,8 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Rung | What changes | Climb when | Cost when the base model changes |
 |---|---|---|---|
-| Retrieval | Operator corpora sit behind the knowledge service; no weights change | Start here | Re-index only if the embedding model changes |
+| Configure | Thresholds and rules you set; no weights change | Start here when the use case runs no LLM, so retrieval and skills have nothing to serve | Re-check the thresholds on a replay |
+| Retrieval | Operator corpora sit behind the knowledge service; no weights change | Start here when the use case runs an LLM | Re-index only if the embedding model changes |
 | Skills and capability manifests | One SKILL.md procedure per role and one manifest per MCP capability | Retrieval holds the facts, but the agent picks the wrong procedure or tool | Rerun the task suite; skills and manifests carry over |
 | LoRA | An adapter trained with Training Hub on SDG Hub data, bound to one exact base revision | Skills and manifests are in place, and the suite still shows gaps in vocabulary, tool calls, or output format | Retrain and re-evaluate every adapter for each new base revision |
 | OSFT | A full fine-tune that absorbs a large proprietary corpus, served from a dedicated pool | A LoRA adapter cannot close the gap, and the operator has a large corpus and the budget for its own pool | Retrain and re-evaluate the full model for each new base revision |

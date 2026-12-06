@@ -668,7 +668,7 @@ def test_gate_links_schema():
 
 LADDER = REPO_ROOT / "architecture/adaptation-ladder.md"
 AGENT_SCHOOL_ROADMAP = "https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md"
-RUNGS = ["Retrieval", "Skills and capability manifests", "LoRA", "OSFT"]
+RUNGS = ["Configure", "Retrieval", "Skills and capability manifests", "LoRA", "OSFT"]
 MANIFEST_FIELDS = [
     "backend pattern",
     "I/O schema",

@@ -78,7 +78,7 @@ EXPERTISE_LABELS = {
     "corpus": "Your domain corpus",
 }
 RUNG_PAGE_TEXT = {
-    "configure": "No model change: thresholds and rules you set; no retrieval or skills",
+    "configure": "No model change: thresholds and rules you set",
     "retrieval": "No model change: retrieval over your corpus",
     "skills": "No model change: a skill per role and a capability manifest per tool",
     "retrieval-and-skills": "No model change: retrieval, a skill per role, and a capability manifest per tool",

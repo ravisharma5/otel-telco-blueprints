@@ -178,7 +178,7 @@ def test_site_log_reduction_spec():
     placement = fm["placement"]
     assert placement["far-edge"]["runs"] == ["embedding"]
     assert placement["regional"]["runs"] == [] and placement["core"]["runs"] == []
-    assert fm["adaptation"]["rung"] == "retrieval"
+    assert fm["adaptation"]["rung"] == "configure"
     assert fm["sandbox"]["fit"] == "none"
     assert fm["card"]["goal"] == "incidents"
 
@@ -251,7 +251,9 @@ def test_change_gate_front_matter():
     assert fm["otel_slots"] == ["decision"]
     assert fm["autonomy_ceiling"] == "act-within-policy"
     assert fm["tmf_an_level_target"] == 3
-    assert fm["sandbox"]["fit"] == "whole-agent"
+    # No LLM, so no agent loop: the site gate configures and keeps the base sandbox.
+    assert fm["sandbox"]["fit"] == "none"
+    assert fm["adaptation"]["rung"] == "configure"
     assert fm["placement_tier"] == ["far-edge"]
     placement = fm["placement"]
     assert placement["far-edge"]["runs"] == ["decision"]

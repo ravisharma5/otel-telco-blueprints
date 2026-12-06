@@ -45,7 +45,7 @@ RETRAIN_HEAD = re.compile(
 # A model-card fact about the OTel rerankers, not an operator fine-tune.
 CARD_FACT = re.compile(r"(?i)one-label head|full fine-tune of qwen3")
 # Rung counts on the front page; idea pages are not counted.
-EXPECTED_COUNTS = {"retrieval": 4, "skills": 4, "retrieval-and-skills": 6, "head-retrain": 6, "lora-if-gap": 2}
+EXPECTED_COUNTS = {"configure": 0, "retrieval": 4, "skills": 4, "retrieval-and-skills": 6, "head-retrain": 6, "lora-if-gap": 2}
 
 
 def _ad(path) -> dict:
@@ -106,7 +106,7 @@ def test_no_lora_below_the_rung(path):
 
 @PAGES
 def test_no_model_change_pages_name_no_retrain(path):
-    if _ad(path).get("rung") not in {"retrieval", "skills", "retrieval-and-skills"}:
+    if _ad(path).get("rung") not in {"configure", "retrieval", "skills", "retrieval-and-skills"}:
         return
     for line in _no_url(path).splitlines():
         assert not re.search(r"(?i)retrain", line), line
@@ -122,7 +122,8 @@ def test_mcp_pages_reach_skills(path):
         assert ad.get("rung") != "retrieval"
         assert "tool-contracts" in (ad.get("expertise") or [])
     elif "classification" not in _slots(path):
-        assert ad.get("rung") == "retrieval"
+        # A page with no LLM has no agent to give retrieval, so it configures.
+        assert ad.get("rung") == ("retrieval" if "llm" in _slots(path) else "configure")
 
 
 @PAGES
@@ -144,7 +145,8 @@ def test_rung_text_names_retrieval_only_with_the_embedding_slot(path):
     """The generated rung text, the proposal row, and the explorer label say retrieval only when the page retrieves."""
     from tools.site.render_bring import RUNG_PAGE_TEXT
 
-    retrieves = "embedding" in _slots(path)
+    # configure runs no LLM, so an Embedding slot there groups or matches but never retrieves
+    retrieves = "embedding" in _slots(path) and _ad(path).get("rung") != "configure"
     m = BLOCK.search(body(path))
     assert m, "no generated block"
     summary = next(ln for ln in m.group(1).splitlines() if ln.startswith("| ") and not ln.startswith("| Model change |"))
@@ -331,7 +333,7 @@ def test_bring_items_follow_the_page(path):
     slots = _slots(path)
     if "classification" in slots:
         assert "classification-labels" in mechs
-    if "embedding" in slots:
+    if "embedding" in slots and "llm" in slots:
         assert "rag-corpus" in mechs
     if "MCP" in _no_url(path):
         assert "tool-contract" in mechs

@@ -7,8 +7,12 @@ top of the PB-08 base controls:
 - execution: the agent's tools run code or binaries against live gear (dry
   runs, check mode, probes), or parse raw network bytes or files an attacker
   can shape, so those tools run in their own sandbox
-- whole-agent: the use case acts within policy or has its own write
+- whole-agent: an agent loop acts within policy or has its own write
   path, so the agent itself runs in the sandbox
+
+With no agent loop (sandbox.agent_loop, defaulting to whether the LLM slot
+is listed), no agent runs code, so the fit is none. A loop alone needs no
+sandbox: a read-only tool loop keeps none.
 
 These tests derive the fit from the page text and fail when the field
 disagrees. The generated "### Sandbox" subsection appears only when a sandbox
@@ -66,7 +70,7 @@ WHY_RULES = {
     "whole-agent": re.compile(r"within policy|write|action request", re.I),
 }
 # Fit counts on the front page; idea pages are not counted.
-EXPECTED_COUNTS = {"none": 15, "execution": 4, "whole-agent": 3}
+EXPECTED_COUNTS = {"none": 16, "execution": 4, "whole-agent": 2}
 
 
 def _sandbox(path) -> dict:
@@ -100,6 +104,13 @@ def triggers(text: str) -> bool:
     return bool(TRIGGER_RE.search(scanned_text(text)))
 
 
+def loop(path) -> bool:
+    """An agent loop exists: sandbox.agent_loop when set, else the LLM slot is listed."""
+    from tools.bplint.checks.frontmatter import agent_loop
+
+    return agent_loop(front_matter(path) or {})
+
+
 def changes(path) -> bool:
     """The use case acts within policy or writes directly."""
     fm = front_matter(path) or {}
@@ -123,12 +134,18 @@ def test_execution_triggers_are_never_none(path):
 
 @PAGES
 def test_whole_agent_iff_change(path):
-    assert (_sandbox(path).get("fit") == "whole-agent") == changes(path), _sandbox(path)
+    assert (_sandbox(path).get("fit") == "whole-agent") == (changes(path) and loop(path)), _sandbox(path)
+
+
+@PAGES
+def test_no_agent_loop_is_none(path):
+    if not loop(path):
+        assert _sandbox(path).get("fit") == "none", _sandbox(path)
 
 
 @PAGES
 def test_execution_iff_trigger_without_change(path):
-    want = triggers(body(path)) and not changes(path)
+    want = loop(path) and triggers(body(path)) and not changes(path)
     assert (_sandbox(path).get("fit") == "execution") == want, (
         _sandbox(path),
         TRIGGER_RE.findall(scanned_text(body(path))),

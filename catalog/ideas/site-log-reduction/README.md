@@ -7,12 +7,12 @@ domain: "network-operations"
 flagship: false
 depth: "entry"
 adaptation:
-  rung: "retrieval"
+  rung: "configure"
   expertise: ["golden-set", "corpus"]
   bring:
-    - {item: "Sample of site log lines with known patterns", domains: ["ran", "vran-oran"], mechanism: "rag-corpus"}
+    - {item: "Labelled log sample and the similarity threshold", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
     - {item: "Retention period and forwarding rules per log type", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
-    - {item: "Known log patterns your engineers already track", domains: ["ran", "vran-oran"], mechanism: "rag-corpus"}
+    - {item: "Known log patterns your engineers already track", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
 sandbox:
   fit: "none"
   why: "Groups log lines on site; the agent runs no code"
@@ -157,13 +157,13 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Model change | Your expertise | How far to climb |
 |---|---|---|
-| No model change: retrieval over your corpus | A golden set your experts label; your domain corpus | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
+| No model change: thresholds and rules you set | A golden set your experts label; your domain corpus | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
 
 | Item | Network component | Mechanism | Owner | Matrix row |
 |---|---|---|---|---|
-| Sample of site log lines with known patterns | RAN; vRAN and O-RAN | RAG corpus | RAN: Operations engineer; vRAN and O-RAN: Platform team | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
+| Labelled log sample and the similarity threshold | RAN; vRAN and O-RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 | Retention period and forwarding rules per log type | RAN; vRAN and O-RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
-| Known log patterns your engineers already track | RAN; vRAN and O-RAN | RAG corpus | RAN: Operations engineer; vRAN and O-RAN: Platform team | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
+| Known log patterns your engineers already track | RAN; vRAN and O-RAN | Gate and action-layer policy | Risk owner | [RAN](../../../platform/bring-your-own-data/README.md#domain-ran); [vRAN and O-RAN](../../../platform/bring-your-own-data/README.md#domain-vran-and-o-ran) |
 
 <!-- generated:what-you-bring end -->
 
