@@ -133,7 +133,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
 | Runs on | Regional or core site, beside the OSS, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md) |
 
 #### `tmf-inventory`
 
@@ -178,7 +178,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; a read-only service account per cluster |
 | Runs on | On each cluster site or the hub, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the API is unreachable |
-| Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md) |
+| Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md) |
 
 #### `gitops-ro`
 
@@ -208,7 +208,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; every lookup audited |
 | Runs on | Regional or core site, beside the core network functions, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
-| Use cases | [Read-only router and 5G core operations](../../catalog/agentic-operations/router-core-read-only-ops/README.md) |
+| Use cases | [Read-only router and 5G core operations](../../catalog/agentic-operations/router-core-read-only-ops/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md) |
 
 #### `dryrun-sandbox`
 
@@ -240,7 +240,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | On a bad record | Reject a request that fails schema validation, with the reason; STOP when the lock, the evidence store, or the Safety check is unavailable |
 | Evidence source | Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it |
 | Evidence check | Resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md) |
 
 <!-- generated:mcp-servers end -->
 

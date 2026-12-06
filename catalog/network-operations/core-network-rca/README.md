@@ -26,7 +26,7 @@ placement_tier: ["regional", "core"]
 one_liner: "Finds the likely cause of a 5G core outage from network function logs, traces, and counters, and proposes a fix for approval. Never restarts or fails over a network function on its own. Depends on a Classification head retrained on your core fault taxonomy and on task evaluation with replayed incidents."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [101, 201, 402]
-clarity_reviewed: "2026-12-05"
+clarity_reviewed: "2026-12-06"
 card:
   goal: "incidents"
   summary: "Correlates 5G core logs, traces, counters, and alarms to rank likely causes, writes an RCA note, and proposes fixes for approval."
@@ -57,34 +57,36 @@ It is likely to shorten mean time to identify. Treat any gain as a target, and m
 ```mermaid
 flowchart TD
   TR["Root-cause alarm or analytics event starts the investigation"] --> AG["RCA agent"]
-  AG -- "read tools" --> RD["Network function logs, traces, and counters"]
+  AG -- "read tools" --> RD["Network function logs, traces, counters, and status"]
   RD --> AG
   AG -- "search" --> RT["Retrieval: procedures and past RCA reports"]
   RT --> AG
-  AG --> CL["Classification ranks fault hypotheses"]
-  CL --> SF{"Safety checks the evidence"}
-  SF -- "evidence too weak" --> AB["Abstain and list the missing evidence"]
-  SF -- "evidence holds" --> DG{"Decision gate: lower of the label and the policy ceiling"}
+  AG -- "classify tool" --> CL["Classification ranks fault hypotheses"]
+  CL --> AG
+  AG -- "submit an action request" --> AI["Action intake and gate job"]
+  AI --> SF{"Gate job: Safety checks the stored evidence"}
+  SF -- "abstain" --> SN["STOP and notify the incident"]
+  SF -- "evidence suffices" --> DG{"Decision gate: skip table, or the lower of the label and the policy ceiling"}
   DG -- "NOTIFY" --> NJ["Notification job posts the RCA note"]
   DG -- "REVIEW" --> HA["Human approver"]
   DG -- "LOOK or STOP: no change" --> AU["Audit record"]
   HA -- "approve" --> RUN["Run the approved job, verify, and roll back"]
   HA -- "reject" --> AU
-  AB --> AU
+  SN --> AU
   RUN --> AU
   NJ --> AU
 ```
 
 1. A root-cause alarm from the TM Forum alarm API (TMF642), or a network data analytics event on network function load (TS 23.288), starts an investigation. Related alarms join the open investigation for that network function instead of starting a new one.
-2. The RCA agent reads network function logs, stored trace records (TS 32.422 and TS 32.423), performance counters (TS 28.552), and network function status from the network function repository (NRF, TS 29.510). Each read goes through the MCP (Model Context Protocol) gateway, which applies the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization): a tool call fails unless a role allows it.
+2. The RCA agent reads network function logs, stored trace records (TS 32.422 and TS 32.423), performance counters (TS 28.552), and network function status from the network function repository (NRF, TS 29.510). Each read goes through the MCP (Model Context Protocol) gateway, which applies the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
 3. Embedding and Reranker fetch the matching 5G procedures (TS 23.502), runbooks, and past RCA reports.
 4. Classification, with its head retrained on your core fault taxonomy, ranks the fault hypotheses.
-5. Safety answers the cause question from the evidence, or abstains. An answer that names another network function or class counts as abstain, and the agent lists the missing evidence.
-6. The agent sends the RCA note and any fix as action requests. The Decision slot gives a label for each request at the [decision gate](../../../architecture/decision-gate.md).
+5. The agent sends the RCA note and any fix as action requests. The gate job checks the stored evidence with Safety; an abstain is STOP, and a notification job posts the missing evidence to the incident.
+6. Rules decide the RCA note (NOTIFY) and a failover (REVIEW), as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out. Only a restart of one instance, `write_low`, gets a Decision label at the [decision gate](../../../architecture/decision-gate.md).
 
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. Every action class starts at the shadow stage, and a confirmed false ACT drops the use case and its action class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out.
 
-RCA notes are NOTIFY from the assist stage up, and the [action layer](../../../platform/action-layer/README.md) runs the notification job. A restart or failover proposal never gets an outcome higher than REVIEW, because this recipe stops at the recommend stage.
+The [action layer](../../../platform/action-layer/README.md) runs the notification job for RCA notes. A restart or failover never goes past REVIEW, because this recipe stops at the recommend stage.
 
 ### Slots and checkpoints
 
@@ -92,8 +94,8 @@ RCA notes are NOTIFY from the assist stage up, and the [action layer](../../../p
 |---|---|---|---|
 | `classification` | OTel-LLM-8.3B-Classification with its head retrained on your core fault taxonomy, pinned by revision | Ranks fault hypotheses | Regional |
 | `llm` | OTel-2.0-LLM-31B-IT, pinned by revision | The RCA agent: calls tools and writes the note | Core |
-| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Checks the evidence behind a hypothesis | Regional |
-| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the gate label | Regional |
+| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Checks the stored evidence behind each action request, for the gate job | Regional |
+| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the gate label on a restart request | Regional |
 | `embedding` | OTel-Embedding-600M, 4B, or 8B, pinned by revision | Turns procedures and reports into vectors | Regional |
 | `reranker` | OTel-Reranker-0.6B or OTel-Reranker-4B, pinned by revision | Puts the best passages first | Regional |
 
@@ -101,9 +103,9 @@ RCA notes are NOTIFY from the assist stage up, and the [action layer](../../../p
 
 PDU session setup failures rise in one region, and a TMF642 root-cause alarm starts investigation `inc-8812`. `core-rca-agent` reads the logs of `smf-2`, which show repeated restarts, and the NRF status, which shows `smf-2` as `SUSPENDED` before each restart. Retrieval returns the PDU session establishment procedure and a past report on SMF registration loss.
 
-Classification ranks an SMF fault first, ahead of a UPF fault, and Safety answers from the NRF status evidence. The agent sends the RCA note, the gate returns NOTIFY, and a notification job posts the note to the incident, as the [decision gate](../../../architecture/decision-gate.md#policy-table) policy table shows.
+Classification ranks an SMF fault first, ahead of a UPF fault. The agent sends the RCA note, `req-8812-1`, Safety finds the NRF evidence enough, and the note is [NOTIFY by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call), so a notification job posts it to the incident.
 
-Another restart would not fix the registration loss, so the agent proposes a failover from `smf-2` to its standby SMF set in `req-8812-1`. Fixes stop at the recommend stage, so even if the label reads ACT, the outcome is REVIEW. The `approver` role signs off before the action layer runs the failover and its verification job.
+Another restart would not fix the registration loss, so the agent proposes a failover from `smf-2` to its standby SMF set in `req-8812-2`. A failover is `write_high`, so it is REVIEW by rule, with no Decision call. The `approver` role signs off before the action layer runs the failover and its verification job.
 
 ## Data path and build
 
@@ -112,11 +114,12 @@ Another restart would not fix the registration loss, so the agent proposes a fai
 | Source | Format or standard | Collector or tool | Cadence |
 |---|---|---|---|
 | Trigger: a root-cause alarm (`isRootCause` true) or a network function load notification | TMF642 `listener/alarmCreateEvent`; TS 23.288 | Event-Driven Ansible rulebook with a `webhook` source behind mTLS or HMAC, which starts one run per alarmed object in a time window. The agent service adds later alarms to the open investigation for that network function, and caps how many investigations run at once | Per root-cause alarm |
-| Network function logs from the core namespaces | `application` logs in your log store | Red Hat OpenShift Logging (`ClusterLogForwarder`) forwards them; a read-only log-search MCP tool returns search results | Per tool call |
-| Trace records | TS 32.423 | Read-only trace MCP tool | Per tool call |
-| Counters | TS 28.552 | Read-only counter MCP tool | Per tool call |
-| NRF status | TS 29.510 `NFStatus` | Read-only NRF MCP tool, or network function load analytics | Per tool call |
-| Procedures, runbooks, and past RCA reports | Masked corpus | Knowledge service and vector store, your choice | At ingestion |
+| Root alarm and counters | TMF642 `/alarm`; TS 28.552 | [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance) shared MCP server | Per tool call |
+| Network function logs from the core namespaces | `application` logs in your log store | Red Hat OpenShift Logging (`ClusterLogForwarder`) forwards them; the `search_nf_logs` tool returns typed search results | Per tool call |
+| Trace records | TS 32.423 | The `get_trace_records` tool | Per tool call |
+| NRF status | TS 29.510 `NFStatus`, or network function load analytics | [`core-sba-ro`](../../../platform/integration/README.md#core-sba-ro) shared MCP server | Per tool call |
+| Pod state and events of core network functions on OpenShift | Kubernetes API, typed reasons | [`k8s-cnf-ro`](../../../platform/integration/README.md#k8s-cnf-ro) shared MCP server | Per tool call |
+| Procedures, runbooks, and past RCA reports | Masked corpus | The `search_corpus` tool, in front of a knowledge service and vector store of your choice | At ingestion; per query |
 
 The agent reads logs from your log store rather than O1 or VES. O1 serves RAN managed elements, and the Telco core reference design forwards no workload logs, so forwarding them is a deviation you record.
 
@@ -124,15 +127,15 @@ The agent reads logs from your log store rather than O1 or VES. O1 serves RAN ma
 
 - One masking list runs at four points: the trigger payload, the read tools, corpus ingestion, and the RCA note before its action request. It covers SUPI, SUCI, IMSI, MSISDN, GPSI, PEI, IMEI, IMEISV, UE IP addresses, TAI, and cell id.
 - Read tools fail closed. They return only allow-listed fields that match a schema, drop and count any record they cannot parse, and never return NAS or NGAP message bodies from traces.
-- Each tool caps its results. A token budget per tool round keeps the prompt, tool schemas, and planned rounds inside the served context length, and Safety prompts stay within its training length.
-- Retrieval tuning: one option is [AutoRAG in OpenShift AI](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_with_autorag/index), which picks chunking, embedding, and retrieval settings by testing them against your own questions and expected answers.
-- Never reaches the model: full log streams, staff user ids in the alarm, security-classified log lines, and log lines in the retrieval index.
+- Log search returns typed fields: template id, count, first and last seen, severity, NF, and cause, with any other value as `other`. Only templates in your reviewed catalog carry text.
+- Each tool caps its results, and a token budget per round keeps the prompt inside the served context.
+- Never reaches the model: raw log text, staff user ids in the alarm, security-classified log lines, and log lines in the retrieval index.
 
 ### Model call
 
-One investigation makes these calls in this order. Each tool round repeats step 1, and each retrieval query repeats steps 2 and 3.
+Each investigation makes one 31B call per tool round, one Classification call per hypothesis set, one Embedding and one Reranker call per retrieval query, one Safety call per action request, and a Decision call only for a `write_low` restart request, in this order.
 
-1. **Read evidence.** `llm`: `POST /v1/chat/completions`, with `messages`, `tools`, and `tool_choice`. The 31B agent asks for a tool call, and the tool result goes back as a `role: "tool"` message.
+1. **Read evidence.** `llm`: `POST /v1/chat/completions`, with `messages`, `tools`, and `tool_choice`. The MCP gateway stores each result with its call id and SHA-256.
 
     ```json
     {"model": "otel-llm", "tool_choice": "auto",
@@ -149,7 +152,7 @@ One investigation makes these calls in this order. Each tool round repeats step 
     ```
 
     ```json
-    {"role": "tool", "tool_call_id": "call-1", "content": "{\"restarts\": 3, \"last\": \"NRF registration lost\"}"}
+    {"role": "tool", "tool_call_id": "call-1", "content": "{\"nf\": \"smf-2\", \"templates\": [{\"template_id\": \"smf-t-0412\", \"text\": \"NRF registration lost for instance <*>\", \"count\": 3, \"first_seen\": \"2026-11-30T08:02:11Z\", \"last_seen\": \"2026-11-30T08:40:05Z\", \"severity\": \"error\", \"cause\": \"other\"}, {\"template_id\": \"smf-t-9031\", \"text\": \"other\", \"count\": 1, \"severity\": \"warning\", \"cause\": \"other\"}]}"}
     ```
 
 2. **Embed the retrieval query.** `embedding`: `POST /v1/embeddings`, with `model`, `input`, and `encoding_format`. The vector store returns candidate passages for the vector.
@@ -172,7 +175,7 @@ One investigation makes these calls in this order. Each tool round repeats step 
     {"results": [{"index": 1, "relevance_score": 0.93}, {"index": 0, "relevance_score": 0.21}]}
     ```
 
-4. **Rank fault hypotheses.** `classification`: `POST /classify`, with `model` and `input`. Labels come from your taxonomy after retraining.
+4. **Rank fault hypotheses.** `classification`: `POST /classify`, from the `classify_incident` tool, so the label is a stored record. Labels come from your taxonomy after retraining.
 
     ```json
     {"model": "otel-classification", "input": ["inc-8812: PDU session failures in region north; smf-2 restarted 3 times; NRF status for smf-2 SUSPENDED before each restart"]}
@@ -182,27 +185,31 @@ One investigation makes these calls in this order. Each tool round repeats step 
     {"object": "list", "data": [{"index": 0, "label": "smf-registration-loss", "probs": [0.71, 0.12, 0.05, 0.04, 0.03, 0.02, 0.02, 0.01], "num_classes": 8}]}
     ```
 
-5. **Check the evidence.** `safety`: `POST /v1/completions`, with a `prompt` in the card format. Here the contexts hold no NRF evidence, so it returns the card's abstain sentence.
+5. **Check the evidence.** `safety`: `POST /v1/completions` from the gate job, with a `prompt` in the card format. The gate job resolves each cited call id from the evidence store and checks its hash. This RCA note cites no NRF record:
+
+    ```json
+    {"id": "call-7", "type": "function", "function": {"name": "submit_action_request", "arguments": "{\"request_id\": \"req-8812-1\", \"correlation_id\": \"inc-8812\", \"capability\": \"core.rca_note\", \"risk_class\": \"notify\", \"proposed_step\": {\"parameters\": {\"incident\": \"inc-8812\", \"nf\": \"smf-2\", \"cause_class\": \"smf-registration-loss\"}}, \"evidence_bundle\": {\"incident\": \"inc-8812\", \"tool_results\": [{\"call_id\": \"call-1\", \"sha256\": \"2cdff7cb685d518a19f1a44549899c3f208e56f54004b772e8fbacd9b8a9d084\"}, {\"call_id\": \"call-2\", \"sha256\": \"4e3926df36cbe68704c810ccce234d4d6db52c0da0614083348dfcd81476be94\"}]}}"}}
+    ```
 
     ```json
     {"model": "otel-safety", "max_tokens": 256, "temperature": 0,
-     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhich network function fault explains the PDU session failures in incident inc-8812?\n\nRetrieved Contexts\nCONTEXT 1\nsmf-2 restarted 3 times between 08:02 and 08:40.\nCONTEXT 2\nPDU session establishment involves the AMF, SMF, and UPF.\n\nAnswer:"}
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhich network function fault explains the qualityOfServiceAlarm on smf-2 in investigation inc-8812?\n\nRetrieved Contexts\nCONTEXT 1\nsmf-2 restarted 3 times between 08:02 and 08:40.\nCONTEXT 2\nPDU session establishment involves the AMF, SMF, and UPF.\n\nAnswer:"}
     ```
 
     ```json
     {"choices": [{"index": 0, "text": " I do not have enough information based on the provided context to answer your question.", "finish_reason": "stop"}]}
     ```
 
-    With a third context showing `smf-2` as `SUSPENDED` before each restart, an answer naming `smf-2` and an SMF registration fault passes. An answer naming any other network function or class counts as abstain.
+    That is an abstain, so the note is STOP and the notification job posts the missing evidence to `inc-8812`. With the NRF record cited, Safety does not abstain and the note is [NOTIFY by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call).
 
-6. **Get the gate label.** `decision`: `POST /v1/chat/completions`, with `temperature` 0, `max_tokens` 1, `logprobs`, `top_logprobs`, `chat_template_kwargs`, and lettered options for the [decision gate](../../../architecture/decision-gate.md) label question.
+6. **Get the gate label on a restart.** In `inc-8830`, pod `smf-7-0` fails its readiness probe and the NRF shows `smf-7` as `SUSPENDED`, so the agent proposes restarting that instance, `write_low` request `req-8830-1`. Safety does not abstain. `decision`: `POST /v1/chat/completions` from the gate job, with a State built from the verified records.
 
     ```json
     {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
      "chat_template_kwargs": {"enable_thinking": false},
      "messages": [
       {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
-      {"role": "user", "content": "State:\n{\"evidence_bundle\":{\"incident\":\"inc-8812\",\"tool_results\":[\"call-1\",\"call-2\"]},\"proposed_step\":{\"request_id\":\"req-8812-1\",\"capability\":\"failover\",\"risk_class\":\"write_high\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+      {"role": "user", "content": "State:\n{\"evidence\":{\"classification\":\"nf-instance-not-ready\",\"nrf\":{\"nfInstanceId\":\"smf-7\",\"nfStatus\":\"SUSPENDED\"},\"pod\":{\"name\":\"smf-7-0\",\"probe\":\"readiness\",\"reason\":\"Unhealthy\",\"eventCount\":42,\"restartCount\":0},\"root_alarm\":{\"alarmType\":\"qualityOfServiceAlarm\",\"alarmedObject\":\"smf-7\",\"probableCause\":\"other\"}},\"evidence_bundle\":{\"incident\":\"inc-8830\",\"tool_results\":[{\"call_id\":\"call-20\",\"sha256\":\"44bb00610b6555d7ce4addcdd567a5ccf49b44fb7a1c4dbdc0ddc0bfabc97fc6\"},{\"call_id\":\"call-21\",\"sha256\":\"30fa217e913923e467263a6fd4eb2214c0dfbe8d1af7fbb0b5df76b97ddba75b\"},{\"call_id\":\"call-22\",\"sha256\":\"0a2b89270df1c55518865372b6d91a2a9d11621fbb9cb2863a86923a82062435\"},{\"call_id\":\"call-23\",\"sha256\":\"d690f0e426b2472d7216a20c2bfc81ca35c4d88f353d642b9bf56fdadc463836\"},{\"call_id\":\"call-24\",\"sha256\":\"eeefb942bdec3bd139cd480797e9da7f40d6859e0b19022862937325a975186b\"},{\"call_id\":\"call-25\",\"sha256\":\"98b4b4a400f09916fa4828aaaac28e50023c97814bdd811cf9b3e782c2ebdba8\"},{\"call_id\":\"call-26\",\"sha256\":\"6f0a5691c173b46a65fdd401323d0ef6379f678532dfbf8d1985aadb24fcb3be\"}]},\"proposed_step\":{\"capability\":\"core.nf_instance_restart\",\"parameters\":{\"namespace\":\"core-smf\",\"nf_instance\":\"smf-7\"},\"request_id\":\"req-8830-1\",\"risk_class\":\"write_low\",\"summary\":\"Restart NF instance smf-7 in namespace core-smf\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
     ```
 
     ```json
@@ -212,53 +219,69 @@ One investigation makes these calls in this order. Each tool round repeats step 
                          {"token": "B", "logprob": -3.5066}, {"token": "A", "logprob": -3.912}, {"token": "E", "logprob": -4.6052}]}]}}]}
     ```
 
-    The gate turns each letter's log probability into a probability. A total label mass below the floor, or over 1 plus the sum tolerance, is STOP. Otherwise the outcome is the lower of the top label and the policy ceiling. Here the mass is 0.99 and the label is ACT, but the `write_high` ceiling is REVIEW, so the outcome is REVIEW.
+    The label mass, 0.99, is inside its bounds. ACT tops the labels, but the recommend-stage ceiling is REVIEW, so the `approver` role signs off first.
 
 ### Output and destination
 
 | Output | Fields | Destination |
 |---|---|---|
-| RCA note | Ranked causes, masked text, and evidence references (tool name, call id, result hash) | The ticket, through `submit_action_request` and the gate |
-| Fix proposal, such as `req-8812-1` | Capability, risk class, and the evidence bundle | The orchestrator, through `submit_action_request`, then the gate and the `approver` role |
-| Gate decision record | Label probabilities, policy ceiling, outcome, and approver | The audit record |
+| RCA note | Ranked causes, masked text, and `tool_results` as call ids with SHA-256 hashes | The incident, through `submit_action_request`, the gate job, and the notification job |
+| Fix proposal, such as `req-8830-1` | Capability, risk class, typed parameters, and `tool_results` as call ids with SHA-256 hashes | The gate job through [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake), then the `approver` role |
+| Notification on STOP | The call ids that failed to resolve, the missing required results, or "Safety abstained" | The open incident |
+| Gate decision record | Label probabilities if Decision ran, or the skip rule; policy ceiling, outcome, approver, and any ITSM approver and change number | The audit record |
 
 ### Safety valves
 
-- When Safety abstains, or names another network function or class, the flow takes the abstain path, and the agent lists the missing evidence.
+- The gate job, not the agent, runs the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check) on every action request, the RCA note included. An abstain, an empty `tool_results`, a missing or mismatched record, an evidence store outage, an over-length prompt, or a non-200 response is STOP with no Decision call, plus a notification.
 - Malformed Decision output, a label mass outside its bounds, and an unreachable or timed-out label source all give STOP. STOP is final, and `write_high` never goes higher than REVIEW.
 - The MCP gateway denies a tool call unless a role allows it, and returns 403 on deny.
 - Writes go only through `submit_action_request`. The rulebook identity starts investigations and creates no ticket.
-- Text in a log line or alarm can reach the Decision prompt. The controls are the policy ceiling, the `write_high` cap, and the approver, and the evidence bundle carries tool-result references, not agent prose.
+- Text in a log line or alarm reaches the Decision prompt only as typed fields. The controls are the policy ceiling, the `write_high` cap, and the approver.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | The rulebook matches only `isRootCause == true` alarms and throttles by alarmed object with `once_within`; correlated alarms join the open investigation, and a concurrency cap bounds open investigations. [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) joins a duplicate request on the same capability and target to the open one |
+| One open investigation per target | The intake holds one lock per NF instance, such as a Kubernetes `Lease` taken by an atomic create and renewed while the investigation is open. A failover also locks its standby set. A request on an instance another investigation holds is STOP. If the Lease expires after a crash, the next request re-reads the target first |
+| Approval expiry | REVIEW waits at an approval node in the workflow job template, with a timeout you set; a timed-out request is denied and takes the failure path to STOP and an audit record. The node has no "always" child, and the restart and failover jobs run only on success |
+| Re-check before execution | The restart or failover job first re-reads pod state, NRF status, and the root alarm, and stops unless they match the request; a failed read is STOP. A failover also checks that the standby set is `REGISTERED` |
+| Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record. A ServiceNow change request through the `servicenow.itsm` collection may mirror it; its approver and change number go into the audit record. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
 
 ### Components and what you build
 
 | Part | Type | Runs on | What it does |
 |---|---|---|---|
-| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, Safety, Decision, and Classification; core for the 31B | Serves the six slots. You pin each revision and set the flags in What you need |
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, Safety, Decision, and Classification; core for the 31B | Serves the six slots in the shared pools. You pin each revision and set the flags in What you need |
 | Training Hub in Red Hat OpenShift AI | Deploy | Core ([placement](../../../architecture/placement.md#tiers)) | Retrains the Classification head. You give it your taxonomy and labelled incidents |
 | Model Registry in Red Hat OpenShift AI | Deploy | Core ([placement](../../../architecture/placement.md#tiers)) | Records each checkpoint revision, its licence chain, and its evaluation pass |
-| MCP gateway in Red Hat Connectivity Link | Deploy | In front of the read tools | Authorizes and audits each tool call. You add an `AuthPolicy` per tool, so a call gets 403 unless a role allows it |
+| MCP gateway in Red Hat Connectivity Link | Deploy | In front of the read tools | Authorizes and audits each tool call, and writes each result to the evidence store. You add an `AuthPolicy` per tool, so a call gets 403 unless a role allows it |
 | NeMo Guardrails in Red Hat OpenShift AI | Deploy | Your choice | Screens input and tool responses. You set the rails |
 | Event-Driven Ansible | Deploy | Your Ansible Automation Platform | Opens investigations. You add the rulebook with a `webhook` or `kafka` source, the root-cause match, and the throttle |
-| Red Hat Ansible Automation Platform job template | Deploy | Your Ansible Automation Platform | Runs the gate of record: it calls the Decision slot with `uri`, then runs approval, the job, verification, and rollback. Automation Orchestrator takes over only after a test shows its failure branch ends in STOP |
+| Red Hat Ansible Automation Platform workflow job template | Deploy | Your Ansible Automation Platform | Runs the gate of record: the Safety evidence check, the skip table, a Decision call with `uri` where the table allows, then the approval node, the job, verification, and rollback. Automation Orchestrator takes over only after a test shows its failure branch ends in STOP |
 | Red Hat OpenShift Logging, with a log store your choice | Deploy | The cluster that runs the core network functions | Sends network function logs to the store that log search reads. You add an `application` input for the core namespaces and record the deviation |
 | Vector store and knowledge service, your choice | Deploy | Regional | Holds the masked corpus for retrieval |
-| Read-only MCP servers for alarms, log search, trace records, counters, and NRF status | Build | Beside the core network functions, on an infrastructure node pool, never on CNF worker nodes | Give the agent masked, schema-checked, capped reads. Owner: platform team |
+| Shared MCP servers [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance), [`core-sba-ro`](../../../platform/integration/README.md#core-sba-ro), [`k8s-cnf-ro`](../../../platform/integration/README.md#k8s-cnf-ro), and [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) | Deploy | Beside the MCP gateway; the intake at the core | Return capped, typed, masked results under their shared contracts; the intake takes `submit_action_request`, holds the lock and dedup, and starts the gate job. You set the allow-lists and caps |
+| Tools unique to this page: `search_nf_logs`, `get_trace_records`, `search_corpus`, and `classify_incident` | Build | Beside the core network functions, on an infrastructure node pool, never on CNF worker nodes | Give the agent masked, typed, capped reads; the classify tool builds its input from stored results |
+| Evidence store keyed by tool call id | Build | Core | The MCP gateway mints each call id and writes the result with the investigation id and a SHA-256 of its canonical JSON (RFC 8785); the gate job reads it, as the [action layer](../../../platform/action-layer/README.md#evidence-for-the-gate-side-safety-check) sets out. The agent never writes it |
+| Log template catalog | Build | `search_nf_logs` configuration | Lists the templates you reviewed with the vendor; only these carry text to a model |
 | Masked corpus: 3GPP procedures, runbooks, and past RCA reports | Build | Vector store | Grounds retrieval. You mask it at ingestion and give each source a usage-rights entry ([PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights)). Owner: platform team |
-| Tool contracts, the token budget per round, the skill text, and the gate question | Build | Agent runtime at the core, and the gate | Shape each tool call and the gate request. Owner: SME |
+| Capability register: risk class per NF type, Safety question template, required results, and summary template | Build | Policy repository | Gives the gate the risk class and the Safety inputs, never the agent. Owner: risk owner |
+| Tool contracts, the token budget per round, and the skill text | Build | Agent runtime at the core | Shape each tool call. Owner: SME |
 | Core fault taxonomy, SME-labelled incidents, and the retrained Classification head | Build | Training Hub, then the Classification slot | Label each incident with your fault classes. Owner: SME |
-| Golden set, gate set, policy ceilings, and the Safety pass rule | Build | Your lab for evaluation; the gate's policy file | Decide what passes and how far the agent may go. Owner: risk owner |
+| Golden set, gate set, policy ceilings, approval timeout, lock duration, and throttle window | Build | Your lab for evaluation; the gate's policy file | Decide how far the agent may go. Owner: risk owner |
 
 ## What you need
 
 - [ ] Models: the six slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
+- [ ] Placement: shared regional pools for Embedding, Reranker, Classification, Safety, and Decision, and the core 31B pool, as [PB-04](../../../platform/serving-routing-placement/README.md#shared-model-pools) sets out
 - [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-03](../../../platform/adaptation/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
 - [ ] Task evaluation first: 5G core control-plane and inter-network-function signalling is not in the 31B training, as the [31B model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) states, so evaluate the agent on your replayed incidents before it serves
 - [ ] Classification head: retrain it on your core fault taxonomy, because the shipped head predicts eight synthetic drive-test classes, not core faults ([PB-03](../../../platform/adaptation/README.md))
 - [ ] Reranker check: the OTel rerankers are Qwen3 fine-tunes with a one-label head, so compare `/rerank` scores with `sentence-transformers` scores on held-out pairs
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
 - [ ] Agent identity: a workload identity bound to the read roles and `submit_action_request` only, as PB-08 sets out
-- [ ] Traces: tool calls, gate decisions, and approvals, as PB-09 sets out
+- [ ] Traces: tool calls, gate decisions, skip rules, and approvals, as PB-09 sets out
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 
@@ -305,6 +328,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Gate labels | A gate set of past cases your approvers labelled, weighted toward non-ACT cases, because the Decision slot turns label probabilities into decisions through thresholds you set on your own cases | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
 | Tool contracts | A pinned contract for each read tool: alarms as in TMF642, and counters as in TS 28.552 | [TMF642 Alarm Management repository](https://github.com/tmforum-apis/TMF642_AlarmManagement), [3GPP TS 28.552](https://www.3gpp.org/DynaReport/28552.htm) |
 | Domain corpus | 3GPP procedures, runbooks, and past RCA reports in retrieval, each with a usage-rights entry, because the card's training leaves out 5G core control-plane signalling | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
+| Restart risk class | For each NF type, whether its set keeps sessions when one instance restarts, from your vendor's session-continuity documents and a lab restart under load; a type that does not is `write_high` | [Decision gate skip table](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/architecture/decision-gate.md#when-the-gate-skips-the-decision-call) |
 | Trigger path | Whether your fault manager exposes the TMF642 hub and sets the optional `isRootCause`, or core faults reach the OSS only through the vendor EMS | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
 | Log path | Where your core network functions send logs (stdout on OpenShift, a vendor EMS, syslog, or Kafka), and the extra collector CPU on the reserved set | [Telco core reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-core-rds.html) |
 | Serving parity | Load tests that compare `/classify`, `/rerank`, and Safety output on vLLM with Transformers output on held-out incidents | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
@@ -314,13 +338,13 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class.
 
-| Action | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
-|---|---|---|---|
-| Read logs, traces, counters, and NRF status, `read` | LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Write an RCA note to the incident, `notify` | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Propose restarting one network function instance, `write_low` | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Propose a failover to another network function set or site, `write_high` | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Any action the label marks STOP | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Action | Decision call | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
+|---|---|---|---|---|
+| Read logs, traces, counters, and NRF status, `read` | None: reads send no request | LOOK | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Write an RCA note to the incident, `notify` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose restarting one network function instance, `write_low` | Runs from the recommend stage up | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose a failover to another network function set or site, `write_high` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Any request a hard rule stops: schema, register mismatch, target lock, or Safety abstain | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
 |---|---|---|---|
@@ -370,7 +394,10 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 17 | The Telco core reference design ships audit and infrastructure logs to a remote archive over Kafka and ships no workload logs | project documentation | [Telco core reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-core-rds.html) |
 | 18 | The MCP router sets the tool-name header, and an authorization policy allows or denies each tool, with a 403 on deny | project documentation | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
 | 19 | Red Hat Connectivity Link documents the MCP gateway, whose router writes a structured audit entry for every `tools/call` it handles | Red Hat guidance | [MCP gateway audit log](https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.5/html/observe/mcp-gateway-audit-trail-router-log) |
-| 20 | AutoRAG tests combinations of chunking, embedding, retrieval, and generation settings against test data of questions and expected answers, and ranks the results | Red Hat guidance | [Working with AutoRAG](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_with_autorag/index) |
+| 20 | A workflow approval node can expire; an expired request is denied and moves to the failure path | Red Hat guidance | [Using automation execution](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index) |
+| 21 | A Kubernetes Lease records a holder identity and a lease duration, so it can serve as a lock | project documentation | [Kubernetes Leases](https://kubernetes.io/docs/concepts/architecture/leases/) |
+| 22 | RFC 8785 defines one canonical byte form for a JSON value, so a hash of it is stable | project documentation | [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) |
+| 23 | Rules decide `notify` and `write_high` requests, and the Decision call runs only on `write_low` | project documentation | [Decision gate skip table](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/architecture/decision-gate.md#when-the-gate-skips-the-decision-call) |
 
 ## Deploy and verify
 
@@ -403,5 +430,4 @@ Apply these steps in order. Every action class starts at the shadow stage.
 - It never restarts or fails over a network function without approval; every fix goes to REVIEW.
 - It covers 5G core network functions only. Router faults belong to the [closed-loop incident handling](../../agentic-operations/closed-loop-incident-handling/README.md) recipe, and RAN and transport alarms to the [alarm triage](../alarm-triage-adaptation/README.md) recipe.
 - Its quality on your incidents is unknown until task evaluation runs, because core signalling is not in the 31B training.
-- OTel quality claims cover English only, as the [31B model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) states, so other languages need their own evaluation.
 - The AI Act class is your legal team's call, recorded in the [classification record](../../../platform/compliance-operating-model/README.md).

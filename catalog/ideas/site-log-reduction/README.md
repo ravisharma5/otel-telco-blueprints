@@ -21,7 +21,7 @@ autonomy_ceiling: "inform"
 placement_tier: ["far-edge"]
 one_liner: "Groups repeated log lines on the cell-site server and forwards counts, samples, and new-pattern flags instead of every line. Informs only and never changes the network. Depends on the Embedding slot running on CPU at the site."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-08", "PB-10", "PB-11"]
-clarity_reviewed: "2026-12-05"
+clarity_reviewed: "2026-12-06"
 agent_school: []
 card:
   goal: "incidents"
@@ -91,6 +91,8 @@ The reference forwarder sends `infrastructure` and `audit` logs raw to Kafka, so
 
 ### Model call
 
+Each window makes one embedding call, one per batch if its new templates fill more, and none when every template is cached.
+
 `embedding`: `POST /v1/embeddings`, with `model`, `input` as a list of new masked templates, and `encoding_format`. It returns one vector per template.
 
 ```json
@@ -127,7 +129,7 @@ The grouper compares each vector with every group center by cosine similarity. B
 |---|---|---|---|
 | Single-node OpenShift | Deploy | Cell-site server | Hosts the collector, the grouper, and the inference engine beside the vDU. You give the grouper and the engine Guaranteed pods on isolated cores the vDU does not use |
 | Red Hat OpenShift Logging (`ClusterLogForwarder`) | Deploy | Cell-site server | Collects platform logs. In the reference `instance` you add the grouper inputs, filters, output, and pipelines, then the drop filter, and record the deviation |
-| Red Hat AI Inference (vLLM), CPU image `vllm-cpu-rhel9` | Deploy | Cell-site server | Serves the Embedding slot. You run OTel-Embedding-22M in pooling mode, pinned to a commit with `--revision` |
+| Red Hat AI Inference (vLLM), CPU image `vllm-cpu-rhel9` | Deploy | Cell-site server | Serves the Embedding slot. Each site runs its own model, because the far edge has no [shared pool](../../../platform/serving-routing-placement/README.md#shared-model-pools). You run OTel-Embedding-22M in pooling mode, pinned to a commit with `--revision` |
 | Kafka topic and NOC log store, your choice | Deploy | NOC | Receive the group records. You add a topic for them, reached over TLS |
 | Log-grouper: masking, state-word rule, template cache, group centers, and a windowed forwarder with a raw-forward cap | Build | Cell-site server | Turns platform log lines into one record per group per window. Owner: platform team |
 | Masking rules, kept state words, and level rules for each log source | Build | Cell-site server, inside the grouper | Decide what is masked and which lines stay raw. Owner: operations engineer |
