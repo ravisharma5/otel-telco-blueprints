@@ -163,7 +163,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; the server logs in to devices as a read-only user with a client certificate |
 | Runs on | Regional site, on the management network, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the device is unreachable |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Read-only router and 5G core operations](../../catalog/agentic-operations/router-core-read-only-ops/README.md) |
 
 #### `k8s-cnf-ro`
 
@@ -208,7 +208,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; every lookup audited |
 | Runs on | Regional or core site, beside the core network functions, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
-| Use cases | None yet |
+| Use cases | [Read-only router and 5G core operations](../../catalog/agentic-operations/router-core-read-only-ops/README.md) |
 
 #### `dryrun-sandbox`
 

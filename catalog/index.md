@@ -315,6 +315,7 @@ These recipes use [the Quality operations and observability page](../platform/qu
 These recipes use [the Compliance, sovereignty, and operating model page](../platform/compliance-operating-model/README.md):
 
 - [UC-AGOPS-01 Governed closed-loop incident handling](agentic-operations/closed-loop-incident-handling/README.md)
+- [UC-AGOPS-02 Read-only router and 5G core operations](agentic-operations/router-core-read-only-ops/README.md)
 - [UC-AGOPS-05 CNF upgrade pre- and post-checks](agentic-operations/cnf-upgrade-checks/README.md)
 - [UC-CARE-01 CAMARA customer-care diagnostics](business-assurance/camara-care-diagnostics/README.md)
 - [UC-CARE-02 Broadband digital troubleshooting](business-assurance/broadband-digital-troubleshooting/README.md)

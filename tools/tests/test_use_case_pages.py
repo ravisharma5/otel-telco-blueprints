@@ -215,7 +215,7 @@ ENTRY_SPECS: dict[str, dict] = {
     },
     "agentic-operations/router-core-read-only-ops": {
         "id": "UC-AGOPS-02",
-        "slots": {"llm", "decision", "safety"},
+        "slots": {"llm", "safety"},
         "ceiling": "inform",
         "tmf": None,
         "agent_school": [101, 401],
@@ -294,7 +294,6 @@ USE_CASE_LOCAL_PARAMS: dict[str, dict[str, str]] = {
     "standards-knowledge/grounded-knowledge-assistant": {"Decision routing threshold": "Model owner"},
     "business-assurance/camara-care-diagnostics": {"Decision routing threshold": "Model owner"},
     "ideas/spec-summarisation": {"Decision routing threshold": "Model owner"},
-    "agentic-operations/router-core-read-only-ops": {"Decision routing threshold": "Model owner"},
     "network-operations/ran-energy-saving": {
         "Service KPI guard band": "Risk owner",
         "Minimum simulated energy saving": "Business owner",

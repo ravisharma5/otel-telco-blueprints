@@ -72,17 +72,12 @@ GUARD_CODES = {
 
 CLOSED_LOOP = "catalog/agentic-operations/closed-loop-incident-handling/README.md"
 CNF_UPGRADE = "catalog/agentic-operations/cnf-upgrade-checks/README.md"
-ROUTER_OPS = "catalog/agentic-operations/router-core-read-only-ops/README.md"
 CORE_RCA = "catalog/network-operations/core-network-rca/README.md"
 
 # Guard code -> pages that fail today and that a change before the roll-out fixes.
 CONTRACT_PENDING: dict[str, set[str]] = {
-    "SF001": {ROUTER_OPS, CORE_RCA},
-    "DS001": {ROUTER_OPS, CORE_RCA},
-    "SL001": {ROUTER_OPS},
-    "RT001": {ROUTER_OPS},
-    "SV001": {"data/serving/options.yaml"},
-    "PBL001": {ROUTER_OPS},
+    "SF001": {CORE_RCA},
+    "DS001": {CORE_RCA},
 }
 
 # Guard code -> catalog pages that the roll-out fixes (pages without a Data path yet).
