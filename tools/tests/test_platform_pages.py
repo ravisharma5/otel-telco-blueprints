@@ -2015,3 +2015,38 @@ def test_compliance_camara_consent_source_is_issue_347():
     prose = [s for s in sentences if ICM_MCP_ISSUE in s and not s.lstrip().startswith("|")]
     assert prose, "no prose sentence cites the consent issue"
     assert all("consent" in s.lower() and "MCP" in s for s in prose), prose
+
+
+# ---------- integration: shared MCP server catalog ----------
+
+INTEGRATION = REPO_ROOT / "platform/integration/README.md"
+MCP_CONTRACT_ROWS = (
+    "Fronts",
+    "Tools (class)",
+    "Response allow-list",
+    "Masking",
+    "Typed fields",
+    "Caps",
+    "Authorization",
+    "Runs on",
+    "On a bad record",
+    "Use cases",
+)
+
+
+def test_integration_mcp_catalog_lead_in():
+    text = section_text(INTEGRATION, "Reference design")
+    head = text.split("### Shared MCP server catalog", 1)[1].split("<!-- generated:mcp-servers start -->", 1)[0]
+    assert "lists only" in head
+    assert "aap-action-intake" in head and "only path to a write" in head
+
+
+def test_integration_mcp_servers_have_contract_rows():
+    text = section_text(INTEGRATION, "Reference design")
+    block = text.split("<!-- generated:mcp-servers start -->", 1)[1].split("<!-- generated:mcp-servers end -->", 1)[0]
+    servers = re.split(r"^#### ", block, flags=re.M)[1:]
+    assert len(servers) == 8
+    for server in servers:
+        found = [line.strip("|").split("|")[0].strip() for line in server.splitlines() if line.startswith("| ")]
+        for row in MCP_CONTRACT_ROWS:
+            assert row in found, (server.splitlines()[0], row)

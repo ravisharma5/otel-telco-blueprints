@@ -15,7 +15,7 @@ top_decisions:
   - "Deny every tool unless a role allows it"
   - "Route every write through the action request"
 agent_school: [301, 302, 303, 401]
-clarity_reviewed: "2026-11-12"
+clarity_reviewed: "2026-12-06"
 ---
 
 <!-- Writing rules: framework/style-guide.md. Name each component by its role and the Red Hat product used. Write no product support status. -->
@@ -112,6 +112,11 @@ NOTIFY works two ways. From the assist stage up, an agent may hold direct notify
 | Use a stateful mock for every API with writes during evaluation and data generation | A static mock that returns one fixed ID teaches the model to cite that ID |
 
 ### Shared MCP server catalog
+
+Eight shared read-only and intake servers cover the tools most use cases need, and each holds the contract fields shown below.
+A use case links each server it uses by id in its Components table, for example `integration/README.md#device-ro`, and lists only its unique tools as Build rows.
+The root-cause classifier stays an OTel slot served as a tool, as in [Tools for alarm triage](#tools-for-alarm-triage), not a server.
+`aap-action-intake` is the only path to a write. It holds the per-target lock and runs the Safety evidence check on each proposal. For that check it reads each cited tool result by tool call id from the evidence store that the MCP gateway writes, then checks the hash. Its Evidence source and Evidence check rows hold the detail.
 
 <!-- generated:mcp-servers start -->
 
