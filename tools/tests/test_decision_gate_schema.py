@@ -68,7 +68,7 @@ def _keys(node):
 
 def test_fixture_counts():
     assert len(VALID) == 5
-    assert len(INVALID) == 14
+    assert len(INVALID) == 15
 
 
 def test_schema_is_valid_draft_2020_12(schema):
@@ -100,6 +100,7 @@ EXPECTED_FAILURE = {
     "missing-probability.json": (("label_probabilities",), "required", None),
     "ran-without-model-label.json": ((), "required", "decision_call"),
     "request-without-evidence.json": (("evidence_bundle", "observed"), "minItems", None),
+    "tool-result-bad-hash.json": (("evidence_bundle", "tool_results", 0, "sha256"), "pattern", None),
     "review-without-approver.json": (("required_approver",), "type", "outcome"),
     "skipped-with-model-label.json": ((), "not", "decision_call"),
     "skipped-without-skip-rule.json": ((), "required", "decision_call"),

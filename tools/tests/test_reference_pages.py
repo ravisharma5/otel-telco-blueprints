@@ -602,7 +602,17 @@ def test_gate_paths():
     assert "Automation Orchestrator" in text
     assert "`uri`" in text
     firsts = [row[0] for table in _design_tables(GATE) for row in table[1:]]
-    assert "Intended" in firsts and "Fallback" in firsts
+    assert "Gate of record" in firsts and "Automation Orchestrator" in firsts
+
+
+def test_gate_skip_table():
+    table = _find_table(GATE, ["Risk class", "Stage ceiling", "Decision call", "Outcome"])
+    assert table[0] == ["Risk class", "Stage ceiling", "Decision call", "Outcome"]
+    runs = [row[:2] for row in table[1:] if row[2] == "Runs"]
+    assert runs == [["`write_low`", "recommend-with-approval"], ["`write_low`", "act-within-policy"]]
+    hard = next(row for row in table[1:] if row[3] == "STOP")
+    assert "Safety abstained" in hard[1]
+    assert "### When the gate skips the Decision call" in body(GATE)
 
 
 def test_gate_thresholds():
@@ -639,14 +649,14 @@ def test_gate_runtime_pattern():
         if tok.type == "ordered_list_open":
             in_list, steps = True, []
         elif tok.type == "ordered_list_close":
-            if len(steps) == 3:
+            if len(steps) == 4:
                 break
             in_list = False
         elif in_list and tok.type == "inline":
             steps.append(tok.content)
-    assert len(steps) == 3, steps
+    assert len(steps) == 4, steps
     joined = " ".join(steps)
-    for needle in ("action-request tool", "Decision model", "AAP"):
+    for needle in ("action-request tool", "evidence store", "Safety slot", "Decision model", "skip table", "AAP"):
         assert needle in joined, needle
 
 

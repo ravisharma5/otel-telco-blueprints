@@ -91,7 +91,6 @@ CONTRACT_PENDING: dict[str, set[str]] = {
         ROUTER_OPS,
     },
     "GR001": {
-        "architecture/decision-gate.md",
         "architecture/index.md",
         "platform/action-layer/README.md",
         "platform/bring-your-own-data/README.md",
