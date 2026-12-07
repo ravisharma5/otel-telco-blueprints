@@ -682,7 +682,9 @@ def test_built_script_handles_tier_safely(explorer_dist):
 
 
 # The use cases that place a role at the far edge, read from catalog front matter.
-FAR_EDGE_SLUGS = {"alarm-triage-adaptation"}
+# None since alarm triage dropped its cell-site Classification option; site pages
+# that run at the far edge are ideas and stay out of the gallery.
+FAR_EDGE_SLUGS: set[str] = set()
 
 
 def _far_edge_slugs_from_catalog():
@@ -704,8 +706,10 @@ def test_far_edge_chip_on_home(explorer_dist):
     chips = tree.root.find_all(
         lambda n: n.tag == "button" and n.attrs.get("data-group") == "tiers" and n.attrs.get("data-value") == "far-edge"
     )
-    assert len(chips) == 1
-    assert chips[0].text() == TIER_LABELS["far-edge"]
+    # The chip shows only while a gallery use case places a role at the far edge.
+    assert len(chips) == (1 if FAR_EDGE_SLUGS else 0)
+    if chips:
+        assert chips[0].text() == TIER_LABELS["far-edge"]
     counts = tree.root.find_all(lambda n: "data-result-count" in n.attrs)
     assert len(counts) == 1, "the filter bar needs one visible result count"
 

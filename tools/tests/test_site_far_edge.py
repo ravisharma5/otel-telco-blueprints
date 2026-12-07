@@ -1,10 +1,11 @@
-"""Far-edge site roles in the catalog: the alarm-triage site option and the site entries.
+"""Far-edge site roles in the catalog: the dropped alarm-triage site option and the site entries.
 
 The CPU-only far-edge setup sizes the roles a use case places at the far edge.
-These tests pin the first such roles: an optional Classification site option
-on alarm-triage-adaptation (regional triage stays the default), and site pages
-that run a CPU role at the cell site. Site text stays vendor-neutral and
-carries no performance numbers, and every claim it adds is sourced.
+Alarm triage runs no Classification at the cell site in its first version: RAN
+alarms leave the gNB for the SMO and site alerts already go to the hub, so its
+Limitations name what would bring the option back. Site pages run a CPU role at
+the cell site. Site text stays vendor-neutral and carries no performance
+numbers, and every claim it adds is sourced.
 """
 
 from __future__ import annotations
@@ -31,22 +32,18 @@ SITE_PAGES = [
     "ideas/site-change-risk-gate",
 ]
 
-RHAII_NOTES = (
-    "https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/release_notes/"
-    "rhaii-350-ga-release-notes_release-notes"
+CPU_GUIDANCE = (
+    "https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/"
+    "about-cpu-inference_getting-started"
 )
 VLLM_POOLING = "https://docs.vllm.ai/en/latest/models/pooling_models/"
-RAN_DU = (
-    "https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/"
-    "scalability_and_performance/telco-ran-du-ref-design-specs"
-)
+RAN_DU = "https://docs.okd.io/4.21/scalability_and_performance/telco-ran-du-rds.html"
 
 VENDOR_NAMES = re.compile(r"(?i)AT&T|Ericsson|OCTO|Granite Rapids|Xeon|\bIntel\b")
 PERFORMANCE = re.compile(r"(?i)tok/s|tokens per second|\b\d+\s?ms\b|\d+x faster")
 URL_IN_LINK = re.compile(r"\]\([^)]*\)")
 
-# Alarm triage's adaptation and sandbox before the site option landed: the site option
-# changes neither.
+# Alarm triage's adaptation and sandbox: dropping the site option changes neither.
 ALARM_TRIAGE_ADAPTATION = {
     "rung": "lora-if-gap",
     "expertise": ["taxonomy", "golden-set", "gate-labels", "tool-contracts", "corpus"],
@@ -65,11 +62,12 @@ ALARM_TRIAGE_SANDBOX = {"fit": "none", "why": "Reads alarms and runbooks through
 # ---------- helpers ----------
 
 
-def site_option_paragraph() -> str:
-    """The alarm-triage body paragraph that names the far-edge site option."""
-    paras = [p for p in re.split(r"\n\s*\n", body(ALARM_TRIAGE)) if p.strip().startswith("Site option:")]
-    assert len(paras) == 1, f"expected one 'Site option:' paragraph, found {len(paras)}"
-    return re.sub(r"\s+", " ", paras[0].strip())
+def site_option_bullet() -> str:
+    """The alarm-triage Limitations bullet that names what the far-edge option needs."""
+    lims = section_text(ALARM_TRIAGE, "Limitations")
+    bullets = [b for b in re.split(r"\n(?=- )", lims) if "cell site" in b]
+    assert len(bullets) == 1, f"expected one Limitations bullet on the cell site, found {len(bullets)}"
+    return re.sub(r"\s+", " ", bullets[0].strip())
 
 
 def prose_words(text: str) -> int:
@@ -79,9 +77,8 @@ def prose_words(text: str) -> int:
 def site_texts() -> list[tuple[str, str]]:
     """(label, text) for the alarm-triage site text and each landed site page."""
     fm = front_matter(ALARM_TRIAGE) or {}
-    paras = [p for p in re.split(r"\n\s*\n", body(ALARM_TRIAGE)) if p.strip().startswith("Site option:")]
     out = [
-        ("alarm-triage site option", " ".join(paras)),
+        ("alarm-triage site option", site_option_bullet()),
         ("alarm-triage far-edge note", fm["placement"]["far-edge"]["note"]),
     ]
     for key in SITE_PAGES:
@@ -102,35 +99,36 @@ def placement_h3_slugs() -> set[str]:
     return {github_slug(m) for m in re.findall(r"^### (.+?)\s*$", PLACEMENT.read_text(encoding="utf-8"), re.M)}
 
 
-# ---------- alarm-triage site option ----------
+# ---------- alarm-triage site option (dropped) ----------
 
 
-def test_alarm_triage_far_edge_option():
+def test_alarm_triage_far_edge_dropped():
     fm = front_matter(ALARM_TRIAGE) or {}
     placement = fm["placement"]
-    assert placement["far-edge"]["runs"] == ["classification"]
-    assert placement["far-edge"]["note"].startswith("Optional")
+    assert placement["far-edge"]["runs"] == []
+    assert placement["far-edge"]["note"].startswith("Not used")
     assert len(placement["far-edge"]["note"].split()) <= 15
-    assert "far-edge" in fm["placement_tier"]
+    assert fm["placement_tier"] == ["regional", "core"]
     assert placement["regional"]["runs"] == [
         "llm-large", "classification", "safety", "decision", "embedding", "reranker",
     ]
     assert placement["core"]["runs"] == ["llm-large", "classification"]
+    assert not any(p.strip().startswith("Site option:") for p in re.split(r"\n\s*\n", body(ALARM_TRIAGE)))
 
 
-def test_alarm_triage_site_option_text():
-    para = site_option_paragraph()
-    assert "CPU" in para
-    assert "structured incidents" in para
-    assert re.search(r"(?i)regional triage stays the default", para)
-    assert VDU_LINK in para
-    fm = front_matter(ALARM_TRIAGE) or {}
-    assert "far-edge" in fm["placement_tier"] and "regional" in fm["placement_tier"]
+def test_alarm_triage_site_option_conditions():
+    """The Limitations bullet names the three conditions that would bring the option back."""
+    bullet = site_option_bullet()
+    assert "CPU" in bullet
+    assert re.search(r"(?i)beside a vDU", bullet)
+    assert re.search(r"(?i)DU timing tests", bullet)
+    assert re.search(r"(?i)measured saving", bullet)
+    assert VDU_LINK in bullet
 
 
 def test_alarm_triage_site_option_sourced():
     sources = section_text(ALARM_TRIAGE, "Sources")
-    for url in (RHAII_NOTES, VLLM_POOLING, RAN_DU):
+    for url in (CPU_GUIDANCE, VLLM_POOLING, RAN_DU):
         assert f"({url})" in sources, f"Alarm triage Sources has no row linking {url}"
     slugs = placement_h3_slugs()
     for anchor in re.findall(r"architecture/placement\.md#([a-z0-9-]+)", body(ALARM_TRIAGE)):
@@ -138,7 +136,7 @@ def test_alarm_triage_site_option_sourced():
 
 
 def test_alarm_triage_site_option_short():
-    assert prose_words(site_option_paragraph()) <= 55
+    assert prose_words(site_option_bullet()) <= 55
 
 
 def test_alarm_triage_bring_and_sandbox_unchanged():

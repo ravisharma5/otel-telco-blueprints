@@ -853,8 +853,9 @@ def test_published_only_and_unique_slugs(data):
 def test_filters_only_present_values(data):
     used_tiers = {t for uc in data["use_cases"] for t in TIERS if placed(uc["id"], t)}
     assert data["filters"]["tiers"] == [t for t in TIERS if t in used_tiers]
-    assert "far-edge" in data["filters"]["tiers"]
-    assert data["filters"]["tiers"][0] == "far-edge"
+    # No exported use case places a role at the far edge since alarm triage dropped
+    # its site option, so the tier filter leaves it out.
+    assert "far-edge" not in data["filters"]["tiers"]
     assert {d["id"] for d in data["filters"]["domains"]} == {uc["domain"] for uc in data["use_cases"]}
     assert {s["id"] for s in data["filters"]["stages"]} == {uc["stage"]["id"] for uc in data["use_cases"]}
     assert data["filters"]["waves"] == sorted({uc["wave"] for uc in data["use_cases"]})

@@ -1127,15 +1127,21 @@ def test_cpu_fit_line(explorer_dist, data, copy):
 
 
 CPU_SETUP = "far-edge-xeon6-cpu"
-FAR_EDGE_SLUGS = {"alarm-triage-adaptation"}
+# Gallery use cases that place a role at the far edge, with the slot and weights the
+# CPU state sizes. Empty since alarm triage dropped its cell-site Classification option.
+FAR_EDGE_FITS: dict[str, tuple[str, int]] = {}
+FAR_EDGE_SLUGS = set(FAR_EDGE_FITS)
 
 
 @pytest.mark.site_output
 def test_cpu_fit_values_on_far_edge_pages(explorer_dist, data):
-    """Alarm triage sizes Classification (about 17 GB) and shows no percent."""
+    """Each far-edge use case sizes its CPU slot and shows no percent; every other
+    use case has no CPU fit."""
     by_slug = {uc["slug"]: uc for uc in data["use_cases"]}
-    expected = {"alarm-triage-adaptation": ("Classification", 17)}
-    for slug, (slot_name, gb) in expected.items():
+    for uc in data["use_cases"]:
+        if uc["slug"] not in FAR_EDGE_FITS:
+            assert not uc["states"][CPU_SETUP]["any"]["cpu_fit"], uc["slug"]
+    for slug, (slot_name, gb) in FAR_EDGE_FITS.items():
         uc = by_slug[slug]
         fit = uc["states"][CPU_SETUP]["any"]["cpu_fit"]
         assert [s["slot_name"] for s in fit["slots"]] == [slot_name]
@@ -1146,15 +1152,17 @@ def test_cpu_fit_values_on_far_edge_pages(explorer_dist, data):
 
 
 @pytest.mark.site_output
-def test_cpu_settings_on_alarm_triage(explorer_dist, data):
-    uc = next(u for u in data["use_cases"] if u["slug"] == "alarm-triage-adaptation")
-    tree = _page(explorer_dist, uc)
-    tables = _in_parts(tree, _key(CPU_SETUP, "any"), lambda n: n.tag == "table" and n.has_class("settings-table"))
-    assert len(tables) == 1
-    text = _squash(tables[0].text())
-    for want in ("Cores for AI", "VLLM_CPU_OMP_THREADS_BIND", "Latency test"):
-        assert _squash(want) in text, want
-    assert _squash("Decision build") not in text
+def test_cpu_settings_on_far_edge_pages(explorer_dist, data):
+    if not FAR_EDGE_SLUGS:
+        pytest.skip("no gallery use case places a role at the far edge; a far-edge use case makes this bite")
+    for uc in (u for u in data["use_cases"] if u["slug"] in FAR_EDGE_SLUGS):
+        tree = _page(explorer_dist, uc)
+        tables = _in_parts(tree, _key(CPU_SETUP, "any"), lambda n: n.tag == "table" and n.has_class("settings-table"))
+        assert len(tables) == 1
+        text = _squash(tables[0].text())
+        for want in ("Cores for AI", "VLLM_CPU_OMP_THREADS_BIND", "Latency test"):
+            assert _squash(want) in text, want
+        assert _squash("Decision build") not in text
 
 
 @pytest.mark.site_output
@@ -1165,7 +1173,7 @@ def test_nothing_here_count(explorer_dist, data):
         notes = _in_parts(tree, _key(CPU_SETUP, "any"), lambda n: n.has_class("nothing-here"))
         assert (len(notes) == 1) == (uc["slug"] not in FAR_EDGE_SLUGS), uc["slug"]
         pages += len(notes) == 1
-    assert pages == len(data["use_cases"]) - len(FAR_EDGE_SLUGS) == 16
+    assert pages == len(data["use_cases"]) - len(FAR_EDGE_SLUGS) == 17
 
 
 @pytest.mark.site_output

@@ -2,7 +2,7 @@
 id: "UC-OPS-01"
 type: "use-case"
 title: "Adaptation ladder on alarm and root-cause triage"
-doc_status: draft
+doc_status: done
 domain: "network-operations"
 flagship: true
 depth: "recipe"
@@ -23,12 +23,12 @@ otel_slots: ["classification", "llm", "safety", "decision", "embedding", "rerank
 autonomy_ceiling: "recommend-with-approval"
 wave: 2
 tmf_an_level_target: 2
-placement_tier: ["far-edge", "regional", "core"]
+placement_tier: ["regional", "core"]
 one_liner: "Runs triage on RAN and transport alarms and recommends fixes for approval. Starts with retrieval and skills only, and earns a LoRA adapter only when evaluation shows a measured gap. Depends on the acceptance gates and a model registry that binds each adapter to its base revision."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [101, 401, 402, 403]
 also_covers: ["NOC ticket triage"]
-clarity_reviewed: "2026-12-06"
+clarity_reviewed: "2026-12-07"
 card:
   goal: "incidents"
   summary: "Finds the likely cause in RAN and transport alarms and proposes fixes for approval. It fine-tunes the model only when evaluation shows a gap."
@@ -37,7 +37,7 @@ card:
   measures: ["Mean time to identify", "Incidents triaged without rework"]
   risk: "Every fix needs approval, and each new base model means retraining and re-checking."
 placement:
-  far-edge: {runs: ["classification"], note: "Optional: classification on CPU labels site events at the cell site."}
+  far-edge: {runs: [], note: "Not used: alarms go to the SMO and site alerts to the hub."}
   regional: {runs: ["llm-large", "classification", "safety", "decision", "embedding", "reranker"], note: "The triage agent, cause labels, retrieval, and the gate run here."}
   core: {runs: ["llm-large", "classification"], note: "Data generation, training, and evaluation for the adapter and Classification head run here."}
 ---
@@ -66,29 +66,30 @@ flowchart TD
   AG -- "pass" --> RB["Registry binds base revision"]
   RB --> SS["Static adapter serving"]
   SS --> TA
-  AC["Alarm cluster"] --> TA
-  TA -- "triage note or fix proposal" --> DG{"Decision gate"}
+  AC["Root-cause alarm from the fault manager"] --> TA
+  TA -- "triage note or fix proposal" --> SF{"Gate job: Safety checks the stored evidence"}
+  SF -- "abstain" --> SN["STOP and notify the incident"]
+  SF -- "evidence suffices" --> DG{"Decision gate: skip table, or the lower of the label and the policy ceiling"}
   DG -- "NOTIFY" --> NJ["Notification job posts the triage note"]
   DG -- "REVIEW" --> HA["Human approver"]
   DG -- "LOOK or STOP: no change" --> AU["Audit record"]
   HA -- "approve" --> RUN["Run the approved job, verify, and roll back"]
   HA -- "reject" --> AU
+  SN --> AU
   RUN --> AU
   NJ --> AU
 ```
 
-1. The platform team registers runbooks, alarm dictionaries, and past root-cause reports as retrieval corpora, each with a usage-rights entry ([PB-05](../../../platform/integration/README.md)).
-2. The model owner writes the triage skill and a capability manifest for each tool it calls through the MCP Gateway. The gateway denies each call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
-3. The skills-only baseline runs on the operator offline acceptance suite in [PB-02](../../../platform/evaluation-acceptance/README.md), in paired runs on identical items, and the registry records the result.
+1. The platform team registers runbooks, alarm dictionaries, and past reports as corpora, each with a usage-rights entry ([PB-05](../../../platform/integration/README.md)).
+2. The model owner writes the triage skill and a manifest for each tool. The MCP gateway denies each call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
+3. The skills-only baseline runs on the [PB-02](../../../platform/evaluation-acceptance/README.md) acceptance suite in paired runs, and the registry records it.
 4. The when-to-train rule decides whether the gap earns an adapter. If it doesn't, the agent serves with skills only.
-5. SDG Hub generates training data from the tool catalog, replayed tapes, and documents, using a teacher served on site. The data holds LOOK, NOTIFY, REVIEW, and STOP cases beside the ACT cases, using the labels from the [decision gate](../../../architecture/decision-gate.md).
-6. Training Hub trains a LoRA adapter against one pinned base revision, and the adapter re-enters operator offline acceptance.
-7. On a pass, the model registry binds the adapter to its base revision, and the engine loads it at start, pinned by digest.
-8. The agent sends each triage note and fix proposal as an action request. The Decision slot answers a fixed label question, and STOP ends the request with no change.
+5. SDG Hub generates training data from the tool catalog, replayed tapes, and documents with a teacher served on site. The data holds LOOK, NOTIFY, REVIEW, and STOP cases beside ACT cases, using the [decision gate](../../../architecture/decision-gate.md) labels.
+6. Training Hub trains a LoRA adapter on one pinned base revision, and the adapter re-enters acceptance.
+7. On a pass, the registry binds the adapter to its base revision, and the engine loads it at start, pinned by digest.
+8. The agent sends each triage note and fix as an action request. The gate job checks the stored evidence with Safety, and rules decide notes and `write_high` fixes ([skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call)); only a `write_low` fix gets a Decision label.
 
-The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. A confirmed false ACT drops the use case and its action class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out. A blocked prompt injection in alarm or ticket text opens a SOC case and does not drop a stage.
-
-Triage notes are NOTIFY from the assist stage up, and the [action layer](../../../platform/action-layer/README.md) runs the notification job. A fix never gets an outcome higher than REVIEW, because this recipe stops at the recommend stage.
+The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. A confirmed false ACT drops the action class back one stage ([PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy)); a blocked prompt injection opens a SOC case and does not drop a stage. The [action layer](../../../platform/action-layer/README.md) runs the jobs, and a fix never goes past REVIEW.
 
 ### Ladder in practice
 
@@ -99,7 +100,7 @@ Triage notes are NOTIFY from the assist stage up, and the [action layer](../../.
 | LoRA | An adapter trained on SDG Hub data and bound to one base revision | The when-to-train rule holds |
 | OSFT | A full fine-tune on a large proprietary corpus, served from its own pool | A LoRA adapter cannot close the gap; see [PB-03](../../../platform/adaptation/README.md) |
 
-The rungs and their order come from the [adaptation ladder](../../../architecture/adaptation-ladder.md). The skills-only baseline is the bar the adapter must beat.
+The rungs come from the [adaptation ladder](../../../architecture/adaptation-ladder.md); the skills-only baseline is the bar to beat.
 
 ### When to train a LoRA
 
@@ -115,51 +116,195 @@ Train only when every row holds. The parameters belong to [PB-03](../../../platf
 
 ### Classification head and Decision slot
 
-The Classification card's head predicts eight root-cause classes from the synthetic TeleLogs drive-test dataset, not your alarm causes. Retrain the Classification head on your own alarm taxonomy, as a full fine-tune of a small head, and gate it on the Classification per-class recall floor with a temporal holdout and on the Classification other-or-abstain recall floor. The Decision card publishes quantized weights only, so the model owner confirms an adaptation path with the card before training the Decision slot.
-
-Site option: at a cell site whose single-node OpenShift server has isolated cores the vDU does not use, Classification can run on CPU and label site events, so the site sends structured incidents upstream instead of raw lines, as [Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu) sets out. Regional triage stays the default.
+The Classification card's head predicts eight root-cause classes from the synthetic TeleLogs drive-test dataset, not your alarm causes. Retrain the Classification head on your alarm taxonomy, with an `other` class, through Training Hub `classifier_sft`, which saves one merged checkpoint. Gate it on the Classification per-class recall floor and the Classification other-or-abstain recall floor. The Decision card publishes quantized weights only, so the model owner confirms an adaptation path with the card before training the Decision slot.
 
 ### Slots and checkpoints
 
 | Slot | Checkpoint | Role | Placement |
 |---|---|---|---|
-| `classification` | OTel-LLM-8.3B-Classification with its head retrained on your alarm taxonomy, pinned by revision | Labels the likely cause; its head is retrained at the core | Regional, core, and far edge |
-| `llm` | OTel-2.0-LLM-31B-IT, pinned by revision | The triage agent; the core also runs it for data generation and evaluation | Regional and core |
-| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Checks the evidence behind a finding | Regional |
-| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the gate label | Regional |
+| `classification` | OTel-LLM-8.3B-Classification with its head retrained on your alarm taxonomy, pinned by revision | Labels the likely cause; its head is retrained at the core | Regional and core |
+| `llm` | OTel-2.0-LLM-31B-IT, pinned by revision | The triage agent, on an FP8 build you make for the regional site; the core runs it for data generation and evaluation | Regional and core |
+| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Checks the stored evidence behind each action request, for the gate job | Regional |
+| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the gate label on a `write_low` fix | Regional |
 | `embedding` | OTel-Embedding-600M, 4B, or 8B, pinned by revision | Turns runbooks and reports into vectors | Regional |
 | `reranker` | OTel-Reranker-0.6B or OTel-Reranker-4B, pinned by revision | Puts the best passages first | Regional |
 
 ### Worked example: gNodeB alarm cluster after a site power event
 
-A site power event raises NG-link and cell-down alarms on `gnb-114`, opening incident `inc-5520`. `ran-triage-agent` sends a triage note that points to the power event, the gate returns NOTIFY, and a notification job posts the note to the ticket, as the [decision gate](../../../architecture/decision-gate.md#policy-table) policy table shows.
+A site power event raises cell and NG-link alarms on `gnb-114`, opening investigation `inc-5520`. `ran-triage-agent` cites the power alarm and a runbook passage in triage note `req-5520-1`; Safety finds the evidence enough, and the note is [NOTIFY by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call).
 
-In paired runs, the skills-only baseline labels power-related causes as transport faults and misses the note format. The facts are in retrieval and the procedure is right, so the gap is vocabulary and format, and it clears the Minimum measured gap to train. SDG Hub data from the tool catalog and replayed tapes holds LOOK, NOTIFY, REVIEW, and STOP cases. `alarm-triage-adapter` re-enters operator offline acceptance and meets the Non-inferiority margin.
+In paired runs, the skills-only baseline labels power causes as transport faults. The facts are in retrieval, so the gap is vocabulary, and it clears the Minimum measured gap to train. `alarm-triage-adapter` then meets the Non-inferiority margin.
 
-The agent then proposes restarting the NG interface in `req-5520-1`. Fixes are at the recommend stage, so even if the label reads ACT, `dec-5520-1` records REVIEW. The `approver` role signs off before the action layer runs the restart.
+In `inc-5531`, interface `et-0/0/2` on router `rtr-114-a` is down although enabled, and the agent proposes restarting it in `req-5531-1`, which your register lists as `write_low`. Decision reads ACT, the ceiling gives REVIEW, and the `approver` role signs off.
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Trigger: a root-cause alarm, created or later flagged by the fault manager | TMF642 `/hub` subscription; `listener/alarmCreateEvent` and `listener/alarmAttributeValueChangeEvent` | Event-Driven Ansible rulebook with a `webhook` source that terminates mTLS, with HMAC on top where the fault manager signs. Two single-condition rules match `isRootCause` true and throttle by alarmed object | Per root-cause alarm |
+| RAN and transport alarms, and ticket reads | TMF642 `/alarm`; TMF621 | [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance) shared MCP server | Per tool call |
+| Topology: which cells hang off which site router and power feed | TMF639 | [`tmf-inventory`](../../../platform/integration/README.md#tmf-inventory) shared MCP server | Per tool call |
+| Transport device state | gNMI and NETCONF typed state leaves | [`device-ro`](../../../platform/integration/README.md#device-ro) shared MCP server | Per tool call |
+| Runbooks, alarm dictionaries, and past root-cause reports | Scrubbed corpus | The `search_corpus` tool, in front of a knowledge service and vector store of your choice | At ingestion; per query |
+
+RAN alarms leave the gNB over O1 for the SMO or a vendor EMS, so the agent reads your fault manager instead of O1 or VES. No Classification runs at the cell site: site alerts already go to the hub cluster.
+
+### Preparation
+
+- Read tools fail closed. `tmf-assurance` drops staff ids and comments, hashes descriptions, and parses `alarmDetails` into typed, allow-listed counter deltas or a threshold, with any other value as `other`. The six security alarm types become one value, `security`.
+- A scrubber runs at corpus ingestion and on SDG Hub inputs; past reports enter as typed fields plus a reviewed summary.
+- Each tool caps its results, and a token budget per round fits the served context.
+- Never reaches the model: staff identities, free text, raw work notes, and device secrets.
+
+### Model call
+
+Each investigation makes one 31B call per tool round, one Embedding and one Reranker call per query, one Classification call per alarm cluster, one Safety call per action request, and a Decision call only for a `write_low` fix, at the [decision gate](../../../architecture/decision-gate.md).
+
+1. **Read alarms.** `llm`: `POST /v1/chat/completions`, with `messages`, `tools`, and `tool_choice`. The evidence writer stores each result and returns the evidence id the agent cites, such as `ev-5520-01`.
+
+    ```json
+    {"model": "otel-llm", "tool_choice": "auto",
+     "messages": [{"role": "system", "content": "<triage skill text>"},
+                  {"role": "user", "content": "Investigation inc-5520: root-cause alarm on gnb-114"}],
+     "tools": [{"type": "function", "function": {"name": "list_alarms", "description": "Read-only TMF642 alarm list",
+       "parameters": {"type": "object", "properties": {"alarmedObject": {"type": "string"}, "since": {"type": "string"}}, "required": ["alarmedObject"]}}}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,
+      "tool_calls": [{"id": "call-1", "type": "function",
+        "function": {"name": "list_alarms", "arguments": "{\"alarmedObject\": \"gnb-114\", \"since\": \"2026-12-04T06:00:00Z\"}"}}]}}]}
+    ```
+
+    ```json
+    {"role": "tool", "tool_call_id": "call-1", "content": "{\"alarms\": [{\"id\": \"alm-7710\", \"alarmType\": \"environmentalAlarm\", \"perceivedSeverity\": \"critical\", \"probableCause\": \"powerProblem\", \"isRootCause\": true, \"alarmedObject.id\": \"gnb-114\"}, {\"id\": \"alm-7711\", \"alarmType\": \"communicationsAlarm\", \"perceivedSeverity\": \"major\", \"probableCause\": \"other\", \"isRootCause\": false, \"alarmedObject.id\": \"gnb-114\"}], \"truncated\": false}"}
+    ```
+
+2. **Embed the query.** `embedding`: `POST /v1/embeddings`, with `model`, `input`, and `encoding_format`, from `search_corpus`.
+
+    ```json
+    {"model": "otel-embedding", "input": ["gNB alarms after site power loss"], "encoding_format": "float"}
+    ```
+
+    ```json
+    {"object": "list", "data": [{"index": 0, "embedding": [0.012, -0.044, "…"]}]}
+    ```
+
+3. **Rerank the passages.** `reranker`: `POST /rerank`, with `model`, `query`, `documents`, and `top_n`.
+
+    ```json
+    {"model": "otel-reranker", "query": "gNB alarms after site power loss", "documents": ["Runbook: site on battery, NG link alarms follow", "Runbook: transport fibre cut"], "top_n": 2}
+    ```
+
+    ```json
+    {"results": [{"index": 0, "relevance_score": 0.91}, {"index": 1, "relevance_score": 0.18}]}
+    ```
+
+4. **Label the cause.** `classification`: `POST /classify`, with `model` and `input`, from `classify_alarm_cluster`. Labels come from your taxonomy after the retrain.
+
+    ```json
+    {"model": "otel-classification", "input": ["inc-5520: gnb-114; environmentalAlarm powerProblem critical root; communicationsAlarm other major x6; equipmentAlarm other minor x2"]}
+    ```
+
+    ```json
+    {"object": "list", "data": [{"index": 0, "label": "site-power-loss", "probs": [0.82, 0.07, 0.04, 0.03, 0.02, 0.01, 0.01], "num_classes": 7}]}
+    ```
+
+5. **Check the evidence.** `safety`: `POST /v1/completions` from the gate job, with a `prompt` in the card format. The gate job resolves each evidence id in `req-5520-1` and checks its hash. Had the note cited only the communications alarms, Safety would abstain:
+
+    ```json
+    {"id": "call-6", "type": "function", "function": {"name": "submit_action_request", "arguments": "{\"request_id\": \"req-5520-1\", \"correlation_id\": \"inc-5520\", \"capability\": \"ran.triage_note\", \"proposed_step\": {\"parameters\": {\"incident\": \"inc-5520\", \"target\": \"gnb-114\", \"cause_class\": \"site-power-loss\"}}, \"evidence_bundle\": {\"incident\": \"inc-5520\", \"tool_results\": [{\"call_id\": \"ev-5520-01\", \"sha256\": \"eb5b5964bb33fc20d3ae9c6e927d570e4c7262039669859576ce3a47e0c817c8\"}, {\"call_id\": \"ev-5520-02\", \"sha256\": \"09d161ccd4fb856845cb169d434d03251842ebc212597e6aff5c452510d6a284\"}, {\"call_id\": \"ev-5520-03\", \"sha256\": \"6900f210dba6319ba27372c602a3f2084d964021b28a245a0919c968203f46ac\"}]}}"}}
+    ```
+
+    ```json
+    {"model": "otel-safety", "max_tokens": 256, "temperature": 0,
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nDoes the evidence show site-power-loss as the cause of the alarms on gnb-114 in investigation inc-5520?\n\nRetrieved Contexts\nCONTEXT 1\ngnb-114 communicationsAlarm, probable cause other, severity major, count 6.\n\nAnswer:"}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "text": " I do not have enough information based on the provided context to answer your question.", "finish_reason": "stop"}]}
+    ```
+
+    That is STOP plus a notification. With the power alarm cited, the note is NOTIFY by rule.
+
+6. **Get the gate label on a fix.** `decision`: `POST /v1/chat/completions` from the gate job on `write_low` request `req-5531-1`, with a State from verified records.
+
+    ```json
+    {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
+     "chat_template_kwargs": {"enable_thinking": false},
+     "messages": [
+      {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
+      {"role": "user", "content": "State:\n{\"evidence\":{\"classification\":\"transport-link-flap\",\"interface\":{\"device\":\"rtr-114-a\",\"name\":\"et-0/0/2\",\"admin_status\":\"UP\",\"oper_status\":\"DOWN\"},\"root_alarm\":{\"alarmType\":\"communicationsAlarm\",\"alarmedObject\":\"rtr-114-a\",\"probableCause\":\"lossOfSignal\"}},\"evidence_bundle\":{\"incident\":\"inc-5531\",\"tool_results\":[{\"call_id\":\"ev-5531-01\",\"sha256\":\"81c429bfd953bda346f8945b52903e920b8ba56afcb516e3de100741f0b2fe90\"},{\"call_id\":\"ev-5531-02\",\"sha256\":\"95d4a12408417bcdaa367d91f7525f0b81f41f13fef206309c8287189a31c77c\"},{\"call_id\":\"ev-5531-03\",\"sha256\":\"b92130d482ce918b236295368d108f87396a19babb099f8adb14aad61dfb1378\"},{\"call_id\":\"ev-5531-04\",\"sha256\":\"9939a12a3ea5bf2a149d8ceb875bf25723163b69213521d999d2f9696416bc40\"}]},\"proposed_step\":{\"capability\":\"transport.interface_restart\",\"parameters\":{\"device\":\"rtr-114-a\",\"interface\":\"et-0/0/2\"},\"request_id\":\"req-5531-1\",\"risk_class\":\"write_low\",\"summary\":\"Restart interface et-0/0/2 on rtr-114-a\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "D"},
+      "logprobs": {"content": [{"token": "D", "logprob": -0.3567,
+        "top_logprobs": [{"token": "D", "logprob": -0.3567}, {"token": "C", "logprob": -1.3863},
+                         {"token": "B", "logprob": -3.5066}, {"token": "A", "logprob": -4.6052}, {"token": "E", "logprob": -4.6052}]}]}}]}
+    ```
+
+    The label mass is inside its bounds, and ACT against the recommend-stage ceiling gives REVIEW.
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| Triage note | Target, cause class, and cited evidence ids; the notification job renders the text from a fixed template, never from agent text | The incident, through `submit_action_request`, the gate job, and the notification job |
+| Fix proposal, such as `req-5531-1` | Capability, typed parameters, and `tool_results` as evidence ids with SHA-256 hashes; the gate takes the risk class from the register | The gate job through [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake), then the `approver` role |
+| Notification on STOP | The evidence ids that failed to resolve, or "Safety abstained" | The open incident |
+| Gate decision record | Label probabilities if Decision ran, or the skip rule; policy ceiling, outcome, approver, and any ITSM approver and change number | The audit record |
+
+### Safety valves
+
+- The gate job, not the agent, runs the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check) on every action request. An abstain, a missing, mismatched, or foreign record, a store outage, or a non-200 response is STOP plus a notification. Until the evidence writer exists, every request ends in STOP.
+- Malformed Decision output, a label mass outside its bounds, or an unreachable label source is STOP.
+- The MCP gateway returns 403 unless a role allows the tool.
+- Adapters load only at start, and a cluster policy rejects runtime loading.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | The rulebook matches only root-cause alarms and throttles by alarmed object with `once_within`; correlated alarms join the open investigation, and a concurrency cap bounds open investigations. [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) joins a duplicate request on the same capability and target to the open one |
+| One open investigation per target | The intake holds one lock per alarmed object or target interface, such as a Kubernetes `Lease` taken by an atomic create and renewed while the investigation is open. A request on a target another investigation holds is STOP. If the Lease expires after a crash, the next request re-reads the target first, and the stale investigation's requests end in STOP |
+| Approval expiry | REVIEW waits at an approval node in the workflow job template, with a timeout you set; a timed-out request is denied and takes the failure path to STOP and an audit record. The node has no "always" child |
+| Re-check before execution | The fix job first re-reads the alarm on `tmf-assurance` and the interface on `device-ro`, and stops unless they match the request; a failed read is STOP |
+| Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record. A ServiceNow change request through the `servicenow.itsm` collection may mirror it; its approver and change number go into the audit record. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
+
+### Components and what you build
+
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for triage; core for data generation and evaluation | Serves the six slots in the shared pools, with static adapters only. You pin each revision and set the flags in What you need |
+| SDG Hub, Training Hub, and MLflow in Red Hat OpenShift AI | Deploy | Core | Generate data, train adapters and the Classification head, and track each run |
+| Model Registry in Red Hat OpenShift AI | Deploy | Core | Binds each adapter to its base revision and records each evaluation pass |
+| Red Hat Advanced Cluster Security for Kubernetes | Deploy | Regional and core | Blocks runtime adapter loading by policy |
+| MCP gateway in Red Hat Connectivity Link | Deploy | Regional | Authorizes and audits each tool call. You add an `AuthPolicy` per tool |
+| Event-Driven Ansible and your fault manager's TMF642 subscription | Deploy | Core | Start one investigation per root-cause alarm. You add the two rules and the throttle |
+| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table, a Decision call with `uri` where the table allows, then the approval node, the fix job, verification, and rollback |
+| Shared MCP servers [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance), [`tmf-inventory`](../../../platform/integration/README.md#tmf-inventory), [`device-ro`](../../../platform/integration/README.md#device-ro), and [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) | Deploy | Regional or core, behind the MCP gateway | Return capped, typed, masked results; the intake is the only write path. You set the allow-lists and caps |
+| Evidence writer on the gateway's response path | Build | Regional | Mints each evidence id, binds the investigation id from the session token, hashes the typed result (RFC 8785, SHA-256), and writes the evidence store |
+| Evidence store keyed by evidence id | Build | Core | Holds each tool result for the gate job, as the [action layer](../../../platform/action-layer/README.md#evidence-for-the-gate-side-safety-check) sets out. The agent never writes it |
+| Tools unique to this page: `search_corpus` and `classify_alarm_cluster` | Build | Regional | Retrieval and the classify call, both as stored records |
+| Corpora with usage rights and the ingestion scrubber | Build | Regional | Runbooks, alarm dictionaries, and past reports as typed fields plus reviewed summaries |
+| Capability register: risk class per capability, your `write_low` restart list, Safety question templates, and required results | Build | Policy repository | Gives the gate the risk class, never the agent. Owner: risk owner |
+| Alarm taxonomy with `other`, SME-labelled replayed tapes, and the retrained Classification head | Build | Training Hub, then the Classification slot | The labels `/classify` returns. Owner: SME |
+| Triage skill, capability manifests, golden set, gate set, policy ceilings, and the Minimum measured gap to train | Build | Core | Drive the agent, the ladder, and the gates |
+| LoRA adapter, only on a measured gap | Build | Core, served from a PVC | Closes a vocabulary, tool-call, or format gap; trained on one pinned base and gated on the FP8 build it serves on |
 
 ## What you need
 
 - [ ] Models: the six slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-03](../../../platform/adaptation/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
-- [ ] Components: one product for each role in the components table
 - [ ] Data: corpora with usage rights, your alarm taxonomy, and replayed tapes with SME labels
 - [ ] Teacher: an open teacher served on site, with its licence chain recorded
-- [ ] Adapters: loaded at start with `--lora-modules`, pinned by digest, with runtime loading blocked by policy
-- [ ] Adapter storage: internal object storage, because the inference service rejects OCI URIs for adapters ([KServe issue 6094](https://github.com/kserve/kserve/issues/6094))
+- [ ] Adapters: loaded at start with `--lora-modules` from a PVC, pinned by digest, because OCI sources are not planned ([KServe issue 6094](https://github.com/kserve/kserve/issues/6094))
 - [ ] Adapter rank: `--max-lora-rank` set to the highest trained rank
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
-- [ ] Placement: the regional site runs the large LLM, Classification, Safety, Decision, Embedding, and Reranker for triage. The core runs the large LLM and Classification for data generation, training, and evaluation.
-
-| Component role | Red Hat product used |
-|---|---|
-| Synthetic data from tools, tapes, and documents | SDG Hub in Red Hat OpenShift AI |
-| Training for LoRA adapters and the Classification head | Training Hub in Red Hat OpenShift AI |
-| Experiment tracking for runs and datasets | MLflow in Red Hat OpenShift AI |
-| Model registry that binds each adapter to its base revision | Model Registry in Red Hat OpenShift AI |
-| Adapter policy that blocks runtime loading | Red Hat Advanced Cluster Security for Kubernetes |
-| Tool gateway for per-tool authorization | MCP gateway in Red Hat Connectivity Link |
-| Inference engine for every slot and static adapters | Red Hat AI Inference (vLLM) |
+- [ ] Placement: the [shared regional pools](../../../platform/serving-routing-placement/README.md#shared-model-pools) for all six slots, and core pools for training. The regional FP8 agent departs from the PB-04 routing table, so it passes the trajectory suite first, and typed alarm records still cross to the core gate.
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 
@@ -179,7 +324,7 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 --enable-lora --lora-modules <name>=<path> --max-loras <n> --max-lora-rank <r>
 ```
 
-Load adapters only at start, pinned by digest. Never enable runtime adapter loading: block `VLLM_ALLOW_RUNTIME_LORA_UPDATING` by policy, as the [LoRA backdoor article](https://developers.redhat.com/articles/2026/09/02/lora-backdoor-threat-how-openshift-ai-mitigates-risk) recommends.
+Never enable runtime adapter loading: block `VLLM_ALLOW_RUNTIME_LORA_UPDATING` by policy ([LoRA backdoor article](https://developers.redhat.com/articles/2026/09/02/lora-backdoor-threat-how-openshift-ai-mitigates-risk)).
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
 
@@ -202,15 +347,29 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 <!-- generated:what-you-bring end -->
 
+### What you must add
+
+| Gap | What you add | Source |
+|---|---|---|
+| RAN fault path | Whether your RAN alarms reach the fault manager through an SMO, a vendor EMS, or both, and whether it exposes TMF642; without TMF642 the read tool reads the alarm list of your SMO | [O-RAN O1 interface specification (ETSI TS 104 043)](https://www.etsi.org/deliver/etsi_ts/104000_104099/104043/11.00.00_60/ts_104043v110000p.pdf) |
+| Root-cause flag | Whether your fault manager sets the optional `isRootCause` at creation or later; if never, choose its own correlation output as the trigger | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
+| Caller identity | Whether the fault manager can present a client certificate or sign callbacks, since the `/hub` subscription has no credential field | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
+| `write_low` restart list | The restarts you class `write_low`, per element type from vendor documents, with no default list. An NG interface reset re-initialises UE-related contexts, so it is not a local fix | [3GPP TS 38.413 (NGAP)](https://www.etsi.org/deliver/etsi_ts/138400_138499/138413/19.04.00_60/ts_138413v190400p.pdf) |
+| Evidence writer | A response-path writer for the MCP gateway, such as an external processor or a recording proxy per server, tested with a forced write failure; the gateway itself only authorizes | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
+| In-region data | The data protection officer's decision on whether alarm data must stay in the region. If it must, the evidence store and the gate run regionally | [Placement](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/architecture/placement.md) |
+| Adapter storage | Whether the inference service loads adapters from object storage instead of a PVC, from a lab load | [KServe issue 6094](https://github.com/kserve/kserve/issues/6094) |
+| Serving parity | Tests that compare the retrained head on `/classify`, `/rerank`, and Safety output with Transformers output on held-out incidents, and the adapter's gain on the FP8 build | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
+
 ## Governance
 
 Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class.
 
-| Action | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
-|---|---|---|---|
-| Write a triage note to the incident, `notify` | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Propose a fix such as an interface restart, `write_low` | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Any action the label marks STOP | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Action | Decision call | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
+|---|---|---|---|---|
+| Write a triage note to the incident, `notify` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose a fix such as an interface restart, `write_low` | Runs from the recommend stage up | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose a fix your register classes `write_high` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Any request a hard rule stops: schema, register mismatch, target lock, or Safety abstain | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
 |---|---|---|---|
@@ -220,9 +379,11 @@ Each action request passes the [decision gate](../../../architecture/decision-ga
 | Classification per-class recall floor | The lowest recall for each root-cause class in your alarm taxonomy | Risk owner, with SME review | Use SME labels on a temporal holdout, so test incidents come after training incidents |
 | Classification other-or-abstain recall floor | The lowest recall for incidents outside the taxonomy | Risk owner | Hold out incident types the model never saw and check they land in other or abstain |
 | LLM groundedness floor | The lowest share of answers whose claims the cited passages support | Risk owner, with SME review | Score a golden set of operator questions with SME-checked answers and a calibrated judge |
+| Safety abstain-recall floor | The lowest share of insufficient-context items where the Safety slot abstains | Risk owner, with SME review | Build items with the evidence removed and measure correct abstention |
 | Decision false-ACT budget | The highest false-ACT rate accepted on state-changing proposals | Risk owner | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md#false-act-method): use the false-ACT method, with a gate set large enough for the rule of three |
 | Ceiling for notify requests | The highest outcome for notifications and ticket notes | Risk owner, with SME review | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): review notify cases for duplicates and noise |
 | Ceiling for low-risk writes | The highest outcome for reversible changes such as an interface restart | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): raise it only after a canary window with no false ACT label |
+| Ceiling for high-risk writes | The highest outcome for changes that are hard to reverse or affect many customers | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): keep it at REVIEW until the risk owner signs off on canary evidence |
 
 This page gives no default values. Each owner sets the value with SME review and versions it with the training run or the policy that `policy_version` names.
 
@@ -246,26 +407,39 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 4 | Training Hub runs LoRA and QLoRA fine-tuning with an Unsloth backend | Red Hat guidance | [Unsloth and Training Hub](https://developers.redhat.com/articles/2026/04/01/unsloth-and-training-hub-lightning-fast-lora-and-qlora-fine-tuning) |
 | 5 | The engine loads static adapters with `--lora-modules` and limits adapter rank with `--max-lora-rank` | project documentation | [vLLM LoRA docs](https://docs.vllm.ai/en/latest/features/lora/) |
 | 6 | Block runtime adapter loading and pin adapters by digest | Red Hat guidance | [LoRA backdoor article](https://developers.redhat.com/articles/2026/09/02/lora-backdoor-threat-how-openshift-ai-mitigates-risk) |
-| 7 | The inference service rejects OCI URIs for LoRA adapters | research | [KServe issue 6094](https://github.com/kserve/kserve/issues/6094) |
+| 7 | The KServe request to load LoRA adapters from OCI sources in the inference service was closed as not planned, with a PVC as the workaround | research | [KServe issue 6094](https://github.com/kserve/kserve/issues/6094) |
 | 8 | Course 401 governs skills and capability manifests, 402 builds the knowledge service, and 403 tunes OTel with SDG Hub data and OSFT | project documentation | [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md) |
 | 9 | The Decision model is published as a quantized build, with training details still to come | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
-| 10 | Red Hat AI Inference ships a CPU image, `vllm-cpu-rhel9` | Red Hat guidance | [Red Hat AI Inference release notes](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/release_notes/rhaii-350-ga-release-notes_release-notes) |
+| 10 | CPU inference works best with models under 3 billion parameters | Red Hat guidance | [About CPU inference](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) |
 | 11 | vLLM serves classification models in pooling mode with the classify task | project documentation | [vLLM pooling models](https://docs.vllm.ai/en/latest/models/pooling_models/) |
-| 12 | The RAN DU reference design pins platform pods to reserved cores and splits the CPUs into reserved and isolated sets | Red Hat guidance | [RAN DU reference design](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/scalability_and_performance/telco-ran-du-ref-design-specs) |
+| 12 | The RAN DU reference design disables the local Alertmanager and forwards alerts to the hub cluster | project documentation | [Telco RAN DU reference design specification](https://docs.okd.io/4.21/scalability_and_performance/telco-ran-du-rds.html) |
+| 13 | `classifier_sft` trains decoder models with LoRA, builds `id2label` from the label names, and saves a merged checkpoint | project documentation | [Training Hub classifier source](https://github.com/Red-Hat-AI-Innovation-Team/training_hub/blob/main/src/training_hub/algorithms/classifier_sft.py) |
+| 14 | O1 fault notifications go from the managed element to the SMO | project documentation | [O-RAN O1 interface specification (ETSI TS 104 043)](https://www.etsi.org/deliver/etsi_ts/104000_104099/104043/11.00.00_60/ts_104043v110000p.pdf) |
+| 15 | TMF642 defines a `/hub` for subscriptions, create and attribute-change listeners, an optional `isRootCause`, and six security alarm types | project documentation | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
+| 16 | The NG Reset procedure initialises or re-initialises UE-related contexts | project documentation | [3GPP TS 38.413 (NGAP)](https://www.etsi.org/deliver/etsi_ts/138400_138499/138413/19.04.00_60/ts_138413v190400p.pdf) |
+| 17 | The Safety model answers from the retrieved context, or returns a fixed refusal sentence when the context is missing or insufficient | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
+| 18 | vLLM classification models return a label and class probabilities from `/classify` | project documentation | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
+| 19 | `/rerank` takes a query, documents, and `top_n`, and returns a relevance score for each document | project documentation | [vLLM scoring models](https://docs.vllm.ai/en/latest/models/pooling_models/scoring/) |
+| 20 | vLLM tool calling returns `tool_calls` whose function arguments are a JSON string | project documentation | [vLLM tool calling](https://docs.vllm.ai/en/latest/features/tool_calling/) |
+| 21 | A rulebook throttle with `once_within` works only with single-condition rules and suppresses later matches until the window expires | project documentation | [Rulebook conditions](https://github.com/ansible/ansible-rulebook/blob/main/docs/conditions.rst) |
+| 22 | A workflow approval node can expire; an expired request is denied and moves to the failure path | Red Hat guidance | [Using automation execution](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index) |
+| 23 | The MCP router sets the tool-name header, and an authorization policy allows or denies each tool, with a 403 on deny | project documentation | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
+| 24 | RFC 8785 defines one canonical byte form for a JSON value, so a hash of it is stable | project documentation | [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) |
+| 25 | Rules decide `notify` and `write_high` requests, and the Decision call runs only on `write_low` | project documentation | [Decision gate skip table](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/architecture/decision-gate.md#when-the-gate-skips-the-decision-call) |
 
 ## Deploy and verify
 
 Apply these settings in order. No fix ever gets an outcome higher than REVIEW.
 
 1. Pin each slot through intake ([PB-01](../../../platform/intake-model-selection/README.md)), and record each revision and its licence chain in the model registry.
-2. Register the corpora, then author the triage skill and a capability manifest for each tool.
-3. Retrain the Classification head on your alarm taxonomy with Training Hub, and gate it on the Classification per-class recall floor and the Classification other-or-abstain recall floor before triage uses it. This step doesn't depend on the LoRA decision.
-4. Run the skills-only baseline through PB-02 operator offline acceptance in paired runs, and record it on the registry version.
+2. Register the corpora, then write the skill and tool manifests.
+3. Retrain the Classification head with `classifier_sft`, and gate it on both Classification floors, whatever the LoRA decision.
+4. Run the skills-only baseline through PB-02 acceptance in paired runs.
 5. Apply the when-to-train rule. Stop here if it doesn't hold.
-6. Generate data with SDG Hub, and check it against the PB-03 training data checks.
+6. Generate data with SDG Hub, and run the PB-03 training data checks.
 7. Train the LoRA with Training Hub (`lora_sft`).
-8. Re-enter the PB-02 gates, and bind the adapter to its base revision in the registry.
-9. Serve the adapter statically, pinned by digest, from object storage.
+8. Re-enter the PB-02 gates on the FP8 build, and bind the adapter to its base revision.
+9. Serve the adapter statically from a PVC, pinned by digest.
 10. On every new base revision, retrain and re-gate each adapter before it serves.
 
 | Check | PB-02 gate or parameter |
@@ -274,6 +448,7 @@ Apply these settings in order. No fix ever gets an outcome higher than REVIEW.
 | Training data holds enough cases that change nothing | Minimum share of non-ACT training cases |
 | Each class in your taxonomy meets its recall floor on a temporal holdout | Classification per-class recall floor |
 | Incidents outside the taxonomy land in other or abstain | Classification other-or-abstain recall floor |
+| Safety abstains when the evidence is removed | Safety abstain-recall floor |
 | The adapter is no worse than the skills-only baseline on every other item | Non-inferiority margin |
 | ACT labels on fix proposals whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 
@@ -285,6 +460,6 @@ Apply these settings in order. No fix ever gets an outcome higher than REVIEW.
 - It never applies a fix without approval; every fix goes to REVIEW.
 - It covers LoRA in detail; OSFT on a large corpus is in [PB-03](../../../platform/adaptation/README.md). Adapters don't carry across base revisions, so each new base costs a retrain and a re-gate.
 - The Decision slot's adaptation path depends on the model owner's check against its card.
-- The Classification slot's shipped classes come from drive-test data, so it needs your taxonomy first.
-- OTel quality claims cover English only, as the [31B model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) states, so tickets in other languages, for example French, need their own evaluation before use.
+- It runs no Classification at the cell site. That needs a classifier small enough for CPU, a lab run beside a vDU with the DU timing tests, and a measured saving in traffic to the hub ([Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu)).
+- OTel quality claims cover English only ([31B model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality)), so tickets in other languages, for example French, need their own evaluation.
 - The AI Act class is your legal team's call, recorded in the [classification record](../../../platform/compliance-operating-model/README.md).

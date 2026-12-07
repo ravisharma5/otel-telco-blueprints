@@ -92,7 +92,6 @@ ROLLOUT_PENDING: dict[str, set[str]] = {
         "catalog/ideas/kpi-rca-reasoning/README.md",
         "catalog/ideas/network-automation-review/README.md",
         "catalog/ideas/revenue-assurance-triage/README.md",
-        "catalog/network-operations/cross-domain-oss-correlation/README.md",
         "catalog/network-operations/mop-validation/README.md",
         "catalog/network-operations/ran-energy-saving/README.md",
         "catalog/network-operations/ran-rf-health-checks/README.md",
