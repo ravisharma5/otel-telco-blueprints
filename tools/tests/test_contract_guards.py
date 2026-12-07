@@ -80,12 +80,10 @@ ROLLOUT_PENDING: dict[str, set[str]] = {
     "SF002": {
         "catalog/business-assurance/camara-care-diagnostics/README.md",
         "catalog/network-operations/ran-energy-saving/README.md",
-        "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
     },
     "RT001": {
         "catalog/business-assurance/camara-care-diagnostics/README.md",
         "catalog/ideas/spec-summarisation/README.md",
-        "catalog/standards-knowledge/grounded-knowledge-assistant/README.md",
     },
     "GR001": {
         "catalog/business-assurance/camara-care-diagnostics/README.md",

@@ -291,7 +291,6 @@ ENTRY_SPECS: dict[str, dict] = {
 # ({"<domain>/<slug>": {name: owner}}). Add a name here only with an allowed
 # role as owner, and never give it a default value on the page.
 USE_CASE_LOCAL_PARAMS: dict[str, dict[str, str]] = {
-    "standards-knowledge/grounded-knowledge-assistant": {"Decision routing threshold": "Model owner"},
     "business-assurance/camara-care-diagnostics": {"Decision routing threshold": "Model owner"},
     "ideas/spec-summarisation": {"Decision routing threshold": "Model owner"},
     "network-operations/ran-energy-saving": {
@@ -1514,7 +1513,8 @@ def _knowledge_nodes() -> list[tuple[str, str]]:
 
 def test_knowledge_slots():
     fm = front_matter(KNOWLEDGE) or {}
-    assert set(fm.get("otel_slots", [])) == {"embedding", "reranker", "safety", "decision", "llm"}
+    # Decision makes no call on an inform page, so a rule table picks the LLM size.
+    assert set(fm.get("otel_slots", [])) == {"embedding", "reranker", "safety", "llm"}
     assert fm.get("autonomy_ceiling") == "inform"
     assert "tmf_an_level_target" not in fm
 
@@ -1531,7 +1531,7 @@ def test_knowledge_mermaid_abstain_and_size_routing():
 
 def test_knowledge_released_checkpoints_only():
     text = body(KNOWLEDGE)
-    for name in ("OTel-2.0-LLM-31B-IT", "OTel-2.0-Decision-26B-A4B-4bit", "OTel-Reranker", "OTel-Embedding", "Safety"):
+    for name in ("OTel-2.0-LLM-31B-IT", "OTel-Reranker", "OTel-Embedding", "Safety"):
         assert name in text, name
     assert not re.search(r"OTel-2\.5|2\.5-", text)
     table = table_with_header(KNOWLEDGE, "How it works", SLOTS_HEADER)
@@ -1558,12 +1558,13 @@ def test_knowledge_retrieval_prerequisites():
     assert any(re.search(r"usage[- ]rights", u) and INTEGRATION_LINK in u for u in units)
 
 
-def test_knowledge_routing_threshold_allowlisted():
-    assert USE_CASE_LOCAL_PARAMS[KNOWLEDGE_KEY] == {"Decision routing threshold": "Model owner"}
+def test_knowledge_routes_by_rule_table():
+    """The LLM size comes from a rule table, so no Decision routing threshold remains."""
+    assert KNOWLEDGE_KEY not in USE_CASE_LOCAL_PARAMS
     table = table_with_header(KNOWLEDGE, "Governance", PARAM_TABLE_HEADER)
-    who = table[0].index("Who sets it")
-    rows = {row[0]: row[who] for row in table[1:]}
-    assert rows.get("Decision routing threshold") == "Model owner", rows
+    assert "Decision routing threshold" not in {row[0] for row in table[1:]}
+    rules = table_with_header(KNOWLEDGE, "How it works", ["Rule", "Route"])
+    assert len(rules) > 1 and any("31B" in row[1] for row in rules[1:]), rules
 
 
 def test_knowledge_raci_rows():
