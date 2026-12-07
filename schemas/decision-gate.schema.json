@@ -144,7 +144,7 @@
         "decided_at": { "$ref": "#/$defs/timestamp" },
         "decision_call": {
           "enum": ["ran", "skipped"],
-          "description": "Whether the gate called the Decision model. A rule decides some requests without it, for example a write_high class capped at REVIEW; then the decision carries skip_rule and no model output."
+          "description": "Whether the gate called the Decision model. A rule decides some requests without it, for example a write_high class capped at REVIEW; then the decision carries skip_rule and no model output, and the outcome is never ACT: ACT needs a Decision run."
         },
         "skip_rule": {
           "type": "string",
@@ -225,6 +225,7 @@
           "if": { "properties": { "decision_call": { "const": "skipped" } }, "required": ["decision_call"] },
           "then": {
             "required": ["skip_rule"],
+            "properties": { "outcome": { "enum": ["LOOK", "NOTIFY", "REVIEW", "STOP"] } },
             "not": {
               "anyOf": [
                 { "required": ["model_label"] },

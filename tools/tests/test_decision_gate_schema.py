@@ -68,7 +68,7 @@ def _keys(node):
 
 def test_fixture_counts():
     assert len(VALID) == 5
-    assert len(INVALID) == 15
+    assert len(INVALID) == 16
 
 
 def test_schema_is_valid_draft_2020_12(schema):
@@ -102,6 +102,7 @@ EXPECTED_FAILURE = {
     "request-without-evidence.json": (("evidence_bundle", "observed"), "minItems", None),
     "tool-result-bad-hash.json": (("evidence_bundle", "tool_results", 0, "sha256"), "pattern", None),
     "review-without-approver.json": (("required_approver",), "type", "outcome"),
+    "skipped-act.json": (("outcome",), "enum", "decision_call"),
     "skipped-with-model-label.json": ((), "not", "decision_call"),
     "skipped-without-skip-rule.json": ((), "required", "decision_call"),
     "unknown-label.json": (("model_label",), "enum", None),
@@ -312,6 +313,15 @@ def test_skipped_decision_keeps_the_ceiling_rules(gate_validator):
     """A rule-decided outcome still never exceeds the policy ceiling."""
     assert not gate_validator.is_valid({**_skipped(), "outcome": "ACT"})
     assert gate_validator.is_valid({**_skipped(), "outcome": "STOP", "required_approver": None})
+
+
+@pytest.mark.parametrize("outcome", LABELS)
+def test_skipped_decision_never_acts(gate_validator, outcome):
+    """ACT needs a Decision run: a skipped call caps the outcome below ACT even at an ACT ceiling."""
+    payload = {**_skipped(), "policy_ceiling": "ACT", "outcome": outcome, "required_approver": None}
+    if outcome == "REVIEW":
+        payload["required_approver"] = "approver"
+    assert gate_validator.is_valid(payload) == (outcome != "ACT"), outcome
 
 
 # ---------- every gate decision example on the pages ----------
