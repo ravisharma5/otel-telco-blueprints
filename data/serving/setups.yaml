@@ -24,7 +24,7 @@ setups:
     cpu:
       model_class: "Intel Xeon 6 (Granite Rapids) server shared with a vDU"
       memory_parameter: "System memory set aside for AI"
-      roles: [embedding, reranker, classification, llm-small, decision]
+      roles: [embedding, reranker, llm-small]
     host:
       cpu_architecture: x86_64
     engine_image: "registry.redhat.io/rhaii/vllm-cpu-rhel9"

@@ -51,13 +51,13 @@ A far-edge server with no accelerator, such as a single-node OpenShift server sh
 
 - Embedding: the small models from 22M to 335M, and Embedding 0.6B; Red Hat AI publishes the MiniLM base model of [OTel-Embedding-22M](https://huggingface.co/farbodtavakkoli/OTel-Embedding-22M) as a build tagged for CPU servers ([model card](https://huggingface.co/RedHatAI/all-minilm-l6-v2))
 - Reranker: the 0.6B model
-- Classification, in a single pass
-- a small LLM from 1B to 4B
-- Decision, as a check step: start from the [vLLM Gemma 4 recipe](https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html), which lists the base Gemma 4 26B-A4B model for CPU serving; then check that the shipped 4-bit build runs on the CPU image, or make a W8A8 or an AWQ or GPTQ build and evaluate it ([vLLM CPU installation](https://docs.vllm.ai/en/latest/getting_started/installation/cpu/))
+- a small LLM under 3 billion parameters
 
-Embedding, Reranker, and Classification run in vLLM's pooling mode ([vLLM pooling models](https://docs.vllm.ai/en/latest/models/pooling_models/)). The large model never runs there.
+Embedding and Reranker run in vLLM's pooling mode ([vLLM pooling models](https://docs.vllm.ai/en/latest/models/pooling_models/)). The large model never runs there.
 
-Red Hat's [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) serves the CPU image with Podman or on OpenShift, and says CPU inference works best with models under 3 billion parameters, which is why Decision is a check step.
+Red Hat's [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) serves the CPU image with Podman or on OpenShift, and says CPU inference works best with models under 3 billion parameters. On x86 CPUs, vLLM lists AWQ, GPTQ, and compressed-tensors INT8 W8A8 quantization, not the W4A16 compressed-tensors format of the shipped Decision build ([vLLM CPU installation](https://docs.vllm.ai/en/latest/getting_started/installation/cpu/)).
+
+Open point: Classification and Decision return to this list when a CPU-sized or CPU-loadable build exists. The only Classification head is 8.3B, and the shipped Decision build does not load on the CPU image.
 
 ### Servers shared with a vDU
 

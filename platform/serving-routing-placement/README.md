@@ -232,7 +232,6 @@ These settings come on top of the key flags per slot; values in angle brackets a
 | Far edge, Intel Xeon 6 (Granite Rapids), CPU only | System memory set aside for AI | `<GB you set aside>` | The CPU fit compares the far-edge slot weights with this; a worker whose weights and KV cache exceed its NUMA node's memory is killed. |
 | Far edge, Intel Xeon 6 (Granite Rapids), CPU only | Latency test | With and without AI load, before rollout | Run the platform latency tests with the AI workload running and compare DU timing with a run without it. |
 | Far edge, Intel Xeon 6 (Granite Rapids), CPU only | Cache and memory bandwidth cap | `<Intel RDT allocation for the AI cores>` | Optionally, Intel RDT cache allocation and memory bandwidth allocation limit how much of the shared cache and memory bandwidth the AI cores take. |
-| Far edge, Intel Xeon 6 (Granite Rapids), CPU only | Decision build | Check the shipped W4A16 build on the CPU image, or make a W8A8 or an AWQ or GPTQ W4A16 build with LLM Compressor | vLLM on x86 CPUs lists AWQ, GPTQ, and compressed-tensors INT8 W8A8; evaluate any build on the same gates before it serves traffic. |
 | Regional site, one 48 GB GPU (Ada or newer) | Model build | FP8 W8A8, made by the operator (W4A16 on Ampere) | No OTel FP8 build is published, so build one from the pinned checkpoint, register it, and pin it by digest; FP8 halves the bf16 weights, so several slots share one 48 GB GPU. |
 | Regional site, one 48 GB GPU (Ada or newer) | `--max-model-len` | `<your longest prompt plus answer>` | Caps the KV cache each request can take, so the slots sharing one 48 GB GPU keep their room. |
 | Regional site, one 48 GB GPU (Ada or newer) | `--gpu-memory-utilization` | `<share for this slot>` | Gives each slot's vLLM instance a fixed share of GPU memory; the shares of all slots on one GPU sum to less than 1. |
@@ -252,7 +251,7 @@ These settings come on top of the key flags per slot; values in angle brackets a
 <!-- generated:setup-flags end -->
 <!-- vale Google.OxfordComma = YES -->
 
-Starting points for the CPU-only far-edge setup: the Red Hat AI Inference [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) serves the CPU image with Podman, or as a standalone deployment on OpenShift, and the [CPU serving quickstart](https://github.com/rh-ai-quickstart/llm-cpu-serving) deploys a small model with vLLM on CPU in OpenShift AI. For the Decision slot, the [vLLM Gemma 4 recipe](https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html) lists the base Gemma 4 26B-A4B for Intel Xeon 6 servers on vLLM's CPU image, from two NUMA nodes up. It doesn't cover the shipped W4A16 build or the Red Hat image, so the Decision build check still applies.
+Starting points for the CPU-only far-edge setup: the Red Hat AI Inference [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) serves the CPU image with Podman, or as a standalone deployment on OpenShift, and the [CPU serving quickstart](https://github.com/rh-ai-quickstart/llm-cpu-serving) deploys a small model with vLLM on CPU in OpenShift AI. The guide says CPU inference works best with models under 3 billion parameters, so the CPU roles are Embedding, Reranker 0.6B, and a small LLM under 3 billion parameters. Classification and Decision are not far-edge CPU roles until a CPU-sized or CPU-loadable build exists: the only Classification head is 8.3B, and vLLM on x86 CPUs lists AWQ, GPTQ, and compressed-tensors INT8 W8A8 ([vLLM CPU installation](https://docs.vllm.ai/en/latest/getting_started/installation/cpu/)), not the W4A16 format of the shipped Decision build. The [vLLM Gemma 4 recipe](https://docs.vllm.ai/projects/recipes/en/latest/Google/Gemma4.html) lists only the base Gemma 4 26B-A4B for CPU, not that build.
 
 ### Advanced serving options
 
@@ -360,7 +359,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | The card names vLLM 0.26 or 0.30 on CUDA or ROCm. The current Red Hat AI Inference release ships vLLM 0.24, so run the Decision slot under KServe on one of the card's versions, and test any other version on your acceptance suite first. Call `/v1/chat/completions` with log probabilities; the card's `/v1/systemone` endpoint needs a nightly build |
 | `classification` | OTel-LLM-8.3B-Classification, pinned by revision | Serve with the pooling runner and `--convert classify` |
 | `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Generative; size at about 2 bytes per parameter in bf16 |
-| `embedding` | OTel-Embedding models from 22M to 8B, pinned by revision | Models up to 335M run on CPU. Changing the model forces a full re-index of every vector store built with it |
+| `embedding` | OTel-Embedding models from 22M to 8B, pinned by revision | Models up to 335M, and Embedding 0.6B, run on CPU. Changing the model forces a full re-index of every vector store built with it |
 | `reranker` | OTel-Reranker-0.6B or OTel-Reranker-4B, pinned by revision | These are Qwen3 LLM fine-tunes with a one-label head, not Qwen3-Reranker. Compare their vLLM `/rerank` scores against `sentence-transformers` scores on held-out pairs before use |
 
 ## Sources and acceptance
@@ -434,6 +433,7 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 | A quantized build answers worse than full precision | Medium | Gate every quantized build on your acceptance suite before regional placement; keep the bf16 build at the core as the fallback |
 | One component takes on access, routing, and replica scheduling | Medium | Keep the three layers in separate components with separate owners, as in the routing layers table |
 | A far-edge box runs one model, so a second slot has nowhere to go | High | Plan one model per far-edge box, and use single-node OpenShift where a site needs several slots |
+| A CPU-only far-edge site has no Classification or Decision build that fits | High | Place those slots at the regional site until a CPU-sized or CPU-loadable build exists, and gate any such build on your acceptance suite |
 
 ## Used by and next steps
 

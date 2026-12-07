@@ -271,7 +271,7 @@ def test_no_status_or_release_in_data(data_name):
 
 
 CPU_SETUP = "far-edge-xeon6-cpu"
-CPU_ROLES = ["embedding", "reranker", "classification", "llm-small", "decision"]
+CPU_ROLES = ["embedding", "reranker", "llm-small"]
 CPU_SETTINGS = [
     "Cores for AI",
     "VLLM_CPU_OMP_THREADS_BIND",
@@ -279,7 +279,6 @@ CPU_SETTINGS = [
     "System memory set aside for AI",
     "Latency test",
     "Cache and memory bandwidth cap",
-    "Decision build",
 ]
 PERF_CLAIM = re.compile(r"tok/s|tokens per second|\d+\s*ms\b|x faster", re.I)
 
@@ -417,15 +416,9 @@ def test_cpu_setup_flags():
     assert [r["setting"] for r in rows] == CPU_SETTINGS
     for r in rows:
         assert r["when_batch"] is None, r["setting"]
-        want = ["decision"] if r["setting"] == "Decision build" else CPU_ROLES
-        assert r.get("when_roles") == want, r["setting"]
-        assert "llm-large" not in r["when_roles"] and "safety" not in r["when_roles"]
+        assert r.get("when_roles") == CPU_ROLES, r["setting"]
     core = next(r for r in rows if r["setting"] == "Cores for AI")
     assert "isolated" in core["why"] and "housekeeping" in core["why"]
-    decision = next(r for r in rows if r["setting"] == "Decision build")
-    assert "W4A16" in decision["value"] and "W8A8" in decision["value"]
-    assert "LLM Compressor" in decision["value"]
-    assert "evaluate" in decision["why"]
 
 
 def test_cpu_setup_no_numbers():

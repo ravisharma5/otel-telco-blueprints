@@ -286,14 +286,14 @@ def test_cpu_settings_only_when_something_runs(data, tmp_path):
     for uc, setup, batch, state in cpu_states(data):
         if not state["runs_here"]:
             assert state["flags"] == [] and state["cpu_fit"] is None
-    uc_id = _with_far_edge(tmp_path, ["decision"])
+    uc_id = _with_far_edge(tmp_path, ["llm-small"])
     built = ex.build_explorer_data(tmp_path)
     uc = next(u for u in built["use_cases"] if u["id"] == uc_id)
     state = uc["states"][CPU_SETUP]["any"]
     assert state["runs_here"] is True
     settings = [f["setting"] for f in state["flags"] if f["scope"] == "setup"]
-    assert "Decision build" in settings and "Cores for AI" in settings
-    assert state["cpu_fit"]["slots"][0]["role"] == "decision"
+    assert "Cores for AI" in settings and "Decision build" not in settings
+    assert state["cpu_fit"]["slots"][0]["role"] == "llm-small"
 
 
 def test_tier_cards(data):

@@ -129,7 +129,7 @@ The change stays held, and the audit record keeps the site state, per the [decis
 | Maintenance window | Change record | Change system, your choice | Per change |
 
 Most site state is not at the site: platform alerts reach the hub, and RAN alarms sit in the SMO or EMS, read northbound rather than over O1. Both placement options read the site through the hub, with no tool gateway and no new open port at the site.
-Run the Decision slot at the regional tier for the first build. Decision on CPU at the site is the idea under test, and it deviates from the RAN DU reference design and from the far-edge runtime on the serving page.
+Run the Decision slot at the regional tier for the first build. Decision on CPU at the site is the idea under test, outside the RAN DU reference design and the serving page's far-edge CPU roles.
 
 ### Preparation
 
