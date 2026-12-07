@@ -65,6 +65,12 @@
         "correlation_id": { "$ref": "#/$defs/id" },
         "submitted_at": { "$ref": "#/$defs/timestamp" },
         "agent_identity": { "type": "string", "minLength": 1 },
+        "requested_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Optional. The person who asked for the step, such as the care agent on a call. The action intake sets it from the authenticated session and overwrites any value the agent sends. A page that forbids self-approval has the approval workflow reject an approval by this identity."
+        },
         "capability": { "type": "string", "minLength": 1 },
         "risk_class": { "$ref": "#/$defs/risk_class" },
         "proposed_step": {

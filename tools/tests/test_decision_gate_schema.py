@@ -67,7 +67,7 @@ def _keys(node):
 
 
 def test_fixture_counts():
-    assert len(VALID) == 5
+    assert len(VALID) == 6
     assert len(INVALID) == 17
 
 
@@ -230,6 +230,20 @@ def test_request_nested_objects_reject_unknown_keys(gate_validator, part, extra)
     req = _request()
     req[part] = {**req[part], **extra}
     assert not gate_validator.is_valid(req), part
+
+
+def test_requested_by_is_optional(gate_validator, schema):
+    """The intake stamps the requester from the session so a page can block
+    self-approval; requests without it stay valid."""
+    req = _request()
+    assert "requested_by" not in req and gate_validator.is_valid(req)
+    assert "requested_by" not in schema["$defs"]["action_request"]["required"]
+    assert gate_validator.is_valid({**req, "requested_by": "care-agent-3317"})
+
+
+@pytest.mark.parametrize("value", ["", 7, None, "x" * 257])
+def test_requested_by_rejects_bad_values(gate_validator, value):
+    assert not gate_validator.is_valid({**_request(), "requested_by": value})
 
 
 def test_request_parameters_stay_open(gate_validator):
