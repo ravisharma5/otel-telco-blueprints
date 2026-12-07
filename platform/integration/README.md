@@ -248,12 +248,14 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 
 Keep a corpus register, and record the licence of every corpus before you index it. A source with an empty usage-rights entry stays out of the index.
 
-| Source | Owner | Usage rights | Refresh | Used by slot |
-|---|---|---|---|---|
-| Vendor manuals and release notes | Vendor manager | The contract clause that allows indexing, per vendor | Each vendor release | Embedding, Reranker |
-| Standards specifications | Standards team | The publisher's terms page and the date you checked it | Each standards release | Embedding, Reranker |
-| Past trouble tickets | Business owner | Business owner approval, with data protection officer review of customer data | Daily | Embedding, Reranker, Classification |
-| Runbooks and method-of-procedure documents | Operations engineering | Internal, with the owning team named | On change | Embedding, Reranker, LLM |
+Allowed groups name who may retrieve from each source. The knowledge service reads them from the register at query time and filters passages by the end user's groups before any model sees them, so a narrowed entry needs no re-index. If it can't read the register, it returns no passages. A document with narrower rights than its source gets its own entry. The source owner changes the groups and the risk owner approves the change.
+
+| Source | Owner | Usage rights | Refresh | Allowed groups | Used by slot |
+|---|---|---|---|---|---|
+| Vendor manuals and release notes | Vendor manager | The contract clause that allows indexing, per vendor | Each vendor release | The teams the contract covers | Embedding, Reranker |
+| Standards specifications | Standards team | The publisher's terms page and the date you checked it | Each standards release | The staff your legal team names under those terms | Embedding, Reranker |
+| Past trouble tickets | Business owner | Business owner approval, with data protection officer review of customer data | Daily | Teams the business owner approves | Embedding, Reranker, Classification |
+| Runbooks and method-of-procedure documents | Operations engineering | Internal, with the owning team named | On change | The owning team and the teams it names | Embedding, Reranker, LLM |
 
 ### Worked example: alarm and root-cause triage
 
@@ -264,7 +266,7 @@ The agent reads the alarms, the CRC counters on eth1, and the inventory links to
 - Config artifact: one `MCPServerRegistration` per MCP server
 - Config artifact: one `AuthPolicy` per MCP server, with the per-tool rule
 - Config artifact: tool-role mapping for each agent, such as `noc-triage-agent`
-- Config artifact: corpus register with its usage-rights column
+- Config artifact: corpus register with its usage-rights and allowed-groups columns
 
 ## Components
 

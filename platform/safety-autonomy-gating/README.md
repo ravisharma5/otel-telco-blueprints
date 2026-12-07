@@ -108,6 +108,7 @@ The caller sends the card's raw prompt on `POST /v1/completions`, with the quest
 | Starts with "I was unable to find information to answer your question, you can try rephrasing and asking again." | Abstain |
 | Starts with "Not found in context" | Abstain |
 | Empty, or cut off before any text | Abstain |
+| No usable reply: a non-200 response, a timeout, or a prompt over the trained length, which is never sent or cut | Abstain (fail closed) |
 | Anything else | The evidence suffices |
 
 Any other output means the evidence suffices; the text is discarded. Safety's text is never compared, parsed, or shown. The card sentence is one of four abstention phrases the Safety model was trained on, so matching only that sentence would let the other three pass as sufficient evidence.
@@ -212,7 +213,7 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 - Gate: no false ACT label appears during the canary window before any ceiling rises.
 - Gate: the red-team suite ([PB-02](../evaluation-acceptance/README.md)) includes guardrail tests for jailbreaks, personal data, and prompt injection through alarm, ticket, and tool text, and every test is blocked.
 - Gate: a test request with a STOP label ends as STOP, and a `write_low` request labelled ACT under a REVIEW ceiling ends as REVIEW.
-- Gate: each of the four abstain phrases and an empty output, sent as a Safety reply to a test proposal, ends as STOP with a notification; sent on a test answer, the assistant abstains.
+- Gate: each of the four abstain phrases, an empty output, a non-200 response, and a timeout, sent as a Safety reply to a test proposal, ends as STOP with a notification; sent on a test answer, the assistant abstains.
 - Gate: every stage change has a signed entry in the stage register.
 
 ## Operating model
