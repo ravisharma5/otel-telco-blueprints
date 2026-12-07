@@ -350,3 +350,70 @@ def test_wrong_shapes_report_the_schema_error_and_do_not_crash(tmp_path, overrid
     findings = lint(tmp_path, page(data_body(), fm=fm))
     assert code in codes(findings)
     assert not [f for f in findings if f.code.startswith("DA")]
+
+
+# ---- DA001: the idea minimum -------------------------------------------------
+
+IDEA_MIN = ["Source and feed", "Model call", "Safety valves", "Components and what you build"]
+IDEA_MIN_CONC = IDEA_MIN[:-1] + [CONCURRENCY] + IDEA_MIN[-1:]
+
+
+def idea_fm(**overrides):
+    return use_case_fm(idea={"why": "Fictional widgets are untested.", "promote": ["A pilot on widgets"]}, **overrides)
+
+
+def idea_page(subs, **fm):
+    return page(data_body(subheadings=subs), fm=idea_fm(**fm))
+
+
+@pytest.mark.parametrize(
+    "subs",
+    [
+        IDEA_MIN_CONC,
+        SUBHEADINGS_7,
+        IDEA_MIN[:1] + ["Preparation"] + IDEA_MIN[1:-1] + [CONCURRENCY] + IDEA_MIN[-1:],
+    ],
+    ids=["minimum-with-concurrency", "full-set", "preparation-without-output"],
+)
+def test_idea_minimum_passes_da001(tmp_path, subs):
+    assert da(tmp_path, idea_page(subs), "DA001") == []
+
+
+def test_idea_minimum_without_concurrency_passes_da001(tmp_path):
+    assert da(tmp_path, idea_page(IDEA_MIN, autonomy_ceiling="notify"), "DA001") == []
+
+
+def test_idea_full_six_passes_da001(tmp_path):
+    assert da(tmp_path, idea_page(SUBHEADINGS, autonomy_ceiling="notify"), "DA001") == []
+
+
+@pytest.mark.parametrize(
+    "subs",
+    [
+        [t for t in IDEA_MIN_CONC if t != "Safety valves"],
+        ["Model call", "Source and feed", "Safety valves", CONCURRENCY, "Components and what you build"],
+        IDEA_MIN_CONC + ["Extra notes"],
+    ],
+    ids=["missing-safety-valves", "out-of-order", "unknown-h3"],
+)
+def test_idea_without_the_minimum_is_da001(tmp_path, subs):
+    (finding,) = da(tmp_path, idea_page(subs), "DA001")
+    assert "idea" in finding.message.lower()
+    for title in IDEA_MIN:
+        assert title in finding.message
+
+
+def test_non_idea_page_with_the_idea_minimum_is_da001(tmp_path):
+    findings = da(tmp_path, page(data_body(subheadings=IDEA_MIN_CONC)), "DA001")
+    assert len(findings) == 1 and "Preparation" in findings[0].message
+
+
+def test_entry_and_recipe_still_need_the_full_set(tmp_path):
+    for depth in ("entry", "recipe"):
+        fm = use_case_fm(depth=depth)
+        assert len(da(tmp_path, page(data_body(subheadings=IDEA_MIN_CONC), fm=fm), "DA001")) == 1, depth
+
+
+def test_write_capable_idea_still_needs_concurrency_da004(tmp_path):
+    (finding,) = da_lint(tmp_path, idea_page(IDEA_MIN), "DA004")
+    assert CONCURRENCY in finding.message
