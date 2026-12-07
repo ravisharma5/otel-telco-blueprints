@@ -107,7 +107,7 @@ The [action intake contract](../integration/README.md#aap-action-intake) holds t
 | Control | Mechanism | Where it runs |
 |---|---|---|
 | Storm throttling and dedup | A rulebook `throttle` with `once_within`, `once_after`, or `accumulate_within`, grouped by `group_by_attributes` such as the alarmed object and probable cause. The intake drops a second open request for the same capability and target | Event-Driven Ansible rulebook and the action intake |
-| One open investigation per target | The intake holds one lock per target, such as a router, a CNF, or a site. A later event joins the open investigation, and a second request on a locked target is STOP with a "target locked" reason. The lock can be a Kubernetes Lease per target or a row in the intake store. It is released when the job ends, the approval expires, or the request reaches STOP. The workflow's concurrent-jobs setting covers one template as a whole and doesn't lock a target | Action intake |
+| One open investigation per target | The intake holds one lock per target, such as a router, a CNF, or a site. A later event joins the open investigation, and a second request on a locked target is STOP with a "target locked" reason. The lock can be a Kubernetes Lease per target or a row in the intake store. It is released when the job ends, the approval expires, or the request reaches STOP. One lock per target is shared by the AAP path and the GitOps path: a GitOps pull request takes the same intake lock before it opens and releases it when it merges, closes, or its approval expires, so an AAP job and a pull request never act on the same target at once. The workflow's concurrent-jobs setting covers one template as a whole and doesn't lock a target | Action intake |
 | Approval expiry | The approval node has a timeout you set. A timed-out request is denied and takes the failure path to STOP and an audit record | Workflow job template |
 | Re-check before execution | The first task of the execution job re-reads the target state and stops unless it matches the state the request recorded. It re-runs the rules only and doesn't call Decision or Safety again | Execution job |
 | Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record. An optional ITSM mirror creates a ServiceNow change request through the `servicenow.itsm` collection. The approval comes back by webhook or through the collection's `records` event source, and a job then approves or denies the approval node. The ITSM approver and change id go into the audit record | Workflow job template, with an optional ITSM mirror |
@@ -241,7 +241,7 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 - Gate: the gate job reaches the in-cluster gate endpoint with a token before you publish the workflow.
 - Gate: a test request with a missing evidence record, a hash mismatch, or a record from another correlation id ends as STOP with a notification.
 - Gate: a test approval left past its timeout ends as STOP with an audit record.
-- Gate: a second request on a locked target ends as STOP, and the first request's lock is released when its job ends.
+- Gate: a second request on a locked target ends as STOP, and the first request's lock is released when its job ends. A GitOps pull request on a target locked by an AAP request is STOP, and the reverse.
 - Gate: every audit record holds the gate decision, the resolved call ids and hashes, the approver, the job result, and the verification result.
 
 ## Operating model

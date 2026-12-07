@@ -138,6 +138,18 @@ Each use case names the pools it uses and how many model calls each request make
 
 Far-edge models are not pooled: each far-edge box serves its own model for its own site.
 
+Closed-loop calls keep priority or reserved capacity in every shared pool, so an alarm storm of questions and batch work cannot starve them.
+
+<!-- generated:pool-admission start -->
+
+| Traffic | Priority | How the pool enforces it |
+|---|---|---|
+| Closed-loop calls: investigation, Safety evidence check, and Decision calls made for a governed change | highest | A higher flow-control priority (`InferenceObjective`) on pools served through llm-d; a reserved minimum replica count for closed-loop callers on pools served by plain KServe |
+| Interactive questions: operator copilots and the knowledge assistant | normal | Per-subscription token limits at the model gateway |
+| Batch work: synthetic data generation, evaluation runs, and re-indexing | lowest | The lowest flow-control band, shed first under load |
+
+<!-- generated:pool-admission end -->
+
 ### Edge options and limits
 
 | Option | Tier | Limits | Source |
