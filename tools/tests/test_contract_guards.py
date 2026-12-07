@@ -546,8 +546,21 @@ def test_ds001_decision_skip(path):
 
 # ---------- SL001: no tools for the small LLM ----------
 
-SMALL_MODEL = re.compile(r'"model"\s*:\s*"[^"]*small[^"]*"')
-TOOLS_KEY = re.compile(r'"tools"\s*:')
+def small_llm_names() -> list[str]:
+    """Name parts that mark a small-LLM model: "small", plus the size label and
+    checkpoint of every llm-small variant in data/serving/slot-variants.yaml."""
+    data = yaml.safe_load((REPO_ROOT / "data/serving/slot-variants.yaml").read_text(encoding="utf-8"))
+    small = [v for v in data["variants"] if v.get("role") == "llm-small"]
+    assert small, "slot-variants.yaml lists no llm-small variant"
+    names = {"small"} | {str(v["size_label"]).lower() for v in small} | {v["checkpoint"].lower() for v in small}
+    return sorted(names, key=len, reverse=True)
+
+
+SMALL_MODEL = re.compile(
+    r'(?i)"model"\s*:\s*"[^"]*(?<![a-z0-9])(?:' + "|".join(map(re.escape, small_llm_names())) + r')(?![a-z0-9])[^"]*"'
+)
+# Tools in any form; "tool_choice": "none" hands over no tools.
+TOOLS_KEY = re.compile(r'"(?:tools|functions)"\s*:|"tool_choice"\s*:(?!\s*"none")')
 
 
 def sl001_problems(text: str) -> list[str]:
@@ -562,6 +575,22 @@ def test_sl001_cases():
     bad = '```json\n{"model": "otel-llm-small", "messages": [], "tools": [{"type": "function"}]}\n```\n'
     good = '```json\n{"model": "otel-llm-small", "messages": []}\n```\n'
     assert sl001_problems(bad) and not sl001_problems(good)
+
+
+@pytest.mark.parametrize(
+    "fence, ok",
+    [
+        ('{"model": "otel-llm-4b", "messages": [], "tools": []}', False),
+        ('{"model": "OTel-LLM-4B-IT", "messages": [], "tool_choice": "auto"}', False),
+        ('{"model": "otel-llm-small", "messages": [], "functions": []}', False),
+        ('{"model": "otel-llm-small", "messages": [], "tool_choice": "none"}', True),
+        ('{"model": "otel-llm-31b", "messages": [], "tools": []}', True),
+        ('{"model": "otel-llm-14b", "messages": [], "tools": []}', True),
+    ],
+    ids=["size-label", "checkpoint-tool-choice", "functions", "tool-choice-none", "large", "other-size"],
+)
+def test_sl001_variant_names_and_tool_keys(fence, ok):
+    assert (sl001_problems(f"```json\n{fence}\n```\n") == []) is ok
 
 
 @params(DATA_PATH_PAGES)
