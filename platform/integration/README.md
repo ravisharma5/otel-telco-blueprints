@@ -116,7 +116,7 @@ NOTIFY works two ways. From the assist stage up, an agent may hold direct notify
 Eight shared read-only and intake servers cover the tools most use cases need, and each holds the contract fields shown below.
 A use case links each server it uses by id in its Components table, for example `integration/README.md#device-ro`, and lists only its unique tools as Build rows.
 The root-cause classifier stays an OTel slot served as a tool, as in [Tools for alarm triage](#tools-for-alarm-triage), not a server.
-`aap-action-intake` is the only path to a write. It validates each proposal, holds the per-target lock, and hands the proposal to the gate job, the Ansible job template that is the gate of record. The gate job runs the Safety evidence check on stored evidence: it reads each cited tool result by tool call id from the evidence store that the MCP gateway writes, then checks the hash. The intake's Evidence source and Evidence check rows hold the detail.
+`aap-action-intake` is the only path to a write. It validates each proposal, holds the per-target lock, and hands the proposal to the gate job, the Ansible job template that is the gate of record. The gate job runs the Safety evidence check on stored evidence: it reads each cited tool result by tool call id from the evidence store, which an evidence writer on the MCP gateway's response path fills, then checks the hash. The intake's Evidence source and Evidence check rows hold the detail.
 
 <!-- generated:mcp-servers start -->
 
@@ -238,7 +238,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
 | Runs on | Core site, beside the action orchestration, behind the MCP Gateway |
 | On a bad record | Reject a request that fails schema validation, with the reason; STOP when the lock is unavailable, or when the gate job cannot reach the evidence store or the Safety check |
-| Evidence source | Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it |
+| Evidence source | Evidence store keyed by tool call id (for example the agent trace store); an evidence writer the operator builds on the MCP gateway's response path writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it |
 | Evidence check | The gate job, not the intake, resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify |
 | Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md), [RAN and RF health checks](../../catalog/network-operations/ran-rf-health-checks/README.md) |
 

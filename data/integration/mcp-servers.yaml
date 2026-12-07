@@ -147,5 +147,5 @@ servers:
     auth: "One `tool:<name>` role per tool; token exchange to this server's audience"
     runs_on: "Core site, beside the action orchestration, behind the MCP Gateway"
     fail_behaviour: "Reject a request that fails schema validation, with the reason; STOP when the lock is unavailable, or when the gate job cannot reach the evidence store or the Safety check"
-    evidence_source: "Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it"
+    evidence_source: "Evidence store keyed by tool call id (for example the agent trace store); an evidence writer the operator builds on the MCP gateway's response path writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it"
     evidence_check: "The gate job, not the intake, resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify"
