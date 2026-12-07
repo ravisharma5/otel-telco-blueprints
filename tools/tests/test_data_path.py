@@ -268,13 +268,33 @@ def test_concurrency_h3_without_table_is_da004_error(tmp_path):
     "sentence",
     [
         "Each request makes two model calls: one LLM call and one Safety call per request.",
-        "The flow makes three calls per alarm.",
+        "The flow makes three model calls per alarm.",
         "Each investigation makes up to four model calls.",
+        "Each question makes one 31B call per tool round plus the answer turn.",
+        "Each window makes one embedding call, and none when every template is cached.",
+        "Each change makes at most one model call: a Decision call for a listed change.",
+        "Each request makes two\nmodel calls, wrapped across lines.",
     ],
 )
 def test_calls_per_request_sentence_passes_da005(tmp_path, sentence):
     body = data_body(f"{sentence}\n\n{CHAT_CALL}", calls=False)
     assert da(tmp_path, page(body), "DA005") == []
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Tool calls per request are capped at 20.",
+        "Each tool makes API calls to the inventory.",
+        "The gateway logs calls per alarm.",
+        "The flow makes three calls per alarm.",
+        "Each request is checked. The LLM sends model calls per request.",
+    ],
+    ids=["tool-calls", "api-calls", "no-count", "no-model", "split-sentences"],
+)
+def test_sentence_without_a_model_call_count_is_da005_error(tmp_path, sentence):
+    body = data_body(f"{sentence}\n\n{CHAT_CALL}", calls=False)
+    assert len(da(tmp_path, page(body), "DA005")) == 1
 
 
 def test_missing_calls_sentence_is_da005_error(tmp_path):

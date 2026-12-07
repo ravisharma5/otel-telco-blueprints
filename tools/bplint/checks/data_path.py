@@ -16,7 +16,10 @@ DA004: a write-capable page (autonomy ceiling recommend-with-approval or
        first column, in order. The H3 on a page that cannot write is an error
        too.
 DA005: Model call says, outside code fences, how many model calls each
-       request makes.
+       request makes: one sentence holds a count and a model call ("model
+       call" or a slot call such as "31B call"), and either starts "Each ...
+       makes" or ends "per <unit>". "Tool calls per request" or "API calls"
+       do not count.
 """
 
 from __future__ import annotations
@@ -49,14 +52,17 @@ CONCURRENCY_ROWS = (
     "Re-check before execution",
     "Where the approval appears",
 )
-# A calls-per-request sentence. The second branch needs "calls" after "makes",
-# so "Each check makes a read." does not count.
+# A calls-per-request sentence: a count and a model call in one sentence, with
+# "Each ... makes" before them or "per <unit>" after them. Tested per sentence,
+# so the count, the call, and the unit cannot come from different sentences.
+_COUNT = r"\b(?:at most |up to )?(?:no|zero|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b"
+_MODEL_CALL = r"\b(?:model|LLM|31B|Safety|Decision|Classification|Embedding|Reranker)\s+calls?\b"
+_UNIT = r"\bper (?:request|investigation|question|alarm|upgrade|change|window|batch)\b"
 CALLS_PER_REQUEST = (
-    re.compile(
-        r"(?i)\bcalls?\b.*\bper (request|investigation|question|alarm|upgrade|change|window|batch)\b"
-    ),
-    re.compile(r"(?i)\beach\b.*\bmakes\b.*\bcalls?\b"),
+    re.compile(rf"(?i)\beach\b.*\bmakes\b.*{_COUNT}.*?{_MODEL_CALL}"),
+    re.compile(rf"(?i){_COUNT}.*?{_MODEL_CALL}.*{_UNIT}"),
 )
+_SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
 _FENCE_BLOCK = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.M | re.S)
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 
@@ -169,7 +175,12 @@ def _calls_findings(doc, ctx, subs) -> list[Finding]:
         return []  # DA001 reports the missing subheading
     line, body = call
     prose = _COMMENT.sub("", _FENCE_BLOCK.sub("", body))
-    if any(p.search(ln) for ln in prose.splitlines() for p in CALLS_PER_REQUEST):
+    sentences = [
+        sentence
+        for para in re.split(r"\n[ \t]*\n", prose)
+        for sentence in _SENTENCE_END.split(" ".join(para.split()))
+    ]
+    if any(p.search(s) for s in sentences for p in CALLS_PER_REQUEST):
         return []
     text = (
         "Model call needs a sentence saying how many model calls each request makes, "

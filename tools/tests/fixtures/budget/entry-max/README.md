@@ -103,7 +103,7 @@ Every source is read-only.
 `llm`: `POST /v1/chat/completions`, with the window, the passages, and the read-only tool list.
 `decision`: `POST /v1/chat/completions`, with "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 5, and "chat_template_kwargs": {"enable_thinking": false}.
 
-Each window makes six calls, all carrying the window id.
+Each window makes six model calls, all carrying the window id.
 
 ```json
 {"model": "otel-llm", "messages": [{"role": "user", "content": "Triage window wsite-07-0001"}]}
