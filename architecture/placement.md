@@ -57,7 +57,7 @@ Embedding and Reranker run in vLLM's pooling mode ([vLLM pooling models](https:/
 
 Red Hat's [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) serves the CPU image with Podman or on OpenShift, and says CPU inference works best with models under 3 billion parameters. On x86 CPUs, vLLM lists AWQ, GPTQ, and compressed-tensors INT8 W8A8 quantization, not the W4A16 compressed-tensors format of the shipped Decision build ([vLLM CPU installation](https://docs.vllm.ai/en/latest/getting_started/installation/cpu/)).
 
-Open point: Classification and Decision return to this list when a CPU-sized or CPU-loadable build exists. The only Classification head is 8.3B, and the shipped Decision build does not load on the CPU image.
+This leaves one open point. Classification and Decision return to this list only when a CPU-sized or CPU-loadable build exists. The only Classification head is 8.3B, and the shipped Decision build does not load on the CPU image.
 
 ### Servers shared with a vDU
 

@@ -43,7 +43,7 @@ placement:
 
 ## Problem and value
 
-Every cell-site server writes platform log lines all day, and many of them repeat.
+Every cell-site server writes platform log lines all day, and many repeat.
 Site link capacity, hub storage, and NOC log-store costs grow with every site, and a new pattern is easy to miss among the repeats.
 
 Grouping the repeats on the site server is likely to cut the log traffic that leaves each site and to flag new patterns early.
@@ -136,7 +136,7 @@ The grouper compares each vector with every group center by cosine similarity. B
 - [ ] Models: OTel-Embedding-22M, with OTel-Embedding-335M as the fallback if grouping recall is too low, chosen in [PB-01](../../../platform/intake-model-selection/README.md) and pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and placement ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
 - [ ] Scope: platform logs only; audit and security logs keep their own path
-- [ ] Cores: exclusive cores for the grouper and the engine, taken from isolated cores the vDU does not use; reserved cores stay with platform pods ([Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu))
+- [ ] Placement: the far edge runs Embedding on isolated cores the vDU does not use, exclusive to the grouper and the engine; reserved cores stay with platform pods ([Servers shared with a vDU](../../../architecture/placement.md#servers-shared-with-a-vdu))
 - [ ] Model size on CPU: the [CPU inference guide](https://docs.redhat.com/en/documentation/red_hat_ai_inference/3.5/html/getting_started/about-cpu-inference_getting-started) favours models under 3 billion parameters, and the MiniLM base of [OTel-Embedding-22M](https://huggingface.co/farbodtavakkoli/OTel-Embedding-22M) has a CPU build ([model card](https://huggingface.co/RedHatAI/all-minilm-l6-v2))
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot).
@@ -240,5 +240,5 @@ The last three checks are the acceptance gate: the flow passes the shadow stage 
 - It keeps no raw archive on site; pod logs rotate on the node.
 - It covers platform logs only; DU, CU, radio unit, and site router logs are open points.
 - CPU and memory beside a vDU must pass the acceptance gate; with no free isolated cores, embedding moves to the regional tier.
-- The model is trained to retrieve English document passages, not to group log lines, so it may add nothing over Drain.
+- The model is trained to retrieve English passages, not to group log lines, so it may add nothing over Drain.
 - The AI Act class is your legal team's call, recorded in the classification record.
