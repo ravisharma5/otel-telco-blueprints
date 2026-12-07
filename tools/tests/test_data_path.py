@@ -331,3 +331,22 @@ def test_each_check_makes_a_read_is_not_a_calls_sentence(tmp_path):
 def test_calls_sentence_inside_a_fence_does_not_count(tmp_path):
     fenced = "```text\nEach request makes two model calls per request.\n```\n\n" + CHAT_CALL
     assert len(da(tmp_path, page(data_body(fenced, calls=False)), "DA005")) == 1
+
+
+# ---- wrong front matter shapes ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "override, code",
+    [
+        ({"otel_slots": [{"llm": 1}, "safety"]}, "FM002"),
+        ({"autonomy_ceiling": ["recommend-with-approval"]}, "RF001"),
+        ({"autonomy_ceiling": {"stage": "act-within-policy"}}, "RF001"),
+    ],
+    ids=["mapping-slot", "list-ceiling", "mapping-ceiling"],
+)
+def test_wrong_shapes_report_the_schema_error_and_do_not_crash(tmp_path, override, code):
+    fm = {**use_case_fm(), **override}  # override after the helper picks the wave
+    findings = lint(tmp_path, page(data_body(), fm=fm))
+    assert code in codes(findings)
+    assert not [f for f in findings if f.code.startswith("DA")]

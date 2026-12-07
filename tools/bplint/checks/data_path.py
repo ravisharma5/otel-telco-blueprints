@@ -143,6 +143,8 @@ def _first_table(body: str) -> list[list[str]] | None:
 
 def _concurrency_findings(doc, ctx, sec, subs) -> list[Finding]:
     ceiling = doc.front_matter.get("autonomy_ceiling")
+    if not isinstance(ceiling, str):
+        ceiling = None
     sub = next(((line, body) for t, line, body in subs if t == CONCURRENCY), None)
     if sub is None:
         if ceiling not in WRITE_CAPABLE:
@@ -207,7 +209,9 @@ def _endpoint_findings(doc, subs) -> list[Finding]:
     line, body = call
     out = []
     slots = doc.front_matter.get("otel_slots") or []
-    for slot in slots:
+    for slot in slots if isinstance(slots, list) else []:
+        if not isinstance(slot, str):
+            continue
         for label, pat in SLOT_ENDPOINTS.get(slot, []):
             if not pat.search(body):
                 out.append(
@@ -252,7 +256,9 @@ def _forbidden_findings(doc, sec, marker, subs) -> list[Finding]:
 
 
 def check(doc, ctx) -> list[Finding]:
-    if structure_type(doc, ctx) != "use-case":
+    # A page the schema rejected (FM002 or RF001) may hold wrong shapes, such as a
+    # mapping in otel_slots, so the checks that read those values skip it.
+    if structure_type(doc, ctx) != "use-case" or "schema_invalid" in doc.flags:
         return []
     sec = next((s for s in doc.sections if s.level == 2 and s.title == SECTION), None)
     if sec is None:

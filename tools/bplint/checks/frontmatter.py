@@ -527,6 +527,9 @@ def check(doc, ctx) -> list[Finding]:
         path = _json_path(err, key)
         text = _word_limit_message(err, path) or f"{path}: {err.message}"
         out.append(Finding(doc.path, _key_line(doc, line_key), 1, "error", code, text))
+    if out:
+        # data_path reads typed front matter values, so it skips a page the schema rejected.
+        doc.flags.add("schema_invalid")
     if not out and btype == "use-case":
         line = _key_line(doc, "placement")
         out.extend(
