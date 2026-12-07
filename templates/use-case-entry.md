@@ -83,7 +83,7 @@ placement:  # required; list all three tiers; runs lists roles: llm-small | llm-
 
 <!-- budget: 4 tables, 10 bullets, 10 lines ; purpose: how data reaches each slot and what you build -->
 
-<!-- Six H3s in this order, plus Concurrency and approvals before the last one on write-capable pages. Add no Mermaid fence here; How it works holds the diagram. Report no results. -->
+<!-- Six H3s in this order, plus Concurrency and approvals before the last one on write-capable pages. An idea page may use the four-H3 minimum (Source and feed, Model call, Safety valves, Components and what you build, plus Concurrency and approvals when write-capable) or keep the full six. Add no Mermaid fence here; How it works holds the diagram. Report no results. -->
 
 ### Source and feed
 
