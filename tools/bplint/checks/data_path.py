@@ -5,7 +5,11 @@ is SC001's job (section order in budgets.yaml).
 
 DA001: the section's H3s are exactly SUBHEADINGS, in order, with one optional
        "Concurrency and approvals" H3 between Safety valves and Components and
-       what you build.
+       what you build. An idea page (front matter `idea` object) may instead
+       use any in-order subset of that full set that holds every title in
+       IDEA_SUBHEADINGS; Preparation, Output and destination, and Concurrency
+       and approvals are optional there. The idea set is a minimum, not a
+       ceiling, and recipes and entries still need the full set.
 DA002: Model call names the endpoint of every slot in otel_slots and holds a
        ```json example.
 DA003: the section names a call, flag, or image tag the blueprints never use,
@@ -27,6 +31,7 @@ from __future__ import annotations
 
 import re
 
+from ..ideas import is_idea
 from ..markdown import _MD
 from ..report import Finding
 from . import structure_type
@@ -44,6 +49,9 @@ MODEL_CALL = "Model call"
 CONCURRENCY = "Concurrency and approvals"
 # The optional H3 sits directly before the last subheading.
 SUBHEADINGS_WITH_CONCURRENCY = SUBHEADINGS[:-1] + (CONCURRENCY,) + SUBHEADINGS[-1:]
+# The minimum H3 set on idea pages; any in-order subsequence of the full set
+# that holds these passes DA001 there.
+IDEA_SUBHEADINGS = ("Source and feed", "Model call", "Safety valves", "Components and what you build")
 WRITE_CAPABLE = {"recommend-with-approval", "act-within-policy"}
 CONCURRENCY_HEADER = ("Control", "On this page")
 CONCURRENCY_ROWS = (
@@ -109,11 +117,33 @@ def _subsections(sec) -> list[tuple[str, int, str]]:
     return out
 
 
+def _idea_titles_ok(titles: tuple[str, ...]) -> bool:
+    """True when titles is an in-order subsequence of the full set holding the idea minimum."""
+    if len(set(titles)) != len(titles) or not set(IDEA_SUBHEADINGS) <= set(titles):
+        return False
+    order = SUBHEADINGS_WITH_CONCURRENCY
+    if any(t not in order for t in titles):
+        return False
+    pos = [order.index(t) for t in titles]
+    return pos == sorted(pos)
+
+
 def _subheading_findings(doc, sec, subs) -> list[Finding]:
     titles = tuple(t for t, _, _ in subs)
     if titles in (SUBHEADINGS, SUBHEADINGS_WITH_CONCURRENCY):
         return []
     found = ", ".join(titles) if titles else "none"
+    if is_idea(doc.front_matter or {}):
+        if _idea_titles_ok(titles):
+            return []
+        return [
+            Finding(
+                doc.path, sec.line, 1, "error", "DA001",
+                f"'{SECTION}' on an idea page needs at least these subheadings in this order: "
+                f"{', '.join(IDEA_SUBHEADINGS)}; Preparation, Output and destination, and "
+                f"'{CONCURRENCY}' (before the last) are optional, in the full-set order; found {found}",
+            )
+        ]
     return [
         Finding(
             doc.path, sec.line, 1, "error", "DA001",
