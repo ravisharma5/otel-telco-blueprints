@@ -63,6 +63,7 @@ from tools.site.render_bring import (
     EXPERTISE_LABELS,
     EXPERTISE_ORDER,
     RUNG_LABELS,
+    SKIPPED_DOMAINS,
 )
 from tools.site.render_sandbox import FIT_LABELS, FIT_ORDER
 from tools.site.render_serving import _source_labels
@@ -106,7 +107,6 @@ DOMAIN_LABELS = {
     "security": "Security",
     "research": "Research",
 }
-SKIPPED_DOMAINS = ("demo",)
 
 
 # Adoption waves in order; the chip labels live in explorer copy (home.gallery.filters.waves).

@@ -956,6 +956,36 @@ def test_render_validates_data_against_schema(tmp_path):
         render_serving.pools_table(data_dir)
 
 
+def test_pool_without_a_sizing_row_fails_render(tmp_path):
+    data_dir = tmp_path / "serving"
+    shutil.copytree(DATA_DIR, data_dir)
+    data = load("slot-variants.yaml", data_dir)
+    pool = load("pools.yaml", data_dir)["pools"][0]
+    data["sizing_table"] = [r for r in data["sizing_table"] if not set(r["variants"]) & set(pool["variants"])]
+    (data_dir / "slot-variants.yaml").write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    with pytest.raises(SystemExit, match="no sizing_table row"):
+        render_serving.pools_table(data_dir)
+
+
+def test_front_pages_skip_demo_and_non_use_case_pages(tmp_path):
+    catalog = tmp_path / "catalog"
+    pages = {
+        "network-operations/real": {"id": "UC-OPS-90", "type": "use-case", "domain": "network-operations", "title": "R"},
+        "demo/widget": {"id": "UC-DEMO-90", "type": "use-case", "domain": "demo", "title": "D"},
+        "network-operations/ref": {"id": "REF-90", "type": "reference", "domain": "network-operations", "title": "X"},
+    }
+    for rel, fm in pages.items():
+        (catalog / rel).mkdir(parents=True)
+        (catalog / rel / "README.md").write_text("---\n" + yaml.safe_dump(fm) + "---\n# T\n", encoding="utf-8")
+    assert [fm["id"] for fm, _, _ in render_serving._front_pages(catalog)] == ["UC-OPS-90"]
+
+
+def test_skipped_domains_defined_once():
+    from tools.site import export_explorer, render_bring
+
+    assert export_explorer.SKIPPED_DOMAINS is render_bring.SKIPPED_DOMAINS is render_serving.SKIPPED_DOMAINS
+
+
 # ----- pools -----
 
 
@@ -1117,7 +1147,7 @@ def test_server_use_cases_from_links(tmp_path):
     page = tmp_path / "catalog/network-operations/demo/README.md"
     page.parent.mkdir(parents=True)
     page.write_text(
-        "---\nid: UC-OPS-99\ntitle: Demo\n---\n\nUses [`tmf-assurance`]"
+        "---\nid: UC-OPS-99\ntype: use-case\ndomain: network-operations\ntitle: Demo\n---\n\nUses [`tmf-assurance`]"
         "(../../../platform/integration/README.md#tmf-assurance).\n",
         encoding="utf-8",
     )

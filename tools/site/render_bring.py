@@ -42,7 +42,9 @@ ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "catalog"
 PB11 = ROOT / "platform/bring-your-own-data/README.md"
 NAME = "what-you-bring"
-SKIPPED_DOMAINS = {"demo"}
+# Domains no generated block or page list shows. Defined here, the leaf module the
+# other renderers and export_explorer import, so there is one copy.
+SKIPPED_DOMAINS = ("demo",)
 
 PB03_LINK = "../../../platform/adaptation/README.md"
 PB11_LINK = "../../../platform/bring-your-own-data/README.md"

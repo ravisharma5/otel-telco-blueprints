@@ -30,6 +30,7 @@ from jsonschema import Draft202012Validator
 
 from tools.bplint.ideas import is_idea
 from tools.bplint.loader import split_front_matter
+from tools.site.render_bring import SKIPPED_DOMAINS
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "data/serving"
@@ -231,7 +232,8 @@ def options_table(page_text: str, data_dir: Path = DATA_DIR) -> str:
 def _front_pages(catalog: Path | None = None) -> list[tuple[dict, str, str]]:
     """(front matter, path relative to the repository root, page text) per front-page use case.
 
-    Idea pages are skipped. Pages come in path order.
+    Only use-case pages count, as in render_catalog and export_explorer: idea pages
+    and SKIPPED_DOMAINS (the demo domain) are skipped. Pages come in path order.
     """
     catalog = catalog or ROOT / "catalog"
     out = []
@@ -240,7 +242,7 @@ def _front_pages(catalog: Path | None = None) -> list[tuple[dict, str, str]]:
         fm, _, _ = split_front_matter(text)
         if fm is None:
             continue
-        if fm.get("id") and not is_idea(fm):
+        if fm.get("type") == "use-case" and fm.get("domain") not in SKIPPED_DOMAINS and not is_idea(fm):
             out.append((fm, path.relative_to(catalog.parent).as_posix(), text))
     return out
 
@@ -296,6 +298,11 @@ def pools_table(data_dir: Path = DATA_DIR, catalog: Path | None = None) -> str:
                 build += " (operator-made)"
             builds.append(build)
         sizing = [r for r in slot_data["sizing_table"] if set(r["variants"]) & set(pool["variants"])]
+        if not sizing:
+            raise SystemExit(
+                f"render_serving: pool {pool['id']!r} has no sizing_table row in slot-variants.yaml, "
+                "so its Weights cell would be empty"
+            )
         if len(sizing) == 1:
             weights = sizing[0]["weights"]
         else:
