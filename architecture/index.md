@@ -127,6 +127,7 @@ The agent reads and notifies through the MCP Gateway and asks for a change throu
 | Three routing layers can blur | Keep them apart: the front door decides who may call which model, your routing rules pick the slot, and llm-d picks the replica |
 | The replica scheduler does not choose the tier | Choose far edge, regional, or core in the caller or with multi-cluster DNS policy |
 | A new OTel revision changes behavior behind the same slot | Pin each revision, and rerun evaluation before you promote it |
+| The Safety slot checks evidence sufficiency, not whether the answer or action is right | Catch a bad action with the other controls: the policy ceiling, the Decision call, typed tool arguments checked at the action intake, approvals, and dry-run, as the [Safety evidence check](../platform/safety-autonomy-gating/README.md#safety-evidence-check) sets out |
 | More services mean more moving parts than one large model | Start with the grounded-answer flow, and add the action layer when the readiness questions for autonomy are answered |
 
 ## Used by

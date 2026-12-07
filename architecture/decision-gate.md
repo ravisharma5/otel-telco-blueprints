@@ -51,7 +51,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 Ansible Automation Platform (AAP) is the only part of this design that holds write credentials.
 
-The MCP gateway writes each tool result to the evidence store at call time, with its call id, correlation id, and SHA-256. The agent never writes it. The gate job resolves every call id in `evidence_bundle.tool_results` and builds the Safety contexts only from the stored typed fields. A record from another correlation id also counts as an abstain. The `observed` notes the agent writes are context for the approver and never go to Safety. The [action intake contract](../platform/integration/README.md#aap-action-intake) gives the full rule.
+An evidence writer the operator builds on the MCP gateway's response path writes each tool result to the evidence store at call time, with its call id, correlation id, and SHA-256. The agent never writes it. The gate job resolves every call id in `evidence_bundle.tool_results` and builds the Safety contexts only from the stored typed fields. A record from another correlation id also counts as an abstain. The `observed` notes the agent writes are context for the approver and never go to Safety. The [action intake contract](../platform/integration/README.md#aap-action-intake) gives the full rule.
 
 Safety abstains when its output is empty or starts with one of the abstain phrases its card was trained on, such as "I do not have enough information based on the provided context to answer your question." Any other output means the evidence suffices. Safety's own wording is never parsed or shown.
 
@@ -107,7 +107,7 @@ Both paths re-run the Safety check and the gate on the request. Neither trusts t
 | False-ACT budget | How many wrong ACT labels the operator accepts on state-changing requests | Risk owner | [PB-02 calibration method](../platform/evaluation-acceptance/README.md#false-act-method): count false ACT labels on state-changing gate cases, with a set large enough to bound the rate |
 | Ceiling per risk class | The highest outcome allowed for read, notify, low-risk write, and high-risk write | Risk owner, with SME review | [PB-02 calibration method](../platform/evaluation-acceptance/README.md#false-act-method): raise a ceiling only after a canary window with no false ACT labels |
 
-This page gives no default values. You set each parameter with SME review and version the set as the policy that `policy_version` names.
+This page gives no default values. You set each parameter with SME review and version the set as the policy that `policy_version` names. Before a risk owner raises a ceiling to ACT, the Decision false-ACT rate must meet its budget on the [offline replay acceptance](../platform/evaluation-acceptance/README.md#false-act-method). Calibration happens offline on replayed cases; no shadow call to the Decision model runs beside live traffic.
 
 ### Message examples
 
@@ -181,6 +181,7 @@ The [closed-loop incident handling folder](https://github.com/ravisharma5/otel-t
 | Two gate calls, one advisory in the agent and one in the orchestrator, add latency | Keep both: the orchestrator call stops a prompt-injected agent from skipping the gate |
 | The gate and tool governance answer different questions | Use the gate to decide whether a step should happen now, and the tool gateway to decide whether an identity may call a tool |
 | Label probabilities may not match the operator's traffic | Calibrate on an operator gate set before any ACT ceiling, as the [model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) advises |
+| The Safety slot checks evidence sufficiency, not whether the answer or action is right | Catch a bad action with the other controls: the policy ceiling, the Decision call, typed tool arguments checked at the action intake, approvals, and dry-run, as the [Safety evidence check](../platform/safety-autonomy-gating/README.md#safety-evidence-check) sets out |
 | A gate trained only on cases that end in a change learns to act | Weight the gate set toward LOOK, NOTIFY, REVIEW, and STOP cases |
 
 ## Used by
