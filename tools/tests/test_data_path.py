@@ -250,6 +250,27 @@ def test_concurrency_reordered_labels_is_da004_error(tmp_path):
     assert finding.severity == "error" and "in order" in finding.message
 
 
+@pytest.mark.parametrize(
+    "cell",
+    ["", "TBD", "_Stub: later._", "-"],
+    ids=["empty", "tbd", "stub", "dash"],
+)
+def test_concurrency_row_without_description_is_da004_error(tmp_path, cell):
+    table = CONCURRENCY_TABLE.replace(
+        "| Approval expiry | An approval lapses after 30 minutes |", f"| Approval expiry | {cell} |"
+    )
+    (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: table})), "DA004")
+    assert finding.severity == "error" and "'Approval expiry' needs a description" in finding.message
+
+
+def test_concurrency_row_missing_its_cell_is_da004_error(tmp_path):
+    table = CONCURRENCY_TABLE.replace(
+        "| Approval expiry | An approval lapses after 30 minutes |", "| Approval expiry |"
+    )
+    (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: table})), "DA004")
+    assert "'Approval expiry' needs a description" in finding.message
+
+
 def test_concurrency_wrong_header_is_da004_error(tmp_path):
     table = CONCURRENCY_TABLE.replace("| Control | On this page |", "| Control | Value |")
     (finding,) = da(tmp_path, page(data_body(bodies={CONCURRENCY: table})), "DA004")

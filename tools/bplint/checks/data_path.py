@@ -13,8 +13,9 @@ DA003: the section names a call, flag, or image tag the blueprints never use,
 DA004: a write-capable page (autonomy ceiling recommend-with-approval or
        act-within-policy) has the "Concurrency and approvals" H3, and its first
        table is `| Control | On this page |` with the five fixed controls as its
-       first column, in order. The H3 on a page that cannot write is an error
-       too.
+       first column, in order, and each row describes the control in its
+       second cell (not empty, a stub, or TBD). The H3 on a page that cannot
+       write is an error too.
 DA005: Model call says, outside code fences, how many model calls each
        request makes: one sentence holds a count and a model call ("model
        call" or a slot call such as "31B call"), and either starts "Each ...
@@ -63,6 +64,8 @@ CALLS_PER_REQUEST = (
     re.compile(rf"(?i){_COUNT}.*?{_MODEL_CALL}.*{_UNIT}"),
 )
 _SENTENCE_END = re.compile(r"(?<=[.?!])\s+")
+# An "On this page" cell that describes nothing.
+_PLACEHOLDER = re.compile(r"(?i)^(?:tbd|todo|n/?a|-+|…|\.\.\.)?$")
 _FENCE_BLOCK = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.M | re.S)
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 
@@ -166,6 +169,14 @@ def _concurrency_findings(doc, ctx, sec, subs) -> list[Finding]:
             f"'{CONCURRENCY}' table rows must be, in order: {', '.join(CONCURRENCY_ROWS)}; "
             f"found {', '.join(labels) if labels else 'none'}"
         )
+    marker = ctx.budgets.get("stub_marker")
+    for r in table[1:]:
+        if not r or not r[0]:
+            continue
+        cell = r[1].strip() if len(r) > 1 else ""
+        if _PLACEHOLDER.match(cell) or (marker and cell.startswith(marker)):
+            label = r[0].replace("**", "").strip()
+            out.append(f"'{CONCURRENCY}' row '{label}' needs a description in 'On this page'")
     return [Finding(doc.path, line, 1, "error", "DA004", text) for text in out]
 
 
