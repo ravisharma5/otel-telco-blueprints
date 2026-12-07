@@ -291,10 +291,10 @@ def test_catalog_covers_application_list_and_gaps():
 
 def test_catalog_counts():
     pages = list(_pages_by_key().values())
-    assert len(pages) == 17
+    assert len(pages) == 18
     recipes = [fm for fm in pages if fm.get("depth") == "recipe"]
     entries = [fm for fm in pages if fm.get("depth") == "entry"]
-    assert len(recipes) == 9 and len(entries) == 8
+    assert len(recipes) == 9 and len(entries) == 9
     assert sum(1 for fm in recipes if fm.get("flagship") is True) == 4
     assert sum(1 for fm in recipes if fm.get("flagship") is False) == 5
     for fm in pages:
@@ -320,14 +320,14 @@ def test_classic_methods_first():
     joined = "\n".join(rows).lower()
     for word in ("energy", "log", "threshold", "forecast"):
         assert word in joined, word
-    for target in ("network-operations/ran-energy-saving/README.md", "ideas/site-log-reduction/README.md", DRAIN_URL):
+    for target in ("network-operations/ran-energy-saving/README.md", "network-operations/site-log-reduction/README.md", DRAIN_URL):
         assert f"({target})" in part, target
 
 
 # ---------- adoption waves ----------
 
 WAVE_HEADER = "| Wave | What it proves | What you add first |"
-WAVE_COUNTS = {1: 3, 2: 11, 3: 3}
+WAVE_COUNTS = {1: 4, 2: 11, 3: 3}
 
 
 def test_every_front_page_page_has_a_wave():

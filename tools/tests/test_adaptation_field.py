@@ -45,7 +45,7 @@ RETRAIN_HEAD = re.compile(
 # A model-card fact about the OTel rerankers, not an operator fine-tune.
 CARD_FACT = re.compile(r"(?i)one-label head|full fine-tune of qwen3")
 # Rung counts on the front page; idea pages are not counted.
-EXPECTED_COUNTS = {"configure": 0, "retrieval": 2, "skills": 2, "retrieval-and-skills": 6, "head-retrain": 5, "lora-if-gap": 2}
+EXPECTED_COUNTS = {"configure": 1, "retrieval": 2, "skills": 2, "retrieval-and-skills": 6, "head-retrain": 5, "lora-if-gap": 2}
 
 
 def _ad(path) -> dict:
@@ -175,7 +175,7 @@ def test_rung_counts():
     for p in front_page_pages():
         counts[_ad(p).get("rung")] = counts.get(_ad(p).get("rung"), 0) + 1
     assert counts == EXPECTED_COUNTS
-    assert sum(counts.values()) == 17
+    assert sum(counts.values()) == 18
 
 
 def test_matrix_reader():

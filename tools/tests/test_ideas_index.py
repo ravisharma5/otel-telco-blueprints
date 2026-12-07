@@ -98,12 +98,11 @@ def test_live_ideas_index_matches_idea_pages():
 
 FRONT_PAGE_IDS = {
     "UC-KNOW-01", "UC-KNOW-03",
-    *(f"UC-OPS-0{n}" for n in range(1, 10)),
+    *(f"UC-OPS-0{n}" for n in range(1, 10)), "UC-OPS-10",
     "UC-AGOPS-01", "UC-AGOPS-02", "UC-AGOPS-05",
     "UC-CARE-01", "UC-CARE-02", "UC-SEC-03",
 }
 IDEA_IDS = {
-    "UC-OPS-10": "site-log-reduction",
     "UC-AGOPS-04": "site-change-risk-gate",
     "UC-SW-03": "oran-ric-xapp-assistant",
     "UC-SEC-02": "signalling-attack-classification",
@@ -130,13 +129,13 @@ def _fm(path: Path) -> dict:
     return yaml.safe_load(path.read_text(encoding="utf-8").split("---", 2)[1]) or {}
 
 
-def test_live_front_page_has_the_17_kept_entries():
+def test_live_front_page_has_the_18_kept_entries():
     ids = {_fm(p)["id"] for p in front_page_pages()}
-    assert len(ids) == 17
+    assert len(ids) == 18
     assert ids == FRONT_PAGE_IDS
 
 
-def test_live_ideas_are_the_twelve_moved_entries():
+def test_live_ideas_are_the_eleven_moved_entries():
     found = {_fm(p)["id"]: p for p in idea_pages()}
     assert {k: p.parent.name for k, p in found.items()} == IDEA_IDS
     for path in found.values():
@@ -155,15 +154,15 @@ def test_live_merged_into_values():
 
 def test_live_every_idea_page_has_the_banner():
     ideas = idea_pages()
-    assert len(ideas) == 12
+    assert len(ideas) == 11
     for path in ideas:
         assert BANNER in _block(path.read_text(encoding="utf-8"), "idea"), path
 
 
-def test_live_ideas_index_has_twelve_rows_and_the_contributing_note():
+def test_live_ideas_index_has_eleven_rows_and_the_contributing_note():
     text = (REPO_ROOT / "catalog/ideas/index.md").read_text(encoding="utf-8")
     rows = [line for line in _block(text, "ideas").splitlines() if line.startswith("| [UC-")]
-    assert len(rows) == 12
+    assert len(rows) == 11
     assert "\n## Promote an idea\n" in text
     note = text.split("\n## Promote an idea\n", 1)[1]
     assert "pull request" in note and "lint" in note and "clarity review" in note

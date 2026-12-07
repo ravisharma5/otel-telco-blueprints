@@ -125,7 +125,7 @@ EXPECTED_USE_CASE_PAGES: dict[str, str] = {
     "network-operations/ran-energy-saving": "UC-OPS-05",
     "network-operations/slice-sla-assurance": "UC-OPS-06",
     "network-operations/mop-validation": "UC-OPS-07",
-    "ideas/site-log-reduction": "UC-OPS-10",
+    "network-operations/site-log-reduction": "UC-OPS-10",
 }
 
 # The fixed values of each catalog entry ({"<domain>/<slug>": spec}). The spec
@@ -203,7 +203,7 @@ ENTRY_SPECS: dict[str, dict] = {
         "agent_school": [301, 402],
         "goal": "incidents",
     },
-    "ideas/site-log-reduction": {
+    "network-operations/site-log-reduction": {
         "id": "UC-OPS-10",
         "slots": {"embedding"},
         "ceiling": "inform",
@@ -300,7 +300,7 @@ USE_CASE_LOCAL_PARAMS: dict[str, dict[str, str]] = {
     },
     "network-operations/slice-sla-assurance": {"SLO breach forecast horizon": "Business owner"},
     "network-operations/mop-validation": {"MOP defect recall floor": "Risk owner"},
-    "ideas/site-log-reduction": {
+    "network-operations/site-log-reduction": {
         "Raw log retention period": "Risk owner",
         "New-pattern similarity threshold": "Model owner",
     },
@@ -1338,7 +1338,7 @@ def test_embedding_blocks_split_by_family():
     qwen = next(h for h in blocks if h.startswith("# Embedding") and "Qwen3" in h)
     assert not any("--convert" in line for line in blocks[bert]), blocks[bert]
     assert any("--convert embed" in line for line in blocks[qwen]), blocks[qwen]
-    site_log = REPO_ROOT / "catalog/ideas/site-log-reduction/README.md"
+    site_log = REPO_ROOT / "catalog/network-operations/site-log-reduction/README.md"
     code = page_code(site_log)
     assert bert in code and "--convert embed" not in code
 

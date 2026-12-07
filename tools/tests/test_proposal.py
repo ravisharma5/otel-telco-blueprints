@@ -562,8 +562,8 @@ def test_ideas_block_matches_idea_pages():
         assert block == ideas_line(REPO_ROOT / "catalog")
 
 
-def test_proposal_lists_17_entries_and_12_ideas():
-    assert len(_use_case_pages()) == 17
+def test_proposal_lists_18_entries_and_11_ideas():
+    assert len(_use_case_pages()) == 18
     assert _block("ideas").strip() == (
-        "12 more use cases are open for contribution as [exploration ideas](../catalog/ideas/index.md)."
+        "11 more use cases are open for contribution as [exploration ideas](../catalog/ideas/index.md)."
     )

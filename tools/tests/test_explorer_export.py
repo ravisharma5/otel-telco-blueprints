@@ -853,9 +853,8 @@ def test_published_only_and_unique_slugs(data):
 def test_filters_only_present_values(data):
     used_tiers = {t for uc in data["use_cases"] for t in TIERS if placed(uc["id"], t)}
     assert data["filters"]["tiers"] == [t for t in TIERS if t in used_tiers]
-    # No exported use case places a role at the far edge since alarm triage dropped
-    # its site option, so the tier filter leaves it out.
-    assert "far-edge" not in data["filters"]["tiers"]
+    # Site log reduction runs Embedding at the far edge, so the tier filter has it.
+    assert "far-edge" in data["filters"]["tiers"]
     assert {d["id"] for d in data["filters"]["domains"]} == {uc["domain"] for uc in data["use_cases"]}
     assert {s["id"] for s in data["filters"]["stages"]} == {uc["stage"]["id"] for uc in data["use_cases"]}
     assert data["filters"]["waves"] == sorted({uc["wave"] for uc in data["use_cases"]})
@@ -866,7 +865,7 @@ def test_use_cases_carry_wave(data):
         fm = front_matter(REPO_ROOT / "catalog" / uc["domain"] / uc["slug"] / "README.md")
         assert uc["wave"] == fm["wave"] in (1, 2, 3), uc["id"]
     waves = [uc["wave"] for uc in data["use_cases"]]
-    assert {w: waves.count(w) for w in (1, 2, 3)} == {1: 3, 2: 11, 3: 3}
+    assert {w: waves.count(w) for w in (1, 2, 3)} == {1: 4, 2: 11, 3: 3}
     assert data["filters"]["waves"] == [1, 2, 3]
 
 
@@ -1276,9 +1275,9 @@ def test_idea_rule_defined_once():
         assert '"catalog/ideas/"' not in text, path
 
 
-def test_real_catalog_has_17_use_cases_and_12_ideas(data):
-    assert len(data["use_cases"]) == 17
-    assert len(data["ideas"]) == 12
+def test_real_catalog_has_18_use_cases_and_11_ideas(data):
+    assert len(data["use_cases"]) == 18
+    assert len(data["ideas"]) == 11
     assert not {u["id"] for u in data["use_cases"]} & {i["id"] for i in data["ideas"]}
     merged = {i["id"]: i["merged_into"] for i in data["ideas"] if i["merged_into"]}
     assert merged == {
@@ -1315,7 +1314,7 @@ def test_idea_page_leaves_the_gallery(tmp_path):
     fm, slug = _with_idea(tmp_path, {"why": "No public evidence yet.", "promote": ["A labelled set"]})
     built = ex.build_explorer_data(tmp_path)
     assert fm["id"] not in {u["id"] for u in built["use_cases"]}
-    assert len(built["use_cases"]) == 16
+    assert len(built["use_cases"]) == 17
     matches = [i for i in built["ideas"] if i["id"] == fm["id"]]
     assert len(matches) == 1
     idea = matches[0]

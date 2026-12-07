@@ -682,9 +682,9 @@ def test_built_script_handles_tier_safely(explorer_dist):
 
 
 # The use cases that place a role at the far edge, read from catalog front matter.
-# None since alarm triage dropped its cell-site Classification option; site pages
-# that run at the far edge are ideas and stay out of the gallery.
-FAR_EDGE_SLUGS: set[str] = set()
+# Site log reduction runs Embedding on the cell-site server; idea pages that run at
+# the far edge stay out of the gallery.
+FAR_EDGE_SLUGS: set[str] = {"site-log-reduction"}
 
 
 def _far_edge_slugs_from_catalog():
@@ -770,7 +770,7 @@ def _idea_cards(tree):
 @pytest.mark.site_output
 def test_home_tabs_mark_use_cases(explorer_dist):
     data = _data()
-    assert (len(data["use_cases"]), len(data["ideas"])) == (17, 12)
+    assert (len(data["use_cases"]), len(data["ideas"])) == (18, 11)
     tree = _home(explorer_dist)
     _check_tabs(tree, data, "use-cases")
     # The tabs sit inside the gallery band, above its heading.
@@ -783,10 +783,10 @@ def test_home_tabs_mark_use_cases(explorer_dist):
 def test_gallery_holds_no_idea(explorer_dist):
     data = _data()
     idea_slugs = {i["slug"] for i in data["ideas"]}
-    assert idea_slugs and len(idea_slugs) == 12
+    assert idea_slugs and len(idea_slugs) == 11
     tree = _home(explorer_dist)
     cards = _cards(tree)
-    assert len(cards) == len(data["use_cases"]) == 17
+    assert len(cards) == len(data["use_cases"]) == 18
     assert not {c.attrs["data-card"] for c in cards} & idea_slugs
     hrefs = [a.attrs.get("href", "") for c in cards for a in c.find_all(lambda n: n.tag == "a")]
     assert not [h for h in hrefs if any(f"/{s}/" in h for s in idea_slugs)]
@@ -815,7 +815,7 @@ def test_ideas_page(explorer_dist):
     assert text["notes"]["contribute"] in paragraphs
 
     cards = _idea_cards(tree)
-    assert len(cards) == len(data["ideas"]) == 12
+    assert len(cards) == len(data["ideas"]) == 11
     by_slug = {c.attrs["data-idea"]: c for c in cards}
     assert list(by_slug) == [i["slug"] for i in data["ideas"]]
     for idea in data["ideas"]:

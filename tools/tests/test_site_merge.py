@@ -141,6 +141,7 @@ def test_legacy_list_frozen():
 
 MOVED_PATH = REPO_ROOT / "tools/site/moved-urls.txt"
 # Every pair here must stay in moved-urls.txt; later catalog moves extend this set.
+# A pair goes only when its old path becomes a live page again.
 PINNED_MOVES: list[tuple[str, str]] = [
     (
         "recipes/agentic-operations/policy-following-ops-agents/",
@@ -150,8 +151,9 @@ PINNED_MOVES: list[tuple[str, str]] = [
         "use-cases/policy-following-ops-agents/",
         "platform/safety-autonomy-gating/#policies-as-action-classes",
     ),
-    ("recipes/network-operations/site-log-reduction/", "recipes/ideas/site-log-reduction/"),
-    ("use-cases/site-log-reduction/", "recipes/ideas/site-log-reduction/"),
+    # Site log reduction moved back to the front page, so its two old paths are
+    # live pages again; only the idea path redirects now.
+    ("recipes/ideas/site-log-reduction/", "recipes/network-operations/site-log-reduction/"),
     ("recipes/agentic-operations/site-change-risk-gate/", "recipes/ideas/site-change-risk-gate/"),
     ("use-cases/site-change-risk-gate/", "recipes/ideas/site-change-risk-gate/"),
     ("recipes/network-software/oran-ric-xapp-assistant/", "recipes/ideas/oran-ric-xapp-assistant/"),
@@ -329,12 +331,14 @@ def test_move_title_is_escaped(tmp_path):
 
 def test_moved_list_frozen():
     text = MOVED_PATH.read_text(encoding="utf-8")
-    assert "Use cases moved by the catalog focus change. Frozen: never remove a line." in text.splitlines()[0]
+    head = " ".join(line.lstrip("# ") for line in text.splitlines()[:2])
+    assert "Use cases moved by the catalog focus change. Frozen: never remove a line, except" in head
+    assert "when its old path becomes a live page again" in head
     pairs = merge_site.read_moves(MOVED_PATH)
     for want in PINNED_MOVES:
         assert want in pairs, want
-    assert len(PINNED_MOVES) == 26
-    assert len(pairs) >= 26
+    assert len(PINNED_MOVES) == 25
+    assert len(pairs) >= 25
     olds = [old for old, _ in pairs]
     assert len(set(olds)) == len(olds)
 

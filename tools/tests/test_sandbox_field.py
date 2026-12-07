@@ -70,7 +70,7 @@ WHY_RULES = {
     "whole-agent": re.compile(r"within policy|write|action request", re.I),
 }
 # Fit counts on the front page; idea pages are not counted.
-EXPECTED_COUNTS = {"none": 12, "execution": 3, "whole-agent": 2}
+EXPECTED_COUNTS = {"none": 13, "execution": 3, "whole-agent": 2}
 
 
 def _sandbox(path) -> dict:
@@ -182,7 +182,7 @@ def test_fit_counts():
     for p in front_page_pages():
         counts[_sandbox(p).get("fit")] = counts.get(_sandbox(p).get("fit"), 0) + 1
     assert counts == EXPECTED_COUNTS
-    assert sum(counts.values()) == 17
+    assert sum(counts.values()) == 18
 
 
 def test_pb08_anchor_matches_slug():

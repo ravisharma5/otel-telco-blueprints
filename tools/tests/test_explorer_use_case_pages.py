@@ -1128,8 +1128,8 @@ def test_cpu_fit_line(explorer_dist, data, copy):
 
 CPU_SETUP = "far-edge-xeon6-cpu"
 # Gallery use cases that place a role at the far edge, with the slot and weights the
-# CPU state sizes. Empty since alarm triage dropped its cell-site Classification option.
-FAR_EDGE_FITS: dict[str, tuple[str, int]] = {}
+# CPU state sizes, as exported: site log reduction runs the small CPU Embedding build.
+FAR_EDGE_FITS: dict[str, tuple[str, float]] = {"site-log-reduction": ("Embedding", 1.5)}
 FAR_EDGE_SLUGS = set(FAR_EDGE_FITS)
 
 

@@ -28,7 +28,7 @@ VDU_LINK = "../../../architecture/placement.md#servers-shared-with-a-vdu"
 # New pages that place a CPU role at the far edge. A row may land before its
 # page; the page tests skip until it exists.
 SITE_PAGES = [
-    "ideas/site-log-reduction",
+    "network-operations/site-log-reduction",
     "ideas/site-change-risk-gate",
 ]
 
@@ -160,7 +160,7 @@ def test_no_performance_numbers_on_site_pages(label, text):
 
 # ---------- Site log reduction ----------
 
-SLR = "ideas/site-log-reduction"
+SLR = "network-operations/site-log-reduction"
 PB10_ROI = "../../../platform/compliance-operating-model/README.md#staged-rollout-and-roi"
 GATE_LINK = "../../../architecture/decision-gate.md"
 CURRENCY_OR_SAVING = re.compile(r"[$€£¥]\s?\d|\d+(\.\d+)?\s?%|\bsaves? \d")
