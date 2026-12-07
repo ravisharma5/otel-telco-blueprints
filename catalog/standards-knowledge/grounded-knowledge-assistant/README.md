@@ -2,7 +2,7 @@
 id: "UC-KNOW-01"
 type: "use-case"
 title: "Grounded knowledge assistant"
-doc_status: done
+doc_status: draft
 domain: "standards-knowledge"
 flagship: true
 depth: "recipe"

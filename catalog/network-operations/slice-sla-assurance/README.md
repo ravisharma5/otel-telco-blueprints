@@ -2,7 +2,7 @@
 id: "UC-OPS-06"
 type: "use-case"
 title: "Slice SLA assurance"
-doc_status: done
+doc_status: draft
 domain: "network-operations"
 flagship: false
 depth: "recipe"

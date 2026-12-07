@@ -2,7 +2,7 @@
 id: "UC-OPS-05"
 type: "use-case"
 title: "RAN energy saving"
-doc_status: done
+doc_status: draft
 domain: "network-operations"
 flagship: false
 depth: "recipe"

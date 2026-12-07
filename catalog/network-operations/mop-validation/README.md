@@ -2,7 +2,7 @@
 id: "UC-OPS-07"
 type: "use-case"
 title: "MOP validation"
-doc_status: done
+doc_status: draft
 domain: "network-operations"
 flagship: false
 depth: "recipe"

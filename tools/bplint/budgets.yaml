@@ -96,8 +96,10 @@ types:
         tables: 4           # source, output, components, and the Concurrency and approvals table on write-capable pages
         bullets: 10
         lines: 10
-        # Keeps a missing section at warning level while pages are rolled out.
-        # Remove this key when every page carries the section.
+        # Keeps a missing section at warning level on draft and review pages
+        # while pages are rolled out; a done page without it is an SC003 error.
+        # Remove this key when every page carries the section; then
+        # tools/tests/test_contract_guards.py requires ROLLOUT_PENDING to be empty.
         missing: warning
       - title: What you need
         bullets: 12         # models, platform blueprints, integrations, tools/data, adaptation, prerequisites

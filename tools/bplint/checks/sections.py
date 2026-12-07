@@ -1,7 +1,10 @@
 """SC001, SC002, SC003, AG001: section order, declared stubs, and at-a-glance labels.
 
-SC003: a use-case page whose body holds the stub marker cannot have
-`doc_status: done`.
+SC003: a use-case page that is not finished cannot have `doc_status: done`:
+       its body holds the stub marker, or it lacks a section that budgets.yaml
+       keeps at warning level during a roll-out (`missing: warning`, such as
+       Data path and build). The roll-out warning applies to draft and review
+       pages only, so a done page never escapes the section's contract checks.
 
 The first section is the first title in the type's budgets.yaml section list:
 At a glance on platform and reference pages, Problem and value on use-case
@@ -104,17 +107,26 @@ def _stub_findings(doc, ctx, btype, tcfg) -> list[Finding]:
     return out
 
 
-def _stub_status_findings(doc, ctx, btype) -> list[Finding]:
-    """SC003: a page that still holds a stub is not done."""
+def _stub_status_findings(doc, ctx, btype, missing: dict[str, str]) -> list[Finding]:
+    """SC003: a page that still holds a stub, or lacks a roll-out section, is not done."""
     marker = ctx.budgets.get("stub_marker")
     fm = doc.front_matter
-    if btype != "use-case" or not marker or fm.get("doc_status") != "done":
+    if btype != "use-case" or fm.get("doc_status") != "done":
         return []
-    stub = next((s for s in doc.sections if marker in s.body_text), None)
-    if stub is None:
-        return []
-    text = f"section '{stub.title}' holds a stub ('{marker}'), so doc_status cannot be 'done'; fill it or set 'review'"
-    return [Finding(doc.path, stub.line, 1, "error", "SC003", text)]
+    out = []
+    present = {s.title for s in doc.sections if s.level == 2}
+    for title in missing:
+        if title not in present:
+            text = (
+                f"missing section '{title}', so doc_status cannot be 'done'; "
+                "add the section or set 'draft'"
+            )
+            out.append(Finding(doc.path, 1, 1, "error", "SC003", text))
+    stub = next((s for s in doc.sections if marker in s.body_text), None) if marker else None
+    if stub is not None:
+        text = f"section '{stub.title}' holds a stub ('{marker}'), so doc_status cannot be 'done'; fill it or set 'review'"
+        out.append(Finding(doc.path, stub.line, 1, "error", "SC003", text))
+    return out
 
 
 def _glance_findings(doc, tcfg) -> list[Finding]:
@@ -152,6 +164,6 @@ def check(doc, ctx) -> list[Finding]:
     return (
         _order_findings(doc, expected, missing)
         + _stub_findings(doc, ctx, btype, tcfg)
-        + _stub_status_findings(doc, ctx, btype)
+        + _stub_status_findings(doc, ctx, btype, missing)
         + _glance_findings(doc, tcfg)
     )

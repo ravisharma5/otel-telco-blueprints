@@ -2,7 +2,7 @@
 id: "UC-CARE-01"
 type: "use-case"
 title: "CAMARA customer-care diagnostics"
-doc_status: done
+doc_status: draft
 domain: "business-assurance"
 flagship: true
 depth: "recipe"

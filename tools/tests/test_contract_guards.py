@@ -144,6 +144,14 @@ def params(paths: list[Path]):
 ALL_PAGES = architecture_pages() + platform_pages() + catalog_pages()
 DATA_PATH_PAGES = [p for p in use_case_pages() if has_data_path(p)]
 
+
+@params(use_case_pages())
+def test_done_page_has_data_path(path):
+    """The Data path guards run only on pages with the section, so a done page
+    must carry it (bplint SC003 says the same); unfinished pages stay draft."""
+    if (front_matter(path) or {}).get("doc_status") == "done":
+        assert has_data_path(path), f"{_id(path)}: doc_status done without '## {DATA_PATH}'"
+
 # ---------- text units: prose sentences and table rows ----------
 
 ANY_FENCE = re.compile(r"^[ \t]*```[^\n]*\n.*?^[ \t]*```[ \t]*$", re.M | re.S)

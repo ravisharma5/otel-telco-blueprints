@@ -2,7 +2,7 @@
 id: "UC-OPS-01"
 type: "use-case"
 title: "Adaptation ladder on alarm and root-cause triage"
-doc_status: done
+doc_status: draft
 domain: "network-operations"
 flagship: true
 depth: "recipe"

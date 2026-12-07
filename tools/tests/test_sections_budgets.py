@@ -394,6 +394,26 @@ def test_no_stub_done_has_no_sc003(tmp_path):
     assert codes(lint(tmp_path, render(fm, use_case_sections())), "SC003") == []
 
 
+def test_done_page_without_data_path_is_sc003_error(tmp_path):
+    """The roll-out warning covers draft and review pages only, never a done page."""
+    secs = use_case_sections()
+    secs.pop(DATA_PATH)
+    fm = use_case_fm(doc_status="done", clarity_reviewed="2026-11-01")
+    findings = lint(tmp_path, render(fm, secs))
+    sc003 = [(f.severity, f.message) for f in findings if f.code == "SC003"]
+    assert sc003 == [
+        ("error", f"missing section '{DATA_PATH}', so doc_status cannot be 'done'; add the section or set 'draft'")
+    ]
+    assert [f.severity for f in findings if f.code == "SC001"] == ["warning"]
+
+
+@pytest.mark.parametrize("status", ["draft", "review"])
+def test_unfinished_page_without_data_path_has_no_sc003(tmp_path, status):
+    secs = use_case_sections()
+    secs.pop(DATA_PATH)
+    assert codes(lint(tmp_path, render(use_case_fm(doc_status=status), secs)), "SC003") == []
+
+
 def test_stub_done_platform_page_has_no_sc003(tmp_path):
     secs = platform_sections()
     secs["Operating model"] = "_Stub: later._"
