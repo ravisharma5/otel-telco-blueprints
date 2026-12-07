@@ -680,7 +680,11 @@ def test_rt001_no_decision_routing(path):
 
 # ---------- GR001: Automation Orchestrator is conditional ----------
 
-GR_CONDITION = re.compile(r"(?i)\bonce\b|\bafter\b|\btakes over\b|\buntil\b")
+# The condition itself, not sequencing: "once", "after", "until", or "takes over"
+# followed in the same unit by the tested failure branch that ends in STOP.
+GR_CONDITION = re.compile(
+    r"(?i)\b(?:once|after|until|takes over)\b.*?\b(?:tests?|tested|failure (?:branch|path)|ends? in STOP)\b"
+)
 GR_DEFAULT = re.compile(r"(?i)\bdefault\b|\bintended\b")
 
 
@@ -704,8 +708,14 @@ def gr001_problems(units: list[str]) -> list[str]:
         ("Automation Orchestrator by default runs the gate.\n", False),
         ("The gate runs in Automation Orchestrator.\n", False),
         ("Automation Orchestrator is the intended gate once tested.\n", False),
+        ("Automation Orchestrator runs the gate after the Safety check.\n", False),
+        ("Automation Orchestrator calls the Decision model once per request.\n", False),
+        ("Automation Orchestrator takes over until the next release.\n", False),
     ],
-    ids=["row-takes-over", "wrapped-once", "by-default", "no-condition", "intended"],
+    ids=[
+        "row-takes-over", "wrapped-once", "by-default", "no-condition", "intended",
+        "after-sequencing", "once-per-request", "until-no-test",
+    ],
 )
 def test_gr001_cases(text, ok):
     assert (gr001_problems(body_units(text)) == []) is ok
