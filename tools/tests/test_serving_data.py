@@ -1155,3 +1155,56 @@ def test_server_use_cases_from_links(tmp_path):
     assert render_serving.server_use_cases("tmf-assurance", catalog) == ["UC-OPS-99"]
     assert render_serving.server_use_cases("tmf-inventory", catalog) == []
     assert render_serving.server_use_cases("tmf", catalog) == []
+
+
+# ----- pool admission bands -----
+
+ADMISSION_HEADER = ["Traffic", "Priority", "How the pool enforces it"]
+
+
+def test_pools_schema_requires_admission():
+    data = load("pools.yaml")
+    data.pop("admission", None)
+    assert not validator("serving-pools.schema.json").is_valid(data), "admission must be required"
+
+
+def test_pools_schema_needs_three_bands():
+    data = load("pools.yaml")
+    data["admission"] = data.get("admission", [])[:2]
+    assert not validator("serving-pools.schema.json").is_valid(data)
+
+
+def test_pools_schema_rejects_unknown_priority():
+    data = load("pools.yaml")
+    data["admission"][0]["priority"] = "urgent"
+    assert not validator("serving-pools.schema.json").is_valid(data)
+
+
+def test_admission_bands_closed_loop_first_and_highest():
+    bands = load("pools.yaml")["admission"]
+    assert len(bands) >= 3
+    for band in bands:
+        assert set(band) == {"traffic", "priority", "mechanism"}, band
+    assert "closed-loop" in bands[0]["traffic"].lower()
+    assert bands[0]["priority"] == "highest"
+
+
+def test_pool_admission_marker_under_shared_pools():
+    text = reference_design_text(SERVING)
+    h3 = text.index("### Shared model pools\n")
+    pools_end = text.index("<!-- generated:shared-pools end -->")
+    start = text.index("<!-- generated:pool-admission start -->")
+    end = text.index("<!-- generated:pool-admission end -->")
+    nxt = text.find("\n### ", h3 + 1)
+    assert h3 < pools_end < start < end < nxt
+
+
+def test_pool_admission_block_equals_data():
+    text = SERVING.read_text(encoding="utf-8")
+    block = generated(text, "pool-admission")
+    assert block == f"\n{render_serving.admission_table()}\n\n", "run `make render`"
+    rows = raw_rows(block)
+    assert rows[0] == ADMISSION_HEADER
+    bands = load("pools.yaml")["admission"]
+    assert rows[1:] == [[b["traffic"], b["priority"], b["mechanism"]] for b in bands]
+    assert "closed-loop" in rows[1][0].lower()
