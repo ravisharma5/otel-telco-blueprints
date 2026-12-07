@@ -45,7 +45,7 @@ Until you answer it, teams disagree on what the agent may do alone, and nobody c
 | Place every control where its risk enters | Guardrails at the gateway only; a control on each path | Input guardrails, tool-response guardrails, the Safety slot, the Decision gate, and output guardrails, each on its own path | Each path carries its own risk. The gateway screens tool traffic that input guardrails never see ([MCP gateway guardrails](https://docs.redhat.com/en/documentation/red_hat_connectivity_link/1.5/html/secure_your_traffic/mcp-gateway-guardrails)) |
 | Set a stage per use case and action class | One stage for the whole system; one stage per use case and action class | One stage per use case and action class, kept in a stage register | TM Forum applies autonomy levels to selected scenarios, not whole networks ([TM Forum Autonomous Networks whitepaper](https://www.tmforum.org/wp-content/uploads/2019/05/22553-Autonomous-Networks-whitepaper.pdf)) |
 | Promote a stage only on evidence | The platform team decides; the risk owner decides on evidence | The risk owner approves each promotion, with the promotion parameters met and subject-matter expert (SME) review | The Decision model card advises keeping human review for consequential decisions ([Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit)) |
-| Tune the Safety slot before use | Use it as shipped; measure abstention on your own set | Measure correct abstention and answer quality on an operator set before the slot checks answers | The model card says it may over-abstain or under-abstain, so tune and measure before production use ([Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety)) |
+| Tune the Safety slot before use | Use it as shipped; measure abstention on your own set | Measure correct abstention and answer quality on an operator set before the slot fronts answers | The model card says it may over-abstain or under-abstain, so tune and measure before production use ([Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety)) |
 | Treat Decision probabilities as uncalibrated until you calibrate them | Trust them as shipped; calibrate on an operator gate set | Keep REVIEW ceilings until the probabilities are calibrated on an operator gate set | The model card says not to assume the label probabilities are calibrated ([Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit)) |
 
 ## Reference design
@@ -91,13 +91,15 @@ One triage episode passes these controls in order:
 |---|---|---|
 | Input guardrails | Before the agent | Screen user and alarm text for jailbreaks, personal data, and off-topic requests |
 | Tool-response guardrails | In the MCP Gateway | Screen each `tools/call` request and response for injected instructions and leaks, and fail closed |
-| Safety slot | After the LLM drafts, before the answer is shown; and on every action proposal before the gate | Check that the cited evidence supports the claim, and abstain when it doesn't |
+| Safety slot | After the LLM drafts, before the answer is shown; and on every action proposal before the gate | Check that the cited evidence suffices for the claim, and abstain when it doesn't. It never judges whether the answer or action is right |
 | Decision gate | Before any state change, unless the skip table already decides: advisory in the agent, authoritative in action orchestration | Label each action request LOOK, NOTIFY, REVIEW, ACT, or STOP, with label probabilities |
 | Output guardrails | Before the answer reaches the user | Screen the final answer before anyone sees it |
 
 ### Safety evidence check
 
-The Safety slot is an evidence check, not a grader. The caller sends the card's raw prompt on `POST /v1/completions`, with the question the evidence answers and the passages or tool results the LLM cited as `CONTEXT n` lines. Only the abstain signal is read. After trimming whitespace and quotes, the output means:
+The Safety slot is an evidence check, not a grader. It checks whether the passages or tool results the LLM used are enough to support its answer or proposal. It does not check that the answer is correct or that the proposed action is the right one. Five other controls catch a bad action: the policy ceiling in the [stage register](#staged-autonomy), the [Decision call](../../architecture/decision-gate.md) where the skip table lets it run, typed tool arguments checked against the decision gate schema at the [action intake](../action-layer/README.md), the approval node in the action workflow, and a dry-run in the [dry-run sandbox](../integration/README.md#dryrun-sandbox) or check mode before execution.
+
+The caller sends the card's raw prompt on `POST /v1/completions`, with the question the evidence answers and the passages or tool results the LLM cited as `CONTEXT n` lines. Only the abstain signal is read. After trimming whitespace and quotes, the output means:
 
 | Safety output | Meaning |
 |---|---|
@@ -231,6 +233,9 @@ Each key claim links its source, as set out in [the Sources table](../../framewo
 | Under-abstention lets the agent answer from weak evidence | Medium | Gate on the Safety abstain-recall floor, cite passages in every answer, and keep people deciding at the assist and recommend stages |
 | Uncalibrated probabilities let a wrong ACT through | High until you calibrate | Calibrate on an operator gate set, keep REVIEW ceilings until then, and run the canary with no false ACT |
 | A use case gains autonomy without evidence | Medium | Promote only through the stage register, with the promotion parameters met and the risk owner's sign-off |
+| Safety abstain rate on tool JSON evidence is an open offline evaluation point | High until you measure it | On the [offline replay](../evaluation-acceptance/README.md#acceptance-ladder), count how often Safety abstains on tool results that do support the proposal, per use case |
+| Safety false-pass on tool JSON is an open offline evaluation point, including abstains the model paraphrases instead of using one of the four phrases (a paraphrase reads as "evidence suffices") | High until you measure it | On the [offline replay](../evaluation-acceptance/README.md#acceptance-ladder), send tool results that do not support the proposal and count every output that is not an abstain; review paraphrases by hand |
+| 31B tool-calling accuracy on the operator's tool catalog is an open offline evaluation point | High until you measure it | On the [offline replay](../evaluation-acceptance/README.md#acceptance-ladder), run the trajectory suites on stateful mocks and score tool choice and typed arguments |
 | Alarm, ticket, or tool text carries a prompt injection | Medium | Input and tool-response guardrails fail closed, the agent holds no write credentials, and the orchestrator runs the gate again |
 
 ## Used by and next steps
