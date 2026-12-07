@@ -2,15 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://otel-telco-blueprints.invalid/schemas/serving-pools.schema.json",
   "title": "Shared model pools",
-  "description": "One shared pool per tier and placement role. The serving page Shared model pools table is rendered from this file; weights come from slot-variants.yaml.",
+  "description": "One shared pool per tier and placement role, plus the admission bands that keep closed-loop calls ahead of other traffic. The serving page Shared model pools and admission tables are rendered from this file; weights come from slot-variants.yaml.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["pools"],
+  "required": ["pools", "admission"],
   "properties": {
     "pools": {
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/pool" }
+    },
+    "admission": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "$ref": "#/$defs/band" }
     }
   },
   "$defs": {
@@ -32,6 +37,16 @@
           "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*[a-z0-9]$" }
         },
         "note": { "type": "string", "minLength": 1 }
+      }
+    },
+    "band": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["traffic", "priority", "mechanism"],
+      "properties": {
+        "traffic": { "type": "string", "minLength": 1 },
+        "priority": { "type": "string", "enum": ["highest", "normal", "lowest"] },
+        "mechanism": { "type": "string", "minLength": 1 }
       }
     }
   }
