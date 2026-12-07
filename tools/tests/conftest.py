@@ -1,8 +1,16 @@
 """Shared test helpers: run the linter, locate Vale, and list catalog pages.
 
 Pages are read and parsed once per process (once per pytest-xdist worker):
-read_page() and page_parts() cache on (path, mtime, size, inode), so a file a
-test rewrites under tmp_path is read again, never served stale.
+read_page() and page_parts() cache on (path, mtime, ctime, size, inode), so a
+file a test rewrites under tmp_path with a new size or timestamp is read again.
+The limit: on a filesystem with coarse timestamps (one second on HFS+, ext3,
+and some overlay or CI mounts), a same-size rewrite within one tick keeps the
+key, and the old text is served. A test that rewrites a file in place within
+one second must write it under a new name instead.
+
+The default catalog page list (use_case_pages() with no argument) is computed
+once per process and assumes the catalog does not gain or lose pages during a
+session; pass a catalog path to list pages under a tree a test builds.
 """
 
 from __future__ import annotations
@@ -33,7 +41,7 @@ CATALOG = REPO_ROOT / "catalog"
 def _stat_key(path) -> tuple:
     p = pathlib.Path(path).resolve()
     st = p.stat()
-    return (str(p), st.st_mtime_ns, st.st_size, st.st_ino)
+    return (str(p), st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino)
 
 
 @functools.lru_cache(maxsize=None)
@@ -82,6 +90,7 @@ def use_case_pages(catalog: pathlib.Path = CATALOG) -> list[pathlib.Path]:
 
 @functools.lru_cache(maxsize=1)
 def _default_use_case_pages() -> tuple[pathlib.Path, ...]:
+    """Computed once per process: the catalog is assumed fixed during a session."""
     return tuple(_use_case_pages(CATALOG))
 
 
