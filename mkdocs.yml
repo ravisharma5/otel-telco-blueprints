@@ -101,6 +101,7 @@ nav:
           - MOP validation: catalog/network-operations/mop-validation/README.md
           - Transport and IP diagnostics: catalog/network-operations/transport-ip-diagnostics/README.md
           - Cross-domain OSS correlation: catalog/network-operations/cross-domain-oss-correlation/README.md
+          - Site log reduction: catalog/network-operations/site-log-reduction/README.md
       - Agentic operations:
           - Governed closed-loop incident handling: catalog/agentic-operations/closed-loop-incident-handling/README.md
           - Read-only router and 5G core operations: catalog/agentic-operations/router-core-read-only-ops/README.md
@@ -116,7 +117,6 @@ nav:
           - Churn risk explanation: catalog/ideas/churn-risk-explanation/README.md
           - Revenue assurance triage: catalog/ideas/revenue-assurance-triage/README.md
           - Standards and change-request summaries: catalog/ideas/spec-summarisation/README.md
-          - Site log reduction: catalog/ideas/site-log-reduction/README.md
           - KPI root-cause reasoning: catalog/ideas/kpi-rca-reasoning/README.md
           - 5G mobility failure analysis: catalog/ideas/mobility-failure-analysis/README.md
           - Security alert triage: catalog/ideas/security-triage/README.md

@@ -21,7 +21,7 @@ Some problems are numeric or high-volume, so a classic method should come first.
 | Problem | Start with | Where OTel fits | In this catalog |
 |---|---|---|---|
 | Numeric optimisation, such as energy-saving windows or RF parameters | Your SON, planner, or vendor energy feature | Gate each proposal, check it against its simulation, and report | [UC-OPS-05](network-operations/ran-energy-saving/README.md) works this way: your planner proposes the windows |
-| Log volume reduction | Template mining, for example [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf), and log-pipeline rules | Summarise reduced logs centrally if you need a readable digest | [UC-OPS-10](ideas/site-log-reduction/README.md) moved to the ideas area for this reason |
+| Log volume reduction | Template mining, for example [Drain](https://jiemingzhu.github.io/pub/pjhe_icws2017.pdf), and log-pipeline rules | Summarise reduced logs centrally if you need a readable digest | [UC-OPS-10](network-operations/site-log-reduction/README.md) keeps its Embedding slot only if it beats Drain on your own site logs |
 | Threshold and anomaly detection on KPIs | Thresholds and classic anomaly detection | Explain and triage a degradation your monitoring already found | [UC-OPS-04](network-operations/ran-rf-health-checks/README.md) |
 | Time-series forecasting | Your forecasting tool, called as a read tool | Read forecasts; never compute them | [UC-OPS-06](network-operations/slice-sla-assurance/README.md) |
 
@@ -41,6 +41,7 @@ Start with read-only recipes, then add live tools, and let an agent act only onc
 
 - [UC-KNOW-01 Grounded knowledge assistant](standards-knowledge/grounded-knowledge-assistant/README.md)
 - [UC-KNOW-03 OSS and BSS architecture guidance](standards-knowledge/oss-bss-architecture-guidance/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### Wave 2: Advisory with live tools
@@ -87,6 +88,7 @@ Start with read-only recipes, then add live tools, and let an agent act only onc
 | [UC-OPS-07](network-operations/mop-validation/README.md) | MOP validation | Full recipe | Network automation review |
 | [UC-OPS-08](network-operations/transport-ip-diagnostics/README.md) | Transport and IP diagnostics | Catalog entry |  |
 | [UC-OPS-09](network-operations/cross-domain-oss-correlation/README.md) | Cross-domain OSS correlation | Catalog entry |  |
+| [UC-OPS-10](network-operations/site-log-reduction/README.md) | Site log reduction | Catalog entry |  |
 
 ## Agentic operations
 
@@ -137,6 +139,7 @@ These recipes use [the Intake and model selection page](../platform/intake-model
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-02 Evaluation and acceptance
@@ -159,6 +162,7 @@ These recipes use [the Evaluation and acceptance page](../platform/evaluation-ac
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-03 Adaptation
@@ -181,6 +185,7 @@ These recipes use [the Adaptation page](../platform/adaptation/README.md):
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-04 Serving, routing, and placement
@@ -203,6 +208,7 @@ These recipes use [the Serving, routing, and placement page](../platform/serving
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-05 Integration
@@ -225,6 +231,7 @@ These recipes use [the Integration page](../platform/integration/README.md):
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-06 Safety and autonomy gating
@@ -286,6 +293,7 @@ These recipes use [the Security, identity, and sandbox page](../platform/securit
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-09 Quality operations and observability
@@ -308,6 +316,7 @@ These recipes use [the Quality operations and observability page](../platform/qu
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-10 Compliance, sovereignty, and operating model
@@ -330,6 +339,7 @@ These recipes use [the Compliance, sovereignty, and operating model page](../pla
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 ### PB-11 Bring your own data and policies
@@ -352,6 +362,7 @@ These recipes use [the Bring your own data and policies page](../platform/bring-
 - [UC-OPS-07 MOP validation](network-operations/mop-validation/README.md)
 - [UC-OPS-08 Transport and IP diagnostics](network-operations/transport-ip-diagnostics/README.md)
 - [UC-OPS-09 Cross-domain OSS correlation](network-operations/cross-domain-oss-correlation/README.md)
+- [UC-OPS-10 Site log reduction](network-operations/site-log-reduction/README.md)
 - [UC-SEC-03 Software onboarding and CVE review](security/software-onboarding-cve-review/README.md)
 
 <!-- generated:catalog-by-platform end -->

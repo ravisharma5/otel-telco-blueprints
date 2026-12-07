@@ -117,6 +117,7 @@ A full recipe adds a worked example and deploy steps. A catalog entry fits on on
 | [UC-OPS-07](../catalog/network-operations/mop-validation/README.md) | MOP validation | Full recipe | Reviews each change's MOP against inventory, documents, and a dry run, then recommends approval or rejection to the change approver. |
 | [UC-OPS-08](../catalog/network-operations/transport-ip-diagnostics/README.md) | Transport and IP diagnostics | Catalog entry | Runs read-only probes on transport and IP paths, explains the fault with cited RFCs and vendor documents, and proposes a fix for approval. |
 | [UC-OPS-09](../catalog/network-operations/cross-domain-oss-correlation/README.md) | Cross-domain OSS correlation | Catalog entry | Links alarms from RAN, transport, and core into one incident through topology and inventory, and proposes the grouping for approval. |
+| [UC-OPS-10](../catalog/network-operations/site-log-reduction/README.md) | Site log reduction | Catalog entry | Groups repeated log lines at the cell site and forwards counts, samples, and new-pattern flags, so new patterns surface early. |
 
 ### Agentic operations
 
@@ -143,7 +144,7 @@ A full recipe adds a worked example and deploy steps. A catalog entry fits on on
 
 <!-- generated:ideas start -->
 
-12 more use cases are open for contribution as [exploration ideas](../catalog/ideas/index.md).
+11 more use cases are open for contribution as [exploration ideas](../catalog/ideas/index.md).
 
 <!-- generated:ideas end -->
 
@@ -194,6 +195,7 @@ Counted from each page's Sources table on 2026-12-06. Each number is how many So
 | [UC-OPS-07](../catalog/network-operations/mop-validation/README.md) MOP validation | Full recipe | 4 | 1 | 0 | 0 | 6 | MOP defect recall floor; LLM groundedness floor; Non-inferiority margin; Safety abstain-recall floor; Embedding and Reranker recall-at-k floor; Decision false-ACT budget; Ceiling for notify requests; Ceiling for high-risk writes; Required approver role per action class | No model change: retrieval and skills. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
 | [UC-OPS-08](../catalog/network-operations/transport-ip-diagnostics/README.md) Transport and IP diagnostics | Catalog entry | 5 | 0 | 0 | 0 | 3 | Embedding and Reranker recall-at-k floor; LLM groundedness floor; Safety abstain-recall floor; Decision false-ACT budget; Ceiling for notify requests; Ceiling for low-risk writes | No model change: retrieval and skills. You bring: A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
 | [UC-OPS-09](../catalog/network-operations/cross-domain-oss-correlation/README.md) Cross-domain OSS correlation | Catalog entry | 5 | 0 | 1 | 0 | 17 | Classification per-class recall floor; Classification other-or-abstain recall floor; Embedding and Reranker recall-at-k floor; Safety abstain-recall floor; Decision false-ACT budget; Ceiling for notify requests; Ceiling for low-risk writes | Retrain the Classification head. You bring: Your fault or alert taxonomy, A golden set your experts label, Gate labels from your approvers, A contract for each tool, Your domain corpus |
+| [UC-OPS-10](../catalog/network-operations/site-log-reduction/README.md) Site log reduction | Catalog entry | 4 | 1 | 5 | 0 | 7 | New-pattern similarity threshold | No model change: thresholds and rules only. You bring: A golden set your experts label, Your domain corpus |
 | [UC-SEC-03](../catalog/security/software-onboarding-cve-review/README.md) Software onboarding and CVE review | Catalog entry | 5 | 0 | 2 | 0 | 3 | Safety abstain-recall floor; LLM groundedness floor; Open-finding severity that blocks a recommendation | No model change: retrieval and skills. You bring: A golden set your experts label, A contract for each tool, Your domain corpus |
 
 <!-- generated:evidence-summary end -->

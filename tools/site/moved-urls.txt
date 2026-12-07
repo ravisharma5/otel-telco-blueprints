@@ -1,11 +1,11 @@
-# Use cases moved by the catalog focus change. Frozen: never remove a line.
+# Use cases moved by the catalog focus change. Frozen: never remove a line, except
+# when its old path becomes a live page again (a redirect there would overwrite it).
 # One pair per line: old path, then new path, both relative to the site root with a
 # trailing slash. Only the new path may end in one #fragment.
 # tools/site/merge_site.py writes a redirect page at each old path.
 recipes/agentic-operations/policy-following-ops-agents/ platform/safety-autonomy-gating/#policies-as-action-classes
 use-cases/policy-following-ops-agents/ platform/safety-autonomy-gating/#policies-as-action-classes
-recipes/network-operations/site-log-reduction/ recipes/ideas/site-log-reduction/
-use-cases/site-log-reduction/ recipes/ideas/site-log-reduction/
+recipes/ideas/site-log-reduction/ recipes/network-operations/site-log-reduction/
 recipes/agentic-operations/site-change-risk-gate/ recipes/ideas/site-change-risk-gate/
 use-cases/site-change-risk-gate/ recipes/ideas/site-change-risk-gate/
 recipes/network-software/oran-ric-xapp-assistant/ recipes/ideas/oran-ric-xapp-assistant/
