@@ -116,7 +116,7 @@ NOTIFY works two ways. From the assist stage up, an agent may hold direct notify
 Eight shared read-only and intake servers cover the tools most use cases need, and each holds the contract fields shown below.
 A use case links each server it uses by id in its Components table, for example `integration/README.md#device-ro`, and lists only its unique tools as Build rows.
 The root-cause classifier stays an OTel slot served as a tool, as in [Tools for alarm triage](#tools-for-alarm-triage), not a server.
-`aap-action-intake` is the only path to a write. It holds the per-target lock and runs the Safety evidence check on each proposal. For that check it reads each cited tool result by tool call id from the evidence store that the MCP gateway writes, then checks the hash. Its Evidence source and Evidence check rows hold the detail.
+`aap-action-intake` is the only path to a write. It validates each proposal, holds the per-target lock, and hands the proposal to the gate job, the Ansible job template that is the gate of record. The gate job runs the Safety evidence check on stored evidence: it reads each cited tool result by tool call id from the evidence store that the MCP gateway writes, then checks the hash. The intake's Evidence source and Evidence check rows hold the detail.
 
 <!-- generated:mcp-servers start -->
 
@@ -127,7 +127,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Fronts | TMF642 Alarm Management; TMF621 Trouble Ticket; TMF628 Performance Management (plus the TMF657 service quality module where a page uses it) |
 | Tools (class) | `list_alarms` (read); `get_alarm` (read); `search_tickets` (read); `get_ticket` (read); `read_kpis` (read) |
 | Response allow-list | Alarm: `id`, `state`, `perceivedSeverity`, `alarmType`, `probableCause`, `isRootCause`, `serviceAffecting`, `plannedOutageIndicator`, `alarmedObject.id`, correlated alarm ids, `alarmRaisedTime`, threshold crossing, `specificProblemCode`. Ticket: `id`, `status`, `severity`, related entity id and type. Acknowledge, comment, and ticket create go through notify tools or the action request, never this server |
-| Masking | Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and `alarmDetails` free text left after typing dropped; ticket party data dropped |
+| Masking | Descriptions hashed; `affectedService` returned as hashed service ids only; `place` reduced to a site id from inventory, or dropped; `ackUserId`, `clearUserId`, `comment`, and `alarmDetails` free text left after typing dropped; ticket party data dropped |
 | Typed fields | `alarmType` and `perceivedSeverity` from the TMF642 enums (both security violation values map to one); `probableCause` from an operator allow-list seeded from 3GPP TS 32.111-2 Annex B; `specificProblemCode` from an operator code table; `alarmDetails` parsed by a per-vendor pattern into `counterDeltas` or `threshold`; indicator and counter names from an allow-list; numbers as numbers; any other value is `other` |
 | Caps | Rows and tokens per result capped; a capped result says it was cut |
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
@@ -231,15 +231,15 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 |---|---|
 | Fronts | `submit_action_request` in the decision gate schema; MCP Server for AAP in read-only mode, for job status |
 | Tools (class) | `submit_action_request` (action request); `get_job_status` (read) |
-| Response allow-list | Validates each request against the decision gate schema and runs the authoritative Safety evidence check on proposals, independent of the agent; returns request id, gate label, status, and reason, never job output |
+| Response allow-list | Validates each request against the decision gate schema, takes the lock, and hands an accepted proposal to the gate job (the Ansible job template, the gate of record), which runs the authoritative Safety evidence check on stored evidence, independent of the agent; returns request id, gate label, status, and reason, never job output |
 | Masking | Job output and credentials never returned |
 | Typed fields | Request fields from the decision gate schema; the class from the capability register, never from the agent; job status from a fixed set; any other value is `other` |
 | Caps | One open request per target (a per-target lock); a duplicate on the same capability and target joins the open request; a second request on a locked target is STOP |
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
 | Runs on | Core site, beside the action orchestration, behind the MCP Gateway |
-| On a bad record | Reject a request that fails schema validation, with the reason; STOP when the lock, the evidence store, or the Safety check is unavailable |
+| On a bad record | Reject a request that fails schema validation, with the reason; STOP when the lock is unavailable, or when the gate job cannot reach the evidence store or the Safety check |
 | Evidence source | Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it |
-| Evidence check | Resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify |
+| Evidence check | The gate job, not the intake, resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify |
 | Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md) |
 
 <!-- generated:mcp-servers end -->

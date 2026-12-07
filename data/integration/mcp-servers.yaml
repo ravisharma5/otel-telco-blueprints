@@ -20,7 +20,7 @@ servers:
       - {name: get_ticket, class: read}
       - {name: read_kpis, class: read}
     allow_list: "Alarm: `id`, `state`, `perceivedSeverity`, `alarmType`, `probableCause`, `isRootCause`, `serviceAffecting`, `plannedOutageIndicator`, `alarmedObject.id`, correlated alarm ids, `alarmRaisedTime`, threshold crossing, `specificProblemCode`. Ticket: `id`, `status`, `severity`, related entity id and type. Acknowledge, comment, and ticket create go through notify tools or the action request, never this server"
-    masking: "Descriptions hashed; `ackUserId`, `clearUserId`, `comment`, and `alarmDetails` free text left after typing dropped; ticket party data dropped"
+    masking: "Descriptions hashed; `affectedService` returned as hashed service ids only; `place` reduced to a site id from inventory, or dropped; `ackUserId`, `clearUserId`, `comment`, and `alarmDetails` free text left after typing dropped; ticket party data dropped"
     typed_fields: "`alarmType` and `perceivedSeverity` from the TMF642 enums (both security violation values map to one); `probableCause` from an operator allow-list seeded from 3GPP TS 32.111-2 Annex B; `specificProblemCode` from an operator code table; `alarmDetails` parsed by a per-vendor pattern into `counterDeltas` or `threshold`; indicator and counter names from an allow-list; numbers as numbers; any other value is `other`"
     caps: "Rows and tokens per result capped; a capped result says it was cut"
     auth: "One `tool:<name>` role per tool; token exchange to this server's audience"
@@ -140,12 +140,12 @@ servers:
     tools:
       - {name: submit_action_request, class: action request}
       - {name: get_job_status, class: read}
-    allow_list: "Validates each request against the decision gate schema and runs the authoritative Safety evidence check on proposals, independent of the agent; returns request id, gate label, status, and reason, never job output"
+    allow_list: "Validates each request against the decision gate schema, takes the lock, and hands an accepted proposal to the gate job (the Ansible job template, the gate of record), which runs the authoritative Safety evidence check on stored evidence, independent of the agent; returns request id, gate label, status, and reason, never job output"
     masking: "Job output and credentials never returned"
     typed_fields: "Request fields from the decision gate schema; the class from the capability register, never from the agent; job status from a fixed set; any other value is `other`"
     caps: "One open request per target (a per-target lock); a duplicate on the same capability and target joins the open request; a second request on a locked target is STOP"
     auth: "One `tool:<name>` role per tool; token exchange to this server's audience"
     runs_on: "Core site, beside the action orchestration, behind the MCP Gateway"
-    fail_behaviour: "Reject a request that fails schema validation, with the reason; STOP when the lock, the evidence store, or the Safety check is unavailable"
+    fail_behaviour: "Reject a request that fails schema validation, with the reason; STOP when the lock is unavailable, or when the gate job cannot reach the evidence store or the Safety check"
     evidence_source: "Evidence store keyed by tool call id (for example the agent trace store); the MCP gateway writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it"
-    evidence_check: "Resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify"
+    evidence_check: "The gate job, not the intake, resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify"
