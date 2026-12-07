@@ -358,7 +358,8 @@ def test_sf001_safety_evidence_check(path):
 
 SAFETY_NODE = re.compile(r"(?i)\bsafety\b")
 TARGET_NODE = re.compile(r"(?i)\bLLM\b|\bagent\b|routing")
-STOP_NODE = re.compile(r"(?i)gate|\bSTOP\b|approv|\bjob\b")
+# Whole words only, so "investigate", "delegate", and "aggregate" are not gates.
+STOP_NODE = re.compile(r"(?i)\bgat(?:e|es|ed)\b|\bSTOP\b|\bapprov\w*|\bjobs?\b")
 NODE_DEF_QUOTED = re.compile(
     r"\b([A-Za-z_]\w*)\s*(?:\[\[|\[\(|\(\(|\{\{|\[|\{|\(|>)\s*\"([^\"]*)\"\s*(?:\]\]|\)\]|\)\)|\}\}|\]|\}|\))"
 )
@@ -370,6 +371,8 @@ EDGE_LABEL = re.compile(
 PIPE_LABEL = re.compile(r"\|[^|]*\|")
 ARROW = re.compile(r"\s*(<?(?:-\.+-|-{2,}|={2,})>?)\s*")
 SKIP_LINE = re.compile(r"^(?:flowchart|graph|subgraph|end\b|classDef|class\s|style\s|linkStyle|click\s|direction\s|%%)")
+# subgraph ID["title"], subgraph ID[title], or subgraph ID: an edge may target the ID.
+SUBGRAPH = re.compile(r"^subgraph\s+([A-Za-z_]\w*)\s*(?:\[\s*\"?([^\"\]]*)\"?\s*\])?")
 
 
 def mermaid_graph(text: str) -> tuple[dict[str, str], dict[str, set[str]]]:
@@ -383,6 +386,8 @@ def mermaid_graph(text: str) -> tuple[dict[str, str], dict[str, set[str]]]:
 
     for raw in text.splitlines():
         line = raw.strip()
+        if sub := SUBGRAPH.match(line):
+            labels.setdefault(sub.group(1), (sub.group(2) or sub.group(1)).strip())
         if not line or line.startswith("```") or SKIP_LINE.match(line):
             continue
         line = NODE_DEF_QUOTED.sub(define, line)
@@ -406,7 +411,8 @@ def mermaid_graph(text: str) -> tuple[dict[str, str], dict[str, set[str]]]:
 
 def safety_reaches(labels: dict[str, str], edges: dict[str, set[str]]) -> str | None:
     """"<safety> -> <target>" when a Safety node reaches an LLM, agent, or routing
-    node without passing a gate, STOP, approval, or job node; else None."""
+    node without passing a gate, STOP, approval, or job node; else None. A label
+    that names both a target and a stop word counts as a target."""
     for start, label in labels.items():
         if not SAFETY_NODE.search(label) or STOP_NODE.search(label):
             continue
@@ -417,10 +423,10 @@ def safety_reaches(labels: dict[str, str], edges: dict[str, set[str]]) -> str | 
                     continue
                 seen.add(nxt)
                 lab = labels.get(nxt, nxt)
-                if STOP_NODE.search(lab):
-                    continue
                 if TARGET_NODE.search(lab):
                     return f"{label} -> {lab}"
+                if STOP_NODE.search(lab):
+                    continue
                 queue.append(nxt)
     return None
 
@@ -440,8 +446,17 @@ def sf002_problem(fence: str) -> str | None:
         ('S["Safety check"] -. "yes" .-> J["Notification job"] --> A["Agent"]', True),
         ('S["Safety check"]\n  S -- "yes" --> X["Answer"]\n  X --> AG["Agent runtime"]', False),
         ('S["Safety check"] & T["Tools"] --> L["LLM drafts"]', False),
+        ('S["Safety check"] -- yes --> I["Investigate with the LLM agent"]', False),
+        ('S["Safety check"] -- yes --> I["Delegate to the agent"]', False),
+        ('S["Safety check"] -- yes --> I["Aggregate and route to LLM"]', False),
+        ('S["Safety check"] -- yes --> I["LLM drafts the job summary"]', False),
+        ('subgraph AG["LLM agent"]\n  X["Tools"]\n  end\n  S["Safety check"] --> AG', False),
+        ('subgraph GJ["Gate job"]\n  X["Playbook"]\n  end\n  S["Safety check"] --> GJ --> A["Agent"]', True),
     ],
-    ids=["direct-yes", "indirect-routing", "gate-stop", "word-anywhere", "abstain", "job-stop", "multi-line", "group"],
+    ids=[
+        "direct-yes", "indirect-routing", "gate-stop", "word-anywhere", "abstain", "job-stop", "multi-line", "group",
+        "investigate", "delegate", "aggregate", "target-and-stop", "subgraph-target", "subgraph-stop",
+    ],
 )
 def test_sf002_cases(fence, ok):
     assert (sf002_problem("flowchart TD\n  " + fence) is None) is ok
