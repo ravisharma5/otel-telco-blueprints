@@ -320,6 +320,15 @@ def pools_table(data_dir: Path = DATA_DIR, catalog: Path | None = None) -> str:
     return _table(POOL_COLUMNS, rows)
 
 
+ADMISSION_COLUMNS = ("Traffic", "Priority", "How the pool enforces it")
+
+
+def admission_table(data_dir: Path = DATA_DIR) -> str:
+    """The pool admission table: one row per band in pools.yaml order, closed-loop first."""
+    bands = _load(data_dir, "pools.yaml")["admission"]
+    return _table(ADMISSION_COLUMNS, [[b["traffic"], b["priority"], b["mechanism"]] for b in bands])
+
+
 def server_use_cases(server_id: str, catalog: Path | None = None) -> list[str]:
     """Ids of front-page use cases that link integration/README.md#<server_id>."""
     pat = re.compile(rf"integration/README\.md#{re.escape(server_id)}(?![\w-])")
@@ -381,6 +390,7 @@ def blocks(data_dir: Path = DATA_DIR, page_text: str = "") -> dict[str, str]:
         "advanced-options": f"\n{options_table(page_text, data_dir)}\n\n",
         "option-fit": f"\n{option_fit_table(data_dir)}\n\n",
         "shared-pools": f"\n{pools_table(data_dir)}\n\n",
+        "pool-admission": f"\n{admission_table(data_dir)}\n\n",
     }
 
 
