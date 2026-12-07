@@ -133,7 +133,7 @@ EXPECTED_USE_CASE_PAGES: dict[str, str] = {
 ENTRY_SPECS: dict[str, dict] = {
     "ideas/spec-summarisation": {
         "id": "UC-KNOW-02",
-        "slots": {"embedding", "reranker", "safety", "decision", "llm"},
+        "slots": {"embedding", "reranker", "safety", "llm"},
         "ceiling": "inform",
         "tmf": None,
         "agent_school": [103, 402],
@@ -292,7 +292,6 @@ ENTRY_SPECS: dict[str, dict] = {
 # role as owner, and never give it a default value on the page.
 USE_CASE_LOCAL_PARAMS: dict[str, dict[str, str]] = {
     "business-assurance/camara-care-diagnostics": {"Decision routing threshold": "Model owner"},
-    "ideas/spec-summarisation": {"Decision routing threshold": "Model owner"},
     "network-operations/ran-energy-saving": {
         "Service KPI guard band": "Risk owner",
         "Minimum simulated energy saving": "Business owner",
