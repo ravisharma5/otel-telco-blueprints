@@ -68,7 +68,7 @@ def _keys(node):
 
 def test_fixture_counts():
     assert len(VALID) == 5
-    assert len(INVALID) == 16
+    assert len(INVALID) == 17
 
 
 def test_schema_is_valid_draft_2020_12(schema):
@@ -98,6 +98,7 @@ EXPECTED_FAILURE = {
     "impossible-timestamp.json": (("decided_at",), "pattern", None),
     "missing-decision-call.json": ((), "required", None),
     "missing-probability.json": (("label_probabilities",), "required", None),
+    "ran-with-skip-rule.json": ((), "not", "decision_call"),
     "ran-without-model-label.json": ((), "required", "decision_call"),
     "request-without-evidence.json": (("evidence_bundle", "observed"), "minItems", None),
     "tool-result-bad-hash.json": (("evidence_bundle", "tool_results", 0, "sha256"), "pattern", None),
@@ -307,6 +308,12 @@ def test_skipped_decision_rejects_each_model_field(gate_validator, field):
 def test_ran_decision_requires_each_model_field(gate_validator, field):
     review = _load(GATE_FIXTURES / "valid" / "gate-decision-review.json")
     assert not gate_validator.is_valid({k: v for k, v in review.items() if k != field}), field
+
+
+def test_ran_decision_rejects_skip_rule(gate_validator):
+    """A decision names either the rule or the model output, never both."""
+    review = _load(GATE_FIXTURES / "valid" / "gate-decision-review.json")
+    assert not gate_validator.is_valid({**review, "skip_rule": "write_high capped at REVIEW"})
 
 
 def test_skipped_decision_keeps_the_ceiling_rules(gate_validator):

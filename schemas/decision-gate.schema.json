@@ -219,7 +219,10 @@
         },
         {
           "if": { "properties": { "decision_call": { "const": "ran" } }, "required": ["decision_call"] },
-          "then": { "required": ["model_label", "label_probabilities", "model_revision"] }
+          "then": {
+            "required": ["model_label", "label_probabilities", "model_revision"],
+            "not": { "required": ["skip_rule"] }
+          }
         },
         {
           "if": { "properties": { "decision_call": { "const": "skipped" } }, "required": ["decision_call"] },
