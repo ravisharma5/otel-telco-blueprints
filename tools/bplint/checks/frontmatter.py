@@ -305,6 +305,36 @@ def _sandbox_messages(fm) -> list[str]:
 
 
 SANDBOX_H3 = re.compile(r"^### Sandbox[ \t]*$", re.M)
+# A JSON request that hands a model tools: an LLM with tools decides its next step.
+_TOOLS_KEY = re.compile(r'\\?"(?:tools|tool_choice|functions)\\?"\s*:')
+_JSON_FENCE_BODY = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*json\b[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.M | re.S)
+_NO_LOOP_WHY = re.compile(r"(?i)\bno agent loop\b")
+
+
+def _declared_no_loop_messages(doc, fm) -> list[str]:
+    """SB001 cross-check of an explicit `sandbox.agent_loop: false` on a page with
+    the LLM slot, which switches off the whole-agent rule. Such a page says why in
+    sandbox.why, and no JSON example on the page hands a model tools. Tool contracts
+    and skills stay allowed: a fixed workflow may call tools itself while the LLM
+    only writes text from the results it is given."""
+    sb = fm.get("sandbox")
+    if not isinstance(sb, dict) or sb.get("agent_loop") is not False:
+        return []
+    if "llm" not in (fm.get("otel_slots") or []):
+        return []
+    out = []
+    if not _NO_LOOP_WHY.search(str(sb.get("why") or "")):
+        out.append(
+            "agent_loop false on a page with the LLM slot switches off the whole-agent rule, "
+            "so sandbox.why must say 'No agent loop' and why"
+        )
+    text = "\n".join(sec.body_text for sec in doc.sections)
+    if any(_TOOLS_KEY.search(m.group(2)) for m in _JSON_FENCE_BODY.finditer(text)):
+        out.append(
+            "agent_loop false, but a JSON example on the page hands a model tools; an LLM that "
+            "calls tools is an agent loop, so remove agent_loop or the tools"
+        )
+    return out
 
 
 def _sandbox_page_findings(doc, fm) -> list[Finding]:
@@ -329,7 +359,7 @@ def _sandbox_findings(doc, fm) -> list[Finding]:
     line = _key_line(doc, "sandbox")
     return [
         Finding(doc.path, line, 1, "error", "SB001", f"$.sandbox: {text}")
-        for text in _sandbox_messages(fm)
+        for text in _sandbox_messages(fm) + _declared_no_loop_messages(doc, fm)
     ] + _sandbox_page_findings(doc, fm)
 
 

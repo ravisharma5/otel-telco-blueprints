@@ -95,7 +95,7 @@
       "properties": {
         "fit": { "enum": ["none", "execution", "whole-agent"] },
         "agent_loop": {
-          "description": "Whether an agent loop exists: an LLM that calls tools and decides its next step. Defaults to whether llm is in otel_slots. Set false when the LLM only writes text in a fixed workflow. A loop alone never needs a sandbox; fit records whether the agent runs code or needs whole-agent isolation.",
+          "description": "Whether an agent loop exists: an LLM that calls tools and decides its next step. Defaults to whether llm is in otel_slots. Set false when the LLM only writes text in a fixed workflow; on a page with the llm slot, sandbox.why then says 'No agent loop', and no JSON example on the page hands a model tools (bplint SB001). A loop alone never needs a sandbox; fit records whether the agent runs code or needs whole-agent isolation.",
           "type": "boolean"
         },
         "why": {

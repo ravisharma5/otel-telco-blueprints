@@ -680,10 +680,45 @@ def test_no_llm_means_no_agent_loop(tmp_path):
 def test_agent_loop_false_overrides_llm(tmp_path):
     from tools.bplint.checks.frontmatter import _sandbox_messages, agent_loop
 
-    fm = use_case_fm(autonomy_ceiling="act-within-policy", sandbox=_sb_loop("none", False))
+    fm = use_case_fm(
+        autonomy_ceiling="act-within-policy",
+        sandbox={"fit": "none", "why": "No agent loop; the LLM writes a fixed report", "agent_loop": False},
+    )
     assert agent_loop(fm) is False and "llm" in fm["otel_slots"]
     assert _sandbox_messages(fm) == []
     assert lint(tmp_path, render(fm, sandbox_sections("none", "act-within-policy"))) == []
+
+
+def _no_loop_fm(why="No agent loop; the LLM writes a fixed report"):
+    return use_case_fm(
+        autonomy_ceiling="act-within-policy", sandbox={"fit": "none", "why": why, "agent_loop": False}
+    )
+
+
+def test_agent_loop_false_needs_a_no_loop_why(tmp_path):
+    msg = sb001(tmp_path, _no_loop_fm(why="Reads fictional widget records through the gateways"))
+    assert "sandbox.why must say 'No agent loop'" in msg
+
+
+def test_agent_loop_false_rejects_a_request_with_tools(tmp_path):
+    fm = _no_loop_fm()
+    secs = sandbox_sections("none", "act-within-policy")
+    secs["How it works"] += (
+        '\n\n```json\n{"model": "otel-llm", "messages": [], "tools": [{"type": "function"}]}\n```'
+    )
+    findings = lint(tmp_path, render(fm, secs))
+    assert [f.code for f in findings] == ["SB001"], [f"{f.code} {f.message}" for f in findings]
+    assert "hands a model tools" in findings[0].message
+
+
+def test_agent_loop_false_allows_tool_contracts_for_the_workflow(tmp_path):
+    """A fixed workflow may call tools itself; only an LLM given tools is a loop."""
+    from tools.bplint.checks.frontmatter import _declared_no_loop_messages
+
+    fm = _no_loop_fm()
+    fm["adaptation"] = dict(fm["adaptation"], expertise=[*fm["adaptation"]["expertise"], "tool-contracts"])
+    doc = make_doc(tmp_path, render(fm, sandbox_sections("none", "act-within-policy")))
+    assert _declared_no_loop_messages(doc, fm) == []
 
 
 def test_agent_loop_true_without_llm_is_a_loop():
