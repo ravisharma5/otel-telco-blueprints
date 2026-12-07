@@ -134,7 +134,8 @@ def catalog_pages() -> list[Path]:
 
 
 def has_data_path(path: Path) -> bool:
-    return f"\n## {DATA_PATH}\n" in body(path)
+    """Matches the heading as bplint does, so trailing spaces or CRLF never drop a page."""
+    return re.search(rf"^## {re.escape(DATA_PATH)}[ \t]*\r?$", body(path), re.M) is not None
 
 
 def slots_of(path: Path) -> set[str]:

@@ -29,8 +29,9 @@ package = false
 testpaths = ["tools/tests"]
 pythonpath = ["."]
 addopts = "-ra -m \"not site_output\""
-# An empty parametrization (ENTRY_PAGES before the first entry lands) skips.
-empty_parameter_set_mark = "skip"
+# An empty parametrization fails at collection, so a page filter that regresses
+# to an empty list cannot make a guard vanish.
+empty_parameter_set_mark = "fail_at_collect"
 markers = [
     "site_output: reads built output (run make site or make explorer first)",
     "pdf: builds the proposal PDF (runs only with REQUIRE_PDF=1, then fails without Pango)",
