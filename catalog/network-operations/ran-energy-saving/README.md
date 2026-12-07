@@ -241,6 +241,7 @@ Apply these settings in order. Every action class starts at the shadow stage, an
 | ACT labels on windows whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 | The act stage runs alone only when the calibrated ACT probability clears its floor | Minimum ACT probability for the act stage |
 | Human overrides stay below the ceiling during the canary | Override rate ceiling |
+| Raise the ceiling to ACT only after offline replay meets the false-ACT budget | [False-ACT method](../../../platform/evaluation-acceptance/README.md#false-act-method) |
 
 - Agent-school: 302 builds the energy optimizer, with simulate-before-act and a threshold gate in code, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) for labels and policy ceilings
