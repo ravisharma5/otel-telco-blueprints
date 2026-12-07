@@ -24,8 +24,10 @@ pages. The contracts:
   action, quality, and compliance pages.
 
 Catalog pages that still fail sit in ROLLOUT_PENDING, which the Data path
-roll-out empties page by page. A pending page is skipped. Every other page must
-pass. Every guard is parametrized with the repo-relative path as its id,
+roll-out empties page by page. A pending page is skipped, but every entry must
+still fail its guard (a stale entry is an error), and once budgets.yaml drops
+the warning switch for a missing Data path section the dict must be empty.
+Every other page must pass. Every guard is parametrized with the repo-relative path as its id,
 so `-k <slug>` selects one page.
 """
 
@@ -70,8 +72,10 @@ GUARD_CODES = {
 
 
 # Guard code -> catalog pages that the Data path roll-out fixes (pages without a
-# Data path yet). Each roll-out change removes its page from every set it fixes,
-# and the final roll-out change asserts that this dict is empty.
+# Data path yet). Each roll-out change removes its page from every set it fixes;
+# test_rollout_pending_entry_still_fails rejects an entry whose page now passes,
+# and test_rollout_pending_empty_at_roll_out_close requires an empty dict once
+# budgets.yaml no longer keeps a missing Data path section at warning level.
 ROLLOUT_PENDING: dict[str, set[str]] = {
     "SF002": {
         "catalog/business-assurance/camara-care-diagnostics/README.md",
@@ -819,3 +823,52 @@ def is_idea(path: Path) -> bool:
 def test_pbl001_platform_links(path):
     skip_if_pending("PBL001", _id(path))
     assert pbl001_problems(front_matter(path) or {}, is_idea(path)) == [], _id(path)
+
+
+# ---------- ROLLOUT_PENDING stays honest ----------
+
+
+def _page_problems(code: str, path: Path) -> list[str]:
+    """What guard `code` reports on a catalog page, run as its live test runs it."""
+    fm = front_matter(path) or {}
+    if code in ("SF001", "DS001", "SL001", "TX001") and not has_data_path(path):
+        return []  # these guards run on Data path pages only
+    runners = {
+        "SF001": lambda: sf001_problems(data_path_section(path)) if "safety" in slots_of(path) else [],
+        "SF002": lambda: [p for f in mermaid_fences(body(path)) if (p := sf002_problem(f))],
+        "DS001": lambda: ds001_problems(path) if "decision" in slots_of(path) else [],
+        "RT001": lambda: rt001_problems(text_units(path)),
+        "SL001": lambda: sl001_problems(data_path_section(path)),
+        "TX001": lambda: tx001_problems(h3_raw(data_path_section(path), "Preparation") or ""),
+        "GR001": lambda: gr001_problems(text_units(path)),
+        "KF001": lambda: kf001_problems(key_flags_fence(body(path)) or "", slots_of(path)),
+        "PL001": lambda: pl001_problems(fm),
+        "PBL001": lambda: pbl001_problems(fm, is_idea(path)),
+    }
+    assert code in runners, f"ROLLOUT_PENDING: no page runner for {code}"
+    return runners[code]()
+
+
+PENDING_ENTRIES = sorted((code, rel) for code, rels in ROLLOUT_PENDING.items() for rel in rels)
+
+
+@pytest.mark.parametrize("code, rel", PENDING_ENTRIES, ids=[f"{c}-{r}" for c, r in PENDING_ENTRIES])
+def test_rollout_pending_entry_still_fails(code, rel):
+    """A pending page is skipped, so a page the roll-out fixed must leave the set;
+    otherwise a later regression on it would go unnoticed."""
+    assert _page_problems(code, REPO_ROOT / rel), (
+        f"stale ROLLOUT_PENDING[{code}] entry: {rel} now passes; remove it"
+    )
+
+
+def test_rollout_pending_empty_at_roll_out_close():
+    """The roll-out closes when budgets.yaml drops the warning switch for a missing
+    Data path section (every page then carries it); from then on nothing is pending."""
+    budgets = yaml.safe_load((REPO_ROOT / "tools/bplint/budgets.yaml").read_text(encoding="utf-8"))
+    sec = next(s for s in budgets["types"]["use-case"]["sections"] if s["title"] == DATA_PATH)
+    if sec.get("missing") == "warning":
+        assert any(not has_data_path(p) for p in use_case_pages()), (
+            f"every page carries '{DATA_PATH}': remove 'missing: warning' from budgets.yaml"
+        )
+    else:
+        assert ROLLOUT_PENDING == {}, "the roll-out has closed, so ROLLOUT_PENDING must be empty"
