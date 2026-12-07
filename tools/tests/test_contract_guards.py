@@ -760,17 +760,20 @@ def test_gr001_gate_of_record(path):
 
 SV_ROUTING = re.compile(r"(?i)\brout(?:ing|es)\b")
 SERVING_DATA = ["data/serving/flags.yaml", "data/serving/options.yaml"]
+SV_TEXT_KEYS = ("why", "reason", "comment", "trailing_comment")
 
 
 def sv001_problems(data, in_decision: bool = False) -> list[str]:
-    """why and reason texts that pair Decision with routing; inside a Decision
-    block every why counts as Decision text."""
+    """why, reason, comment, and trailing_comment texts that pair Decision with
+    routing; inside a block whose roles include decision every text counts as
+    Decision text. comment is the "# ..." header line each recipe's Key flags
+    fence copies."""
     out: list[str] = []
     if isinstance(data, dict):
         roles = data.get("roles") or []
-        here = in_decision or data.get("id") == "decision" or (isinstance(roles, list) and roles == ["decision"])
+        here = in_decision or data.get("id") == "decision" or (isinstance(roles, list) and "decision" in roles)
         for key, value in data.items():
-            if key in ("why", "reason") and isinstance(value, str):
+            if key in SV_TEXT_KEYS and isinstance(value, str):
                 if SV_ROUTING.search(value) and (here or "Decision" in value):
                     out.append(value)
             else:
@@ -786,6 +789,9 @@ def test_sv001_cases():
     assert sv001_problems(bad)
     assert sv001_problems({"x": [{"reason": "Room beside the Decision slot that routes each question."}]})
     assert not sv001_problems({"x": [{"id": "adapter-routing", "why": "Adapter-aware routing spreads load."}]})
+    assert sv001_problems({"per_slot": [{"id": "decision", "comment": "Decision (routing thresholds)"}]})
+    assert sv001_problems({"per_slot": [{"id": "gate", "roles": ["decision", "safety"], "lines": [{"trailing_comment": "routes"}]}]})
+    assert not sv001_problems({"per_slot": [{"id": "llm-31b", "roles": ["llm-large"], "comment": "LLM 31B (tool calling)"}]})
 
 
 @pytest.mark.parametrize("rel", SERVING_DATA, ids=SERVING_DATA)
