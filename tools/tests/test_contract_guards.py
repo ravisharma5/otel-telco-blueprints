@@ -89,12 +89,10 @@ ROLLOUT_PENDING: dict[str, set[str]] = {
     },
     "GR001": {
         "catalog/business-assurance/camara-care-diagnostics/README.md",
-        "catalog/ideas/kpi-rca-reasoning/README.md",
         "catalog/ideas/network-automation-review/README.md",
         "catalog/ideas/revenue-assurance-triage/README.md",
         "catalog/network-operations/mop-validation/README.md",
         "catalog/network-operations/ran-energy-saving/README.md",
-        "catalog/network-operations/ran-rf-health-checks/README.md",
         "catalog/network-operations/slice-sla-assurance/README.md",
         "catalog/network-operations/transport-ip-diagnostics/README.md",
     },
