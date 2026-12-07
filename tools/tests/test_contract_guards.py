@@ -575,28 +575,61 @@ def test_sl001_no_small_llm_tools(path):
 FREE_TEXT_FIELD = re.compile(r"alarmDetails|specificProblem|\bevent\s+`?message`?")
 
 
+def list_items(text: str) -> list[str]:
+    """List items (continuation lines joined) and paragraphs, code fences and comments dropped."""
+    text = ANY_FENCE.sub("", HTML_COMMENT.sub("", text))
+    items: list[str] = []
+    cur: list[str] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or BLOCK_START.match(s):
+            if cur:
+                items.append(" ".join(cur))
+            cur = [BLOCK_START.sub("", s)] if s else []
+        else:
+            cur.append(s)
+    if cur:
+        items.append(" ".join(cur))
+    return [i for i in items if i]
+
+
 def tx001_problems(preparation: str) -> list[str]:
-    if not FREE_TEXT_FIELD.search(preparation):
-        return []
+    """Each bullet (or paragraph) that names a free-text field must itself say the
+    field becomes typed, allow-listed values with an `other` bucket."""
     out = []
-    if not re.search(r"\btyped\b", preparation):
-        out.append("Preparation names a free-text field but no typed field")
-    if not re.search(r"\ballow-list(?:ed)?\b", preparation):
-        out.append("Preparation names a free-text field but no allow-list")
-    if not re.search(r"\bother\b", preparation):
-        out.append("Preparation names a free-text field but no 'other' value")
+    for item in list_items(preparation):
+        if not FREE_TEXT_FIELD.search(item):
+            continue
+        if not re.search(r"\btyped\b", item):
+            out.append(f"names a free-text field but no typed field: {item}")
+        if not re.search(r"\ballow-list(?:ed)?\b", item):
+            out.append(f"names a free-text field but no allow-list: {item}")
+        if "`other`" not in item:
+            out.append(f"names a free-text field but no `other` value: {item}")
     return out
 
 
 def test_tx001_cases():
     dropped = "- The alarm tool drops `ackUserId` and `alarmDetails`.\n"
     typed = (
-        "- The alarm tool maps `alarmDetails` to typed, allow-listed fields; "
-        "an unknown value becomes `other`.\n"
+        "- The alarm tool maps `alarmDetails` to typed, allow-listed fields;\n"
+        "  an unknown value becomes `other`.\n"
     )
     assert tx001_problems(dropped)
     assert tx001_problems(typed) == []
     assert tx001_problems("- Read tools return allow-listed fields only.\n") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "- The tool passes `alarmDetails` through as typed text; an allow-list covers the other tools.\n",
+        "- Diagnostics are typed and allow-listed, and others become `other`.\n- `alarmDetails` passes through.\n",
+    ],
+    ids=["other-as-a-word", "words-in-another-bullet"],
+)
+def test_tx001_needs_the_contract_in_the_same_bullet(text):
+    assert tx001_problems(text)
 
 
 @params(DATA_PATH_PAGES)
