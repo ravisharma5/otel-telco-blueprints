@@ -152,12 +152,12 @@ Every page shows how data reaches the models, a worked example, and deploy steps
 
 <!-- generated:flagships start -->
 
-| Recipe | Outcome | Measures |
-|---|---|---|
-| [Governed closed-loop incident handling](../catalog/agentic-operations/closed-loop-incident-handling/README.md) | Incidents reach a cause and a ticket sooner, with fewer duplicates, and every change leaves an audit record. | Mean time to identify; Incidents handled without rework; Duplicate tickets avoided |
-| [CAMARA customer-care diagnostics](../catalog/business-assurance/camara-care-diagnostics/README.md) | Care agents see a device's roaming, reachability, and network type, so they resolve more calls on first contact. | Average handling time; First-contact resolution |
-| [Grounded knowledge assistant](../catalog/standards-knowledge/grounded-knowledge-assistant/README.md) | Engineers get cited answers without searching 3GPP, IETF, TM Forum, and vendor documents by hand. | Time to a cited answer; Share of answers reviewers accept |
-| [Adaptation ladder on alarm and root-cause triage](../catalog/network-operations/alarm-triage-adaptation/README.md) | Engineers find the one cause in an alarm storm sooner, with causes labelled in your own taxonomy. | Mean time to identify; Incidents triaged without rework |
+| Recipe | Wave | Outcome | Measures |
+|---|---|---|---|
+| [Grounded knowledge assistant](../catalog/standards-knowledge/grounded-knowledge-assistant/README.md) | 1 | Engineers get cited answers without searching 3GPP, IETF, TM Forum, and vendor documents by hand. | Time to a cited answer; Share of answers reviewers accept |
+| [CAMARA customer-care diagnostics](../catalog/business-assurance/camara-care-diagnostics/README.md) | 2 | Care agents see a device's roaming, reachability, and network type, so they resolve more calls on first contact. | Average handling time; First-contact resolution |
+| [Adaptation ladder on alarm and root-cause triage](../catalog/network-operations/alarm-triage-adaptation/README.md) | 2 | Engineers find the one cause in an alarm storm sooner, with causes labelled in your own taxonomy. | Mean time to identify; Incidents triaged without rework |
+| [Governed closed-loop incident handling](../catalog/agentic-operations/closed-loop-incident-handling/README.md) | 3 | Incidents reach a cause and a ticket sooner, with fewer duplicates, and every change leaves an audit record. | Mean time to identify; Incidents handled without rework; Duplicate tickets avoided |
 
 <!-- generated:flagships end -->
 

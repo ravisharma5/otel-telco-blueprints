@@ -148,7 +148,7 @@ def by_wave(ucs: list[dict]) -> str:
 
 
 def by_platform(ucs: list[dict], pbs: list[dict]) -> str:
-    """One H3 per platform page in id order, listing every recipe that names it."""
+    """One H3 per platform page in id order, listing only the recipes that differ."""
     known = {pb["id"] for pb in pbs}
     for u in ucs:
         for pb in u["platform_blueprints"]:
@@ -156,18 +156,20 @@ def by_platform(ucs: list[dict], pbs: list[dict]) -> str:
                 raise SystemExit(f"render_catalog: {u['rel']} names unknown platform page {pb}")
     parts = []
     for pb in pbs:
-        lines = [
-            f"### {platform_heading(pb)}",
-            "",
-            f"These recipes use [the {pb['title']} page](../{pb['rel']}):",
-            "",
-        ]
+        link = f"[the {pb['title']} page](../{pb['rel']})"
         users = [u for u in ucs if pb["id"] in u["platform_blueprints"]]
-        if users:
-            lines.extend(f"- [{u['id']} {u['title']}]({u['rel']})" for u in users)
+        others = [u for u in ucs if pb["id"] not in u["platform_blueprints"]]
+        lines = [f"### {platform_heading(pb)}", ""]
+        if not users:
+            lines.append(f"No recipe uses {link} yet.")
+        elif not others:
+            lines.append(f"Every recipe uses {link}.")
+        elif len(others) <= len(users):
+            lines += [f"Every recipe uses {link} except:", ""]
+            lines.extend(f"- [{u['id']} {u['title']}]({u['rel']})" for u in others)
         else:
-            lines[-2] = f"No recipe uses [the {pb['title']} page](../{pb['rel']}) yet."
-            lines.pop()
+            lines += [f"These recipes use {link}:", ""]
+            lines.extend(f"- [{u['id']} {u['title']}]({u['rel']})" for u in users)
         parts.append("\n".join(lines))
     return "\n\n".join(parts)
 

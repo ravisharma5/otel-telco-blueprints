@@ -191,6 +191,7 @@ def use_cases(catalog_dir: Path | None = None) -> list[dict]:
                 "domain": fm["domain"],
                 "depth": fm["depth"],
                 "flagship": bool(fm.get("flagship")),
+                "wave": fm.get("wave"),
                 "card": fm.get("card") or {},
                 "link": "../" + rel,
                 "counts": counts,
@@ -232,14 +233,18 @@ def catalog(ucs: list[dict]) -> str:
 
 
 def flagships(ucs: list[dict]) -> str:
-    rows = [
-        [f"[{u['title']}]({u['link']})", u["card"]["outcome"], "; ".join(u["card"]["measures"])]
-        for u in ucs
-        if u["flagship"]
-    ]
-    if not rows:
+    """Flagship recipes in adoption order: wave 1, then 2, then 3."""
+    picked = [u for u in ucs if u["flagship"]]
+    if not picked:
         _fail("no flagship use cases")
-    return "\n".join(_table(("Recipe", "Outcome", "Measures"), rows))
+    for u in picked:
+        if type(u.get("wave")) is not int or u["wave"] not in (1, 2, 3):
+            _fail(f"{u['id']}: flagship needs wave 1, 2 or 3, got {u.get('wave')!r}")
+    rows = [
+        [f"[{u['title']}]({u['link']})", str(u["wave"]), u["card"]["outcome"], "; ".join(u["card"]["measures"])]
+        for u in sorted(picked, key=lambda u: (u["wave"], u["id"]))
+    ]
+    return "\n".join(_table(("Recipe", "Wave", "Outcome", "Measures"), rows))
 
 
 def evidence_summary(ucs: list[dict], checked: str) -> str:
