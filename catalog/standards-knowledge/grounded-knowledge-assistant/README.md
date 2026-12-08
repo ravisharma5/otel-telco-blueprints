@@ -85,7 +85,7 @@ flowchart TD
 | Otherwise (`mode: "lookup"`, one corpus) | Small LLM at the regional site |
 | The small LLM fails or times out | 31B at the core |
 
-No step changes the network, so every outcome is LOOK, the only outcome the shadow stage allows in [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy).
+No step changes the network, so the autonomy ceiling is inform and every outcome is LOOK at every stage of [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy). The rollout still moves in stages: first the shadow stage beside your engineers, then live use.
 
 ### Slots and checkpoints
 

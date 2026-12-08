@@ -183,7 +183,7 @@ Each health note makes one Classification call, one small-LLM call, and one Safe
 | Training Hub in Red Hat OpenShift AI | Deploy | Core | Retrains the Classification head with `classifier_sft` |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional or core | Authorizes and audits each tool call |
 | A scheduled job and an Event-Driven Ansible rulebook | Deploy | Core | Start health checks |
-| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table and SON hold rule, the approval node, the change job, and rollback. Automation Orchestrator takes over only after a test shows its failure branch ends in STOP |
+| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table and SON hold rule, the approval node, the change job, and rollback. An Automation Orchestrator workflow can take over once you build and test its failure branch to end in STOP |
 | Shared MCP servers [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance) and [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) | Deploy | Regional or core | Alarm reads; the intake is the only write path |
 | Tools unique to this page: `get_cell_findings`, `get_cell_config`, and `classify_cell_finding` | Build | Regional or core | Typed reads of findings, configuration, and SON ownership; the classify call as a stored record |
 | Evidence writer on the gateway's response path | Build | Regional or core | Mints each evidence id, binds the run id from the session token, hashes the typed result (RFC 8785, SHA-256), and writes the evidence store |

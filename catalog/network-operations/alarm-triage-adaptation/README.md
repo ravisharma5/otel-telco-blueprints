@@ -304,7 +304,7 @@ Each investigation makes one 31B call per tool round, one Embedding and one Rera
 - [ ] Adapters: loaded at start with `--lora-modules` from a PVC, pinned by digest, because OCI sources are not planned ([KServe issue 6094](https://github.com/kserve/kserve/issues/6094))
 - [ ] Adapter rank: `--max-lora-rank` set to the highest trained rank
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
-- [ ] Placement: the [shared regional pools](../../../platform/serving-routing-placement/README.md#shared-model-pools) for all six slots, and core pools for training. The regional FP8 agent departs from the PB-04 routing table, so it passes the trajectory suite first, and typed alarm records still cross to the core gate.
+- [ ] Placement: the [shared regional pools](../../../platform/serving-routing-placement/README.md#shared-model-pools) for all six slots, and core pools for training. The 31B is an FP8 build because the agent runs on the shared regional large-LLM pool, which serves that build. This departs from the PB-04 routing table, which keeps tool calling at the core. A quantized build can answer worse, so it passes the bf16 build's trajectory suite before it serves. Typed alarm records still cross to the core gate.
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 

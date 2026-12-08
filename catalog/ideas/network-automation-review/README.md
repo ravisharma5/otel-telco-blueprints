@@ -173,7 +173,7 @@ Each pull request makes one 31B call per tool round, one Embedding and one Reran
 |---|---|---|---|
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, and Safety; core for the 31B | Serves the four slots in the shared pools, each pinned by revision |
 | Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record, the notification job, and the post-merge job, as on MOP validation |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure branch is built and tested to end in STOP |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Your Automation Orchestrator workflow takes over once you build and test its failure branch to end in STOP |
 | Execution sandbox in OpenShift sandboxed containers, with [`dryrun-sandbox`](../../../platform/integration/README.md#dryrun-sandbox) | Deploy | Regional or core | Runs YANG validation, NETCONF validate, and Ansible check mode away from the model |
 | CI required checks: `ansible-lint`, `yanglint`, and a `dryrun-sandbox` check, with a merge-queue trigger | Deploy | Your CI | Checks outside the model, re-run at merge |
 | Branch protection and a merge queue | Deploy | Your Git server | Code-owner review of the most recent push, stale approvals dismissed, no bypass |

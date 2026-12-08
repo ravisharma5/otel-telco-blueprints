@@ -111,6 +111,8 @@ Number Verification is a session result from the customer's app, not a copilot t
 
 Consent stays in CAMARA's own flow, and three-legged tokens are mandatory where personal data is processed. CAMARA's consent working group has [an open issue](https://github.com/camaraproject/IdentityAndConsentManagement/issues/347) on consent guidance for MCP tool servers, so the subscriber's token stays out of MCP until CAMARA publishes it.
 
+The data protection officer records the legal basis per scope. A no-consent basis uses JWT Bearer; one that needs consent uses CIBA, which an unreachable device never receives, so that scope is read only if the Consent Master already holds consent. Otherwise the copilot skips it and the care agent follows the usual ticket process.
+
 Traces hold metadata only; span content capture runs only as an opt-in that the data protection officer approves, as [PB-09](../../../platform/quality-operations/README.md) sets out. The roaming country is location-related data, so map it to the ePrivacy rows in the [PB-10 privacy map](../../../platform/compliance-operating-model/README.md#privacy-map-for-gdpr-and-eprivacy). Your legal team owns the conclusions.
 
 ### Slots and checkpoints
@@ -231,6 +233,7 @@ Each suggestion makes four model calls, five when the small LLM fails and the 31
 
 - The runtime and the gate job run the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check). An abstain phrase, empty output, an error, a timeout, or an over-length prompt withholds the suggestion, or stops the request and notifies the case.
 - Without a current `granted` outcome, the tool server refuses the read. A failed consent service, rail, knowledge service, or evidence store shows or proposes nothing, and a CAMARA `429` or `5xx` gives `unavailable`.
+- A scope that needs consent, on an unreachable device with none recorded, returns no read; the copilot proposes nothing from it.
 - Safety checks the evidence, not the suggestion. Citations, the ceiling, the Decision label, runtime-built requests, and the approver catch a wrong action.
 
 ### Concurrency and approvals
@@ -256,7 +259,7 @@ Each suggestion makes four model calls, five when the small LLM fails and the 31
 | Knowledge service and vector store, your choice | Deploy | Regional | Searches care articles with the register's allowed groups |
 | Shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) server | Deploy | Core | Takes `submit_action_request`, with the per-subscriber lock and dedup |
 | Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record: Safety check, skip table, Decision call, approval node, ticket and note jobs, and audit |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the gate workflow once its failure branch is built and tested to end in STOP |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Your Automation Orchestrator gate workflow takes over once you build and test its failure branch to end in STOP |
 | Consent and device-status component, the only tools unique to this page | Build | Regional | Runs JWT Bearer or CIBA, holds the subscriber token, calls the three APIs, maps the country to a zone, and returns typed fields |
 | Care-case read tool | Build | Regional | Returns the contact reason and the plan, bar, cap, and outage flags as enums |
 | Evidence store keyed by tool call id | Build | Core | Written by the evidence writer on the gateway's response path with a SHA-256; the gate job reads it for the Safety check |
@@ -398,5 +401,5 @@ Apply these settings in order. No action class rises past its stage until the ga
 - It never commits credits, refunds, or service-level statements.
 - It does not draw legal conclusions on consent or privacy; your legal team does.
 - CAMARA's MCP consent guidance is the [open issue](https://github.com/camaraproject/IdentityAndConsentManagement/issues/347) in the Identity and Consent Management working group.
-- Where a scope needs consent, a device that is not reachable can't receive the consent request, so the reads can't run.
+- A scope that needs consent can't be read on an unreachable device unless consent is already recorded.
 - It reads device state only for the subscriber the token names.

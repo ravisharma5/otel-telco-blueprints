@@ -222,7 +222,7 @@ Each change makes one 31B call per tool round, one Embedding and one Reranker ca
 |---|---|---|---|
 | Event-Driven Ansible in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Starts a review per change awaiting approval. You write the rulebook |
 | Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record, with the Safety evidence check, hold rule, rule outcome, approval node, re-check, execution, verification, rollback, and audit. Only they hold device write credentials |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure branch is built and tested to end in STOP |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Your Automation Orchestrator workflow takes over once you build and test its failure branch to end in STOP |
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, and Safety; core for the 31B | Serves the slots in the shared pools. You pin each revision |
 | Model Registry and NeMo Guardrails in Red Hat OpenShift AI | Deploy | Core | Record each checkpoint revision and its evaluation pass, and screen input and tool responses |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional or core | Authorizes each tool call against the caller's tool roles |

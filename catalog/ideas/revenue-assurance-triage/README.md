@@ -158,7 +158,7 @@ Each explanation makes two model calls, three on small-LLM fallback, and no Deci
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional; core for the 31B under Distributed Inference with llm-d | Serves Safety, Decision, and the LLM, each pinned by revision, and can serve your detection model |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional | Authorizes each tool call under the deny-unless-allowed rule |
 | Shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) server and job templates in Red Hat Ansible Automation Platform | Deploy | Core | Take `submit_action_request` with the lock, and run the gate of record: Safety check, hold rules, skip table, Decision call, approval node, and audit |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Core | Takes over the gate workflow once its failure branch is built and tested to end in STOP |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Core | Your Automation Orchestrator gate workflow takes over once you build and test its failure branch to end in STOP |
 | Billing records, your choice | Deploy | Core | Hold rated usage, bills, holds, and bars |
 | Detection model, rules, and reason codes | Build | Core | Score each case, or wrap your vendor fraud product |
 | `ra-detection-ro` and `billing-facts-ro` tool servers | Build | Core | Return typed aggregates only, with identifiers dropped |

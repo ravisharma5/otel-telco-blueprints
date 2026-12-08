@@ -174,7 +174,7 @@ Each degradation makes one Classification call, one 31B call per tool round, and
 | Training Hub in Red Hat OpenShift AI | Deploy | Core | Retrains the Classification head with `classifier_sft` |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional or core | Authorizes and audits each tool call |
 | Event-Driven Ansible rulebook | Deploy | Core | Starts one run per degradation |
-| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table and SON hold rule, the approval node, the change job, and rollback. Automation Orchestrator takes over only after a test shows its failure branch ends in STOP |
+| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table and SON hold rule, the approval node, the change job, and rollback. An Automation Orchestrator workflow can take over once you build and test its failure branch to end in STOP |
 | Shared MCP servers [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance) and [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) | Deploy | Regional or core | Alarm reads; the intake is the only write path |
 | KPI reasoning agent service on OpenShift | Build | Core | Runs the 31B tool loop in its own namespace under a restricted service account, with a token per run that carries the run id |
 | Tools unique to this page: `get_counter_breakdown` and `get_config_changes`; it also uses the RAN and RF health check tools | Build | Regional or core | Typed reads of counter deltas and configuration changes |

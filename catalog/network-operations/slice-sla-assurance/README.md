@@ -220,7 +220,7 @@ Each flagged slice makes one 31B call per tool round, one Embedding and one Rera
 | Part | Type | Runs on | What it does |
 |---|---|---|---|
 | Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the schedule and the gate of record, with the Safety evidence check, hold rule, rule outcome, approval node, re-check, execution, rollback, and audit. Only they hold the slice write credential |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure branch is built and tested to end in STOP |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Your Automation Orchestrator workflow takes over once you build and test its failure branch to end in STOP |
 | Event-Driven Ansible in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Optional: starts a run from a relayed NWDAF event. You write the rulebook |
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, Safety, and the small LLM; core for the 31B | Serves the slots in the shared pools. You pin each revision |
 | Model Registry and NeMo Guardrails in Red Hat OpenShift AI | Deploy | Core | Record each checkpoint revision and its evaluation pass, and screen input and tool responses |

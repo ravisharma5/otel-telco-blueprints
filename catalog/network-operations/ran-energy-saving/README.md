@@ -206,7 +206,7 @@ Each group request makes one Safety call per batch of its windows and at most on
 | Part | Type | Runs on | What it does |
 |---|---|---|---|
 | Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the scheduled gate workflow and the gate of record: hold rule, Safety evidence check, skip table, Decision call where allowed, approval node, re-check, and audit. Only they hold the RAN write credential |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure branch is built and tested to end in STOP |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Your Automation Orchestrator workflow takes over once you build and test its failure branch to end in STOP |
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Safety and Decision, Decision on a vLLM version its card names; core for the 31B | Serves the slots in the shared pools. You pin each revision |
 | Model Registry and NeMo Guardrails in Red Hat OpenShift AI | Deploy | Core | Record each checkpoint revision and its evaluation pass, and screen tool responses |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional or core | Authorizes each tool call against the workflow's roles |

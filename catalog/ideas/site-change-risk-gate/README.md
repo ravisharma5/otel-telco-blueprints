@@ -192,7 +192,7 @@ REVIEW is 0.60 and the label mass is 0.98. A mass below the floor is no release;
 | Topology Aware Lifecycle Manager | Deploy | Hub | Holds each change in a `ClusterGroupUpgrade` created with `enable: false`. You create one CGU per site and keep managed policies at `inform` |
 | Event-Driven Ansible in Red Hat Ansible Automation Platform | Deploy | Hub | Starts the site-check workflow per pending change. You add the `webhook` rulebook and require a client certificate or HMAC |
 | Job templates in Red Hat Ansible Automation Platform | Deploy | Hub | Run the gate role as the gate of record, the site-check workflow as the requester, the approval node with its timeout, and the release job |
-| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Hub | Takes over the site-check workflow once its failure branch is built and tested to end in STOP. You set every read to stop the branch on failure |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Hub | Your Automation Orchestrator site-check workflow takes over once you build and test its failure branch to end in STOP. You set every read to stop the branch on failure |
 | Shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) server | Deploy | Hub or core | Takes the workflow's request outside the MCP gateway, holds the per-site lock and dedup, and starts the gate job |
 | Red Hat Advanced Cluster Management | Deploy | Hub | Brings site health, PTP state, and platform alerts to the hub. You add the alert forwarding and the `inform` policies |
 | Red Hat AI Inference (vLLM) | Deploy | Regional for the first build; far edge on the CPU image `vllm-cpu-rhel9` for the idea | Serves the Decision slot. You pin the revision |
