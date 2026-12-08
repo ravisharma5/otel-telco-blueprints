@@ -6,13 +6,13 @@ clarity_reviewed: "2026-12-06"
 
 # Recipes
 
-Pick a recipe by domain, or by a platform blueprint it uses. Each recipe maps an operator use case to OTel model slots and the platform blueprints it depends on.
+Pick a recipe by domain, or by a platform blueprint it uses. Each recipe maps an operator use case to slots in OTel, the open telecom model family from GSMA's Open Telco AI programme (never OpenTelemetry; see the [naming rule](../framework/glossary.md#the-naming-rule)), and the platform blueprints it depends on.
 
 Every page, recipe or entry, shows how data reaches the models, a worked example, and deploy steps with checks. A full recipe goes further: it adds a flowchart and more room for governance and sources. A catalog entry is shorter and lists what you must add before production. *Also covers* names the applications a recipe already handles.
 
 Use cases that aren't recipes yet are listed as [exploration ideas](ideas/index.md).
 
-The Use cases page shows the same use cases as cards.
+The [Use cases page](https://ravisharma5.github.io/otel-telco-blueprints/) shows the same use cases as cards.
 
 ## When not to use OTel
 
