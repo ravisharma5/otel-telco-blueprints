@@ -223,7 +223,7 @@ ENTRY_SPECS: dict[str, dict] = {
     },
     "ideas/security-triage": {
         "id": "UC-SEC-01",
-        "slots": {"classification", "safety", "decision", "llm"},
+        "slots": {"classification", "safety", "llm"},
         "ceiling": "recommend-with-approval",
         "tmf": 2,
         "agent_school": [],
