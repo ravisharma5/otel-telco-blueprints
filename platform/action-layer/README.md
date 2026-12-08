@@ -42,7 +42,7 @@ Until you answer it, agents hold write credentials to the network, and nobody ca
 
 | Decision | Options | Recommendation | Because |
 |---|---|---|---|
-| Read the gate label inside the orchestrator | Trust the agent's label; a gate job in a workflow job template that calls the gate with `uri`; an Automation Orchestrator workflow once its failure branch is built and tested to end in STOP | A gate job in a workflow job template: the gate of record | The workflow job template holds the gate job, an approval node that expires, and the execution job. A timed-out or denied approval takes the failure path, which you route to STOP ([workflow job templates](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index)) |
+| Read the gate label inside the orchestrator | Trust the agent's label; a gate job in a workflow job template that calls the gate with `uri`; an Automation Orchestrator workflow, once you build and test its failure branch to end in STOP | A gate job in a workflow job template: the gate of record | The workflow job template holds the gate job, an approval node that expires, and the execution job. A timed-out or denied approval takes the failure path, which you route to STOP ([workflow job templates](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index)) |
 | Give the agent read-only job access | No job access; read-only mode; read-write mode | The MCP Server for AAP in read-only mode. Grant only the job status and output tools | Read-write mode lets agents run jobs and make changes, which turns the gate into a suggestion ([MCP Server for AAP overview](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.6/extend-con_about_ansible_mcp_server)) |
 | Choose who approves REVIEW | A named person; a role | A role, carried as `required_approver` in the gate decision, such as `approver` | Shifts change, and the [decision gate schema](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/schemas/decision-gate.schema.json) records the approver role |
 | Pair every playbook with a verification job and a rollback job | Trust the job exit code; verify and roll back per playbook | A verification job that reads the changed object, and a rollback job that restores it | A job can succeed while the network stays broken. Only a check on the object shows the fix worked |
@@ -134,7 +134,7 @@ You set the window. This page gives no default.
 | Path | How the action layer gets the label | Use when |
 |---|---|---|
 | Gate of record: a gate job calls the gate with `uri` | The gate job, the first node of a workflow job template, runs the Safety check, calls the Decision slot with the `uri` module unless the skip table decides, and stops unless the outcome allows the job | Every deployment: this is the gate the design relies on |
-| Automation Orchestrator, once its failure branch is built and tested to end in STOP | A REST API step calls the Decision slot, and a switch step branches on the outcome before the approval and job steps. Its approval steps record each approver in an audit trail | You want the gate, the approval, and the job in one Orchestrator workflow, after that test passes |
+| Your Automation Orchestrator workflow, once you build and test its failure branch to end in STOP | A REST API step calls the Decision slot, and a switch step branches on the outcome before the approval and job steps. Its approval steps record each approver in an audit trail | You want the gate, the approval, and the job in one Orchestrator workflow, after that test passes |
 
 Both paths run the gate again on the request and never trust the agent's advisory label. The [decision gate](../../architecture/decision-gate.md#how-aap-gets-the-label) page describes the same two paths.
 
@@ -159,7 +159,7 @@ A small filter or role sets `gate_outcome` from the reply: it turns the log prob
 
 ### Prerequisites
 
-The Decision model card's recipe starts a server with no authentication, so require a token at the gate endpoint before any gate job calls it. Give the gate job read access to the evidence store and no write access. If you move the gate to Automation Orchestrator once its failure branch is built and tested to end in STOP, allow the in-cluster gate endpoint for its REST API steps. Those steps block URLs that target private network addresses or cloud metadata endpoints by default, as the [REST API step docs](https://docs.redhat.com/en/documentation/automation_orchestrator/2026.8/develop-add_a_rest_api_step_to_a_workflow) describe. Automation Orchestrator dispatches job templates only through a connection to Red Hat Ansible Automation Platform, so it takes over only once that connection is in place and its failure branch is tested to end in STOP.
+The Decision model card's recipe starts a server with no authentication, so require a token at the gate endpoint before any gate job calls it. Give the gate job read access to the evidence store and no write access. If you move the gate to an Automation Orchestrator workflow once you build and test its failure branch to end in STOP, allow the in-cluster gate endpoint for its REST API steps. Those steps block URLs that target private network addresses or cloud metadata endpoints by default, as the [REST API step docs](https://docs.redhat.com/en/documentation/automation_orchestrator/2026.8/develop-add_a_rest_api_step_to_a_workflow) describe. Automation Orchestrator dispatches job templates only through a connection to Red Hat Ansible Automation Platform, so your workflow takes over only once that connection is in place and you build and test its failure branch to end in STOP.
 
 ### Policy ceilings
 
@@ -189,7 +189,7 @@ Before the Decision call, the gate job resolves the two tool results that `req-0
 
 | Component role | Red Hat product used |
 |---|---|
-| Action orchestration: gate job, approval, execution, verification, rollback, and audit in one workflow | Workflow job templates in Red Hat Ansible Automation Platform (the gate of record); Automation Orchestrator once its failure branch is built and tested to end in STOP |
+| Action orchestration: gate job, approval, execution, verification, rollback, and audit in one workflow | Workflow job templates in Red Hat Ansible Automation Platform (the gate of record); an Automation Orchestrator workflow can take over once you build and test its failure branch to end in STOP |
 | Event trigger: start investigations and gate workflows from alarm events, throttled per target | Event-Driven Ansible in Red Hat Ansible Automation Platform |
 | Evidence store: tool results by call id, written by the MCP gateway | The agent trace store, MLflow in Red Hat OpenShift AI |
 | ITSM mirror, optional: a change request that carries the approval | Operator ITSM, such as ServiceNow through the `servicenow.itsm` Ansible collection |

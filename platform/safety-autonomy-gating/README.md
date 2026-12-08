@@ -178,7 +178,7 @@ The agent then proposes restarting eth1 on r2. Interface restarts are a `write_l
 | Tool-response guardrails: screen tool requests and responses | MCP gateway in Red Hat Connectivity Link, with NeMo Guardrails |
 | Evidence check: abstain when the cited passages or tool results don't support the claim | OTel Safety slot on Red Hat AI Inference (vLLM) |
 | Gate model: label each action request with label probabilities | OTel Decision slot on Red Hat AI Inference (vLLM), with log probabilities turned on |
-| Authoritative gate: check proposal evidence, apply the policy ceiling, route REVIEW, run approved jobs | Job templates in Red Hat Ansible Automation Platform (the gate of record); Automation Orchestrator once its failure branch is built and tested to end in STOP |
+| Authoritative gate: check proposal evidence, apply the policy ceiling, route REVIEW, run approved jobs | Job templates in Red Hat Ansible Automation Platform (the gate of record); an Automation Orchestrator workflow can take over once you build and test its failure branch to end in STOP |
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
 
