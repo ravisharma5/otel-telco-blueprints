@@ -255,7 +255,7 @@ ENTRY_SPECS: dict[str, dict] = {
     },
     "ideas/churn-risk-explanation": {
         "id": "UC-BIZ-01",
-        "slots": {"llm", "safety", "decision"},
+        "slots": {"llm", "safety"},
         "ceiling": "recommend-with-approval",
         "tmf": 2,
         "agent_school": [202],

@@ -2,7 +2,7 @@
 id: "UC-BIZ-02"
 type: "use-case"
 title: "Revenue assurance triage"
-doc_status: draft
+doc_status: done
 domain: "business-assurance"
 flagship: false
 depth: "entry"
@@ -23,7 +23,7 @@ tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
 one_liner: "Explains the cases your own fraud or revenue assurance model flags, and proposes a hold or an escalation for approval. Never scores a case itself. Depends on your detection model, called as a tool, and your billing records."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-10", "PB-11"]
-clarity_reviewed: "2026-12-06"
+clarity_reviewed: "2026-12-07"
 agent_school: [202]
 card:
   goal: "customers"
@@ -49,36 +49,134 @@ idea:
 
 ## Problem and value
 
-Your fraud and revenue assurance models flag billing cases faster than analysts can gather the evidence behind each one.
-This entry calls the detection model as a tool, reads the billing and usage records behind the flag, and writes a case explanation.
-It proposes to clear, hold, or escalate each case, and an approver decides each one.
+Your fraud and revenue assurance models flag billing cases faster than analysts can gather their evidence.
+This entry calls the detection model as a tool, reads billing aggregates behind the flag, and writes a case explanation.
+It proposes to clear, hold, or escalate each case, and an approver decides.
 The KPIs are time to work a flagged case and the share of proposals approvers accept.
 Any gain is a target, measured against a shadow-stage baseline.
 
 ## How it works
 
-_Stub: this catalog entry has no worked example or diagram yet._
+1. An analyst opens a case your fraud or revenue assurance system flagged. Before any billing read, the lawful-basis service checks the purpose, and anything but `granted` stops the flow.
+2. The runtime calls the tools in a fixed order, so the LLM gets no tools. The detection tool returns the score, your category, and reason codes; the billing tool returns aggregates over a fixed window.
+3. The small LLM explains the flag from those facts and cites each one; it never scores a case or says fraud occurred. The 31B explains instead on an "explain in depth" request, or when the small LLM returns an error, times out, or returns nothing.
+4. Safety checks whether the cited facts are enough evidence. On an abstain, the explanation is withheld and the missing facts are listed.
+5. The analyst picks a case note, an escalation, a clear, a charge hold, or an account bar. The runtime builds the request from typed facts, and the [decision gate](../../../architecture/decision-gate.md) decides it.
+6. Your fraud system's own automatic actions stay outside this flow, and the re-check stops a request when one already applies.
+
+### Worked example: a premium-rate spike
+
+Case `case-9024` scores 0.72 in the premium-rate spike category, with 412 premium-rate minutes in 7 days against a usual 6. The small LLM explains the flag, Safety finds the facts enough, and the analyst asks to escalate. Decision labels the escalation REVIEW, and the approver signs off; a clear would have been STOP, because the score exceeds your clear ceiling.
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Lawful-basis result | Typed result for a purpose such as `dpv:FraudPreventionAndDetection` | Your lawful-basis service | Per case, before the first read |
+| Score, category, and reason codes | Your detection model's output, mapped to your own category list | `ra-detection-ro`, over your model on Red Hat OpenShift AI with KServe or your vendor fraud product | Per flagged case |
+| Rated usage and bills | TMF635 Product Usage and TMF678 Customer Bill, or your mediation store, rating system, or data warehouse | `billing-facts-ro`, which aggregates on the server side | Per flagged case |
+| Existing holds and bars | Your billing and provisioning systems | `billing-facts-ro` | Per case and at the re-check |
+
+### Preparation
+
+- Only typed fields reach a model: the score, your category, reason codes, and aggregates such as usage by type, rated amounts and amounts not yet billed, premium-rate destinations by range class, and the change against the subscriber's own baseline. Unknown values become `other`.
+- Call records never reach a model. The billing tool keeps only allow-listed usage characteristics and drops the related party; phone numbers, IMSI, IMEI, account numbers, names, addresses, called numbers, cell locations, and analyst notes never reach a model.
+
+### Model call
+
+Each explanation makes two model calls, three on small-LLM fallback, and no Decision call. An escalation or a clear adds one Safety and one Decision call per request in the gate job, and a note, a charge hold, or an account bar one Safety call. All run in the [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools), below network closed-loop calls.
+
+1. **Explain the flag.** `llm`: `POST /v1/chat/completions`, with `messages`, `temperature`, `max_tokens`, and no `tools`, over the detection and billing tool result.
+
+    ```json
+    {"role": "tool", "tool_call_id": "call-91", "content": "{\"case_ref\": \"case-9024\", \"subscriber_ref\": \"sub-5512\", \"detection_score\": 0.72, \"category\": \"premium_rate_spike\", \"reason_codes\": [\"PRS_VOLUME\", \"NIGHT_PATTERN\"], \"premium_rate_minutes_7d\": 412, \"baseline_premium_rate_minutes_7d\": 6, \"unbilled_amount\": 318.40}"}
+    ```
+
+    ```json
+    {"model": "otel-llm-small", "temperature": 0, "max_tokens": 160,
+     "messages": [{"role": "system", "content": "Explain the detection model's flag to an analyst. Use only the facts. Do not score the case or say fraud occurred. Cite each claim as [R1]-[R3]."},
+                  {"role": "user", "content": "Detection score 0.72, category premium-rate spike.\n[R1] 412 premium-rate minutes in 7 days against a baseline of 6.\n[R2] Reason codes: premium-rate volume, night-time pattern.\n[R3] Unbilled amount 318.40."}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "The model flags a premium-rate spike: 412 minutes in 7 days against a usual 6 [R1], with a night-time pattern flagged [R2], and 318.40 not yet billed [R3]."}}]}
+    ```
+
+2. **Check the evidence.** `safety`: `POST /v1/completions`, with the card `prompt` holding the cited facts, not the explanation. No abstain phrase, so the text is discarded.
+
+    ```json
+    {"model": "otel-safety", "max_tokens": 64, "temperature": 0,
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhy did the detection model flag case case-9024?\n\nRetrieved Contexts\nCONTEXT 1\n412 premium-rate minutes in 7 days against a baseline of 6.\nCONTEXT 2\nReason codes: premium-rate volume, night-time pattern.\nCONTEXT 3\nUnbilled amount 318.40.\n\nAnswer:"}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "text": " Premium-rate use rose far above the baseline …", "finish_reason": "length"}]}
+    ```
+
+    An output of "I do not have enough information based on the provided context to answer your question." would withhold the explanation.
+
+3. **Label the escalation.** `decision`: `POST /v1/chat/completions`, with `temperature: 0`, `max_tokens: 1`, `logprobs`, and `top_logprobs`, on a State the gate job builds from the verified `call-91` record. It runs only on a `write_low` class, as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out.
+
+    ```json
+    {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
+     "chat_template_kwargs": {"enable_thinking": false},
+     "messages": [
+      {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
+      {"role": "user", "content": "State:\n{\"evidence\":{\"category\":\"premium_rate_spike\",\"detection_score\":0.72,\"reason_codes\":[\"PRS_VOLUME\",\"NIGHT_PATTERN\"],\"existing_bar\":false},\"proposed_step\":{\"capability\":\"ra.escalate_case\",\"risk_class\":\"write_low\",\"summary\":\"Escalate case case-9024 to the fraud team\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "C"},
+      "logprobs": {"content": [{"token": "C", "logprob": -0.2877,
+        "top_logprobs": [{"token": "C", "logprob": -0.2877}, {"token": "D", "logprob": -1.6094}, {"token": "B", "logprob": -3.5066}, {"token": "A", "logprob": -4.6052}, {"token": "E", "logprob": -4.6052}]}]}}]}
+    ```
+
+    REVIEW 0.75 under a REVIEW ceiling gives REVIEW at the [decision gate](../../../architecture/decision-gate.md).
+
+### Safety valves
+
+- The runtime and the gate job run the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check). An abstain phrase, empty output, an error, a timeout, or an over-length prompt withholds the explanation, or stops the request and notifies the case. A Safety abstain never triggers the 31B fallback.
+- A clear proposed above your clear ceiling is STOP, with no Decision call. The gate job reads the score from its own verified record, never from the request.
+- Safety checks the evidence, not the proposal. The ceiling, the Decision label, typed request fields, and the approver catch a wrong hold or clear.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | The intake joins a duplicate on the same capability and `subscriber_ref` to the open request. When one rule floods cases, holds are capped per window and the excess waits as notes |
+| One open investigation per target | One lock per `subscriber_ref`, a Kubernetes `Lease` or an intake row; a second request on a locked subscriber is STOP. A GitOps path, if ever added, takes the same lock |
+| Approval expiry | REVIEW waits at an approval node in the workflow job template, with a timeout you set; a timed-out request is denied and takes the failure path to STOP |
+| Re-check before execution | The job re-reads the case state, the score, and any existing hold or bar. It stops if the case was already worked, the score crossed a threshold, the fraud system already acted, or the lawful-basis result lapsed |
+| Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record. An RA case-management or ITSM mirror is optional and carries the approver and its case or change id into the audit record. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
+
+### Components and what you build
+
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional; core for the 31B under Distributed Inference with llm-d | Serves Safety, Decision, and the LLM, each pinned by revision, and can serve your detection model |
+| MCP gateway in Red Hat Connectivity Link | Deploy | Regional | Authorizes each tool call under the deny-unless-allowed rule |
+| Shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) server and job templates in Red Hat Ansible Automation Platform | Deploy | Core | Take `submit_action_request` with the lock, and run the gate of record: Safety check, hold rules, skip table, Decision call, approval node, and audit |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Core | Takes over the gate workflow once its failure branch is built and tested to end in STOP |
+| Billing records, your choice | Deploy | Core | Hold rated usage, bills, holds, and bars |
+| Detection model, rules, and reason codes | Build | Core | Score each case, or wrap your vendor fraud product |
+| `ra-detection-ro` and `billing-facts-ro` tool servers | Build | Core | Return typed aggregates only, with identifiers dropped |
+| Lawful-basis service | Build | Core | Returns the typed result before any read |
+| Evidence store keyed by tool call id | Build | Core | Written by the evidence writer on the gateway's response path with a SHA-256; the gate job reads it for the Safety check |
+| Category list, triage runtime, and capability register | Build | Regional; policy repository | Hold your taxonomy, thresholds, classes, and approver roles, and run the flow |
+| Golden set and gate set of past cases | Build | Your lab | Set the groundedness, Safety, and false-ACT gates |
 
 ## What you need
 
 - [ ] Models: the three slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), compliance ([PB-10](../../../platform/compliance-operating-model/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
-- [ ] Components: one product for each role in the components table
 - [ ] Detection model: your own fraud or revenue assurance model scores every case and runs as a tool; the LLM explains its output and never computes a score
 - [ ] Integrations: read-only tools for the detection model and billing records through the MCP gateway, under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization)
-- [ ] Approval: every clearance, hold, and escalation goes through the action layer, and the approver accepts or rejects it there
-- [ ] Controls: your own leakage and fraud categories, which this entry takes from you rather than from an industry framework
+- [ ] Controls: your own leakage and fraud categories; this entry cites no industry framework
 - [ ] Privacy: the [PB-10 privacy map](../../../platform/compliance-operating-model/README.md#privacy-map-for-gdpr-and-eprivacy) for the subscriber billing data the tools read
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
-- [ ] Placement: the regional site runs Safety, Decision, and the small LLM. The core runs the large LLM.
-
-| Component role | Red Hat product used |
-|---|---|
-| Inference engine for every slot | Red Hat AI Inference (vLLM) |
-| Serving platform for the slots and your detection model | Red Hat OpenShift AI with KServe |
-| Tool gateway for the detection model and billing records | MCP gateway in Red Hat Connectivity Link |
-| Action orchestration: gate, approval, and audit | Automation Orchestrator for Red Hat Ansible Automation Platform |
-| Billing records | Your choice; this design names no product |
+- [ ] Placement: the regional site runs Safety, Decision, and the small LLM in the [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools). The core runs the large LLM.
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the small LLM and the Safety slot with their own pinned revisions and no tool-calling flags.
 
@@ -114,9 +212,10 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Gap | What you add | Source |
 |---|---|---|
 | Fraud signal | Your own fraud or revenue assurance model, served and called as a tool, so the model scores and the LLM explains, as course 202 teaches | [Agent-school 202 Fraud Triage](https://github.com/open-experiments/agent-school/blob/30458bda61cdc1ea939ce7d1fe6b8d425ed2bbad/202-fraud-triage/README.md) |
-| Billing data | Billing, usage, and account records read through checked tools, because the card's training leaves out OSS/BSS workflow tooling | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
+| Billing data | Per-case aggregates from TMF635 and TMF678 or your mediation store, rating system, or data warehouse, read through checked tools, because the card's training leaves out OSS/BSS workflow tooling | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
 | Hold and escalate | Every hold and escalation sent to an approver, because the card asks for human review in high-impact use | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#intended-use) |
 | Gate labels | A gate set of past cases labelled by your analysts, because the Decision label probabilities aren't calibrated for your workload | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
+| Clear class | Whether clearing stays `write_low`, and where your clear ceiling sits, set by your risk owner on past cases, because a wrong clear lets a leak continue | [Agent-school 202 Fraud Triage](https://github.com/open-experiments/agent-school/blob/30458bda61cdc1ea939ce7d1fe6b8d425ed2bbad/202-fraud-triage/README.md) |
 | Language scope | Tests in every language your analysts read cases in, because the card's quality claims cover English text only | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
 
 ## Governance
@@ -129,8 +228,10 @@ Every action class begins at the shadow stage, where the outcome is LOOK. A conf
 |---|---|---|---|
 | Explain a flagged case to the analyst | LOOK, with no action request | None; the analyst decides | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 | Add a case note, `notify` | NOTIFY, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Propose to clear a case or escalate it to the fraud team, `write_low` | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Propose a hold on a charge or account, `write_high` | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose to escalate a case to the fraud team, `write_low` | REVIEW, from the recommend stage up, with a Decision call | The `approver` role |
+| Propose to clear a case at or below your clear ceiling, `write_low` | REVIEW, from the recommend stage up, with a Decision call; STOP above the ceiling | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Propose a charge hold in billing, `write_high` | REVIEW by rule from the recommend stage up | The `approver` role |
+| Propose an account bar through provisioning, `write_high` | REVIEW by rule from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 | Any request the label marks STOP | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
@@ -138,7 +239,7 @@ Every action class begins at the shadow stage, where the outcome is LOOK. A conf
 | LLM groundedness floor | The lowest share of case explanation lines that the model output and records support | Risk owner, with subject-matter expert (SME) review | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md): score SME-checked explanations of past cases with a calibrated judge |
 | Decision false-ACT budget | The highest false-ACT rate accepted on clearances, holds, and escalations | Risk owner | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md#false-act-method): use the false-ACT method on a gate set of past cases |
 | Ceiling for low-risk writes | The highest outcome for clearances and escalations | Risk owner | Raise it only after a canary window with no false ACT label |
-| Ceiling for high-risk writes | The highest outcome for holds | Risk owner | Keep it at REVIEW until the risk owner signs off on canary evidence |
+| Ceiling for high-risk writes | The highest outcome for charge holds and account bars | Risk owner | Keep it at REVIEW until the risk owner signs off on canary evidence |
 | Required approver role per action class | Which role approves REVIEW for each action class | Risk owner | Check approval times and overrides per class in the trace |
 | Trace archive retention period | How long archived prompts and tool payloads are kept before deletion | Data protection officer | Set from the retention period the applicable law and your audit needs require |
 
@@ -157,20 +258,35 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 5 | Use the Decision model's label probabilities for confidence thresholds and routing; serve it on vLLM 0.26 or 0.30 | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
 | 6 | The Safety model is trained to refuse when retrieved context is insufficient | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
 | 7 | Course 202 builds an agent that calls a trained fraud model as a tool and routes each case to clear, hold, or escalate, with human approval on escalation | project documentation | [Agent-school 202 Fraud Triage](https://github.com/open-experiments/agent-school/blob/30458bda61cdc1ea939ce7d1fe6b8d425ed2bbad/202-fraud-triage/README.md) |
+| 8 | TMF635 `ProductUsage` carries the usage type, usage characteristics, rated price, status, and related party of each usage record | project documentation | [TMF635 Usage Management API](https://github.com/tmforum-apis/TMF635_UsageManagement/blob/master/TMF635-Product_Usage_Management-v5.0.0.oas.yaml) |
+| 9 | TMF678 carries customer bills and applied billing rates, including billed state and amounts | project documentation | [TMF678 Customer Bill API](https://github.com/tmforum-apis/TMF678_CustomerBill/blob/master/TMF678-CustomerBill-v5.0.0.oas.yaml) |
 
 ## Deploy and verify
 
-_Stub: this catalog entry has no deploy steps yet._
+Apply these steps in order, in the shadow stage first.
+
+1. Have your data protection officer record the purpose and lawful basis, and supply your category list and reason-code table.
+2. Wrap your detection model and billing aggregates in the two tool servers on the MCP gateway.
+3. Deploy Safety, Decision, the small LLM, and the 31B, each pinned by revision.
+4. Load the capability register with your clear ceiling and approver roles, have each owner set the Governance parameters, and run the [PB-02](../../../platform/evaluation-acceptance/README.md) acceptance on past cases.
+
+| Check | PB-02 gate or parameter |
+|---|---|
+| Explanation lines are supported by the detection output and aggregates | LLM groundedness floor |
+| Escalations and clears stay within the false-ACT budget | Decision false-ACT budget |
+| A clear above the clear ceiling ends in STOP | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
+| No phone number, called number, or account number appears in model context or traces | [Zero-tolerance rules](../../../platform/evaluation-acceptance/README.md#zero-tolerance-rules) |
 
 - Agent-school: 202, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 
-- It never scores a case; your own detection model does, and the LLM explains the score it returns.
-- It never holds a charge or account on its own; an approver accepts every clearance, hold, and escalation through the action layer.
+- It never scores a case; your detection model does, and the LLM explains its score.
+- It never holds a charge or bars an account on its own; an approver accepts every clear, hold, bar, and escalation.
 - It draws no conclusion that a customer committed fraud; analysts and your legal team do.
-- The Decision label probabilities count as uncalibrated until you calibrate them on your own cases.
-- The quality claims cover English only, so explanations in another language need their own evaluation.
+- Whether case aggregates may reach the shared regional pools is an open point for your data protection officer; the alternative is serving those slots at the core.
+- The Decision label probabilities stay uncalibrated until you calibrate them on your cases.
+- The quality claims cover English only; other languages need their own evaluation.
 
 ## Contribute
 
