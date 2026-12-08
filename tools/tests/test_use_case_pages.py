@@ -2094,8 +2094,9 @@ def test_energy_slots_large_llm_writes_report():
 
 
 def test_energy_gate_classes():
-    """Booster windows may reach ACT only at the act stage, within the low-risk
-    ceiling, after the canary; coverage cells never pass REVIEW."""
+    """Windows on fully overlaid booster groups may reach ACT only at the act
+    stage, within the low-risk ceiling, after the canary; a group not known to
+    be fully overlaid never passes REVIEW, and no row switches off a coverage cell."""
     table = table_with_header(ENERGY, "Governance", ACTION_HEADER)
     out = table[0].index(ACTION_HEADER[1])
     rows = table[1:]
@@ -2105,10 +2106,11 @@ def test_energy_gate_classes():
     assert cell.startswith("REVIEW from the recommend stage up"), cell
     for needed in ("ACT", "act stage", "Ceiling for low-risk writes", "Canary window"):
         assert needed in cell, needed
-    coverage = [r for r in rows if "write_high" in r[0] and "coverage" in r[0].lower()]
-    assert len(coverage) == 1, rows
-    assert coverage[0][out].startswith("REVIEW only"), coverage[0][out]
-    assert not re.search(r"\bACT\b", coverage[0][out]), coverage[0][out]
+    partial = [r for r in rows if "write_high" in r[0] and "not known to be fully overlaid" in r[0]]
+    assert len(partial) == 1, rows
+    assert partial[0][out].startswith("REVIEW only"), partial[0][out]
+    assert not re.search(r"\bACT\b", partial[0][out]), partial[0][out]
+    assert not any("coverage cell" in r[0].lower() for r in rows), rows
     report = [r for r in rows if "notify" in r[0] and "report" in r[0].lower()]
     assert len(report) == 1 and report[0][out].startswith("NOTIFY"), rows
     assert any(r[out] == "STOP" for r in rows), rows
@@ -2297,7 +2299,7 @@ def test_slice_parameters_named_without_values():
 # ---------- MOP validation ----------
 
 MOP = REPO_ROOT / "catalog/network-operations/mop-validation/README.md"
-MOP_SLOTS = {"llm", "safety", "decision", "embedding", "reranker"}
+MOP_SLOTS = {"llm", "safety", "embedding", "reranker"}
 MOP_ANCHOR = (
     "https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#operational-procedure-mop-validation-not-performed"
 )
@@ -2334,7 +2336,7 @@ def test_mop_front_matter():
     assert fm.get("platform_blueprints") == [f"PB-{n:02d}" for n in range(1, 12)]
     placement = fm.get("placement") or {}
     assert placement.get("far-edge", {}).get("runs") == []
-    assert set(placement.get("regional", {}).get("runs") or []) == {"embedding", "reranker", "safety", "decision"}
+    assert set(placement.get("regional", {}).get("runs") or []) == {"embedding", "reranker", "safety"}
     assert placement.get("core", {}).get("runs") == ["llm-large"]
 
 

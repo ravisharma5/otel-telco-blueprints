@@ -77,13 +77,8 @@ GUARD_CODES = {
 # and test_rollout_pending_empty_at_roll_out_close requires an empty dict once
 # budgets.yaml no longer keeps a missing Data path section at warning level.
 ROLLOUT_PENDING: dict[str, set[str]] = {
-    "SF002": {
-        "catalog/network-operations/ran-energy-saving/README.md",
-    },
     "GR001": {
         "catalog/ideas/network-automation-review/README.md",
-        "catalog/network-operations/mop-validation/README.md",
-        "catalog/network-operations/ran-energy-saving/README.md",
         "catalog/network-operations/slice-sla-assurance/README.md",
         "catalog/network-operations/transport-ip-diagnostics/README.md",
     },

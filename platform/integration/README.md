@@ -133,7 +133,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
 | Runs on | Regional or core site, beside the OSS, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Broadband digital troubleshooting](../../catalog/business-assurance/broadband-digital-troubleshooting/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md), [RAN and RF health checks](../../catalog/network-operations/ran-rf-health-checks/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Broadband digital troubleshooting](../../catalog/business-assurance/broadband-digital-troubleshooting/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md), [RAN energy saving](../../catalog/network-operations/ran-energy-saving/README.md), [RAN and RF health checks](../../catalog/network-operations/ran-rf-health-checks/README.md) |
 
 #### `tmf-inventory`
 
@@ -148,7 +148,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience |
 | Runs on | Regional or core site, beside the inventory, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md), [MOP validation](../../catalog/network-operations/mop-validation/README.md), [RAN energy saving](../../catalog/network-operations/ran-energy-saving/README.md) |
 
 #### `device-ro`
 
@@ -163,7 +163,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; the server logs in to devices as a read-only user with a client certificate |
 | Runs on | Regional site, on the management network, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the device is unreachable |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Read-only router and 5G core operations](../../catalog/agentic-operations/router-core-read-only-ops/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [Read-only router and 5G core operations](../../catalog/agentic-operations/router-core-read-only-ops/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [MOP validation](../../catalog/network-operations/mop-validation/README.md) |
 
 #### `k8s-cnf-ro`
 
@@ -193,7 +193,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; the server holds no write token |
 | Runs on | Core site or hub, beside the GitOps controller, behind the MCP Gateway |
 | On a bad record | Drop and count an unparseable record; fail closed when the backend is unreachable |
-| Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md) |
+| Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [MOP validation](../../catalog/network-operations/mop-validation/README.md) |
 
 #### `core-sba-ro`
 
@@ -223,7 +223,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; no commit right on any device |
 | Runs on | The execution sandbox described in PB-08 Security, identity, and sandbox |
 | On a bad record | Drop and count an unparseable record; fail closed when a check cannot run. The pre-scan rejects a playbook that sets `check_mode` to anything but a literal true, uses a command lookup such as `pipe`, uses a dynamic include, sets `connection: local` or `delegate_to`, or overrides `module_defaults`; a rejected playbook never runs. The scan is defence in depth, not the boundary: the device account is |
-| Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md) |
+| Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [MOP validation](../../catalog/network-operations/mop-validation/README.md) |
 
 #### `aap-action-intake`
 
@@ -240,7 +240,7 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 | On a bad record | Reject a request that fails schema validation, with the reason; STOP when the lock is unavailable, or when the gate job cannot reach the evidence store or the Safety check |
 | Evidence source | Evidence store keyed by tool call id (for example the agent trace store); an evidence writer the operator builds on the MCP gateway's response path writes each tool result there with its call id, correlation id, and SHA-256 at call time; the agent never writes it |
 | Evidence check | The gate job, not the intake, resolves every call id in `evidence_bundle.tool_results` from the store, recomputes the hash, and builds the Safety contexts only from the stored typed fields; a missing record, a hash mismatch, or a record from another correlation id is an abstain: STOP and notify |
-| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [Broadband digital troubleshooting](../../catalog/business-assurance/broadband-digital-troubleshooting/README.md), [CAMARA customer-care diagnostics](../../catalog/business-assurance/camara-care-diagnostics/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md), [RAN and RF health checks](../../catalog/network-operations/ran-rf-health-checks/README.md) |
+| Use cases | [Governed closed-loop incident handling](../../catalog/agentic-operations/closed-loop-incident-handling/README.md), [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md), [Broadband digital troubleshooting](../../catalog/business-assurance/broadband-digital-troubleshooting/README.md), [CAMARA customer-care diagnostics](../../catalog/business-assurance/camara-care-diagnostics/README.md), [Adaptation ladder on alarm and root-cause triage](../../catalog/network-operations/alarm-triage-adaptation/README.md), [Core network root-cause analysis](../../catalog/network-operations/core-network-rca/README.md), [Cross-domain OSS correlation](../../catalog/network-operations/cross-domain-oss-correlation/README.md), [MOP validation](../../catalog/network-operations/mop-validation/README.md), [RAN energy saving](../../catalog/network-operations/ran-energy-saving/README.md), [RAN and RF health checks](../../catalog/network-operations/ran-rf-health-checks/README.md) |
 
 <!-- generated:mcp-servers end -->
 
