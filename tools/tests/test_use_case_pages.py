@@ -157,7 +157,7 @@ ENTRY_SPECS: dict[str, dict] = {
     },
     "ideas/network-automation-review": {
         "id": "UC-SW-02",
-        "slots": {"embedding", "reranker", "safety", "decision", "llm"},
+        "slots": {"embedding", "reranker", "safety", "llm"},
         "ceiling": "recommend-with-approval",
         "tmf": 2,
         "agent_school": [301],

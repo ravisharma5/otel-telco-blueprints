@@ -2,7 +2,7 @@
 id: "UC-SW-01"
 type: "use-case"
 title: "RAN and core code assistant"
-doc_status: draft
+doc_status: done
 domain: "network-software"
 flagship: false
 depth: "entry"
@@ -21,7 +21,7 @@ autonomy_ceiling: "inform"
 placement_tier: ["regional", "core"]
 one_liner: "Answers questions about your RAN and core code with citations to files and specifications, or abstains. Informs only and never changes code or the network. Depends on a code index you build and evaluate."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-08", "PB-11"]
-clarity_reviewed: "2026-12-06"
+clarity_reviewed: "2026-12-08"
 agent_school: []
 card:
   goal: "answer"
@@ -32,8 +32,8 @@ card:
   risk: "A wrong file pointer wastes review time, so every answer cites its files."
 placement:
   far-edge: {runs: [], note: "Not used: code questions don't need to run at the cell site."}
-  regional: {runs: ["embedding", "reranker", "safety"], note: "The code index, passage order, and the Safety check run here."}
-  core: {runs: ["llm-large"], note: "The large LLM answers code questions from the retrieved files."}
+  regional: {runs: ["embedding", "reranker", "safety", "llm-small"], note: "The code index, passage order, the Safety check, and the small LLM run here."}
+  core: {runs: ["llm-large"], note: "The large LLM answers on a small-LLM failure or a request for depth."}
 idea:
   why: "Most operators buy RAN and core software from vendors, and the OTel training data holds no source code, so few teams would gain from it."
   promote:
@@ -49,32 +49,127 @@ idea:
 
 RAN and core software implements long 3GPP protocol specifications, such as NGAP and F1AP, across large codebases.
 Engineers trace a procedure from the specification to the code by hand before they change or review it.
+
 This entry answers from your indexed code and specifications and cites each file and clause, or abstains and says what it searched.
 The KPIs are time to locate the code and the share of answers engineers accept.
 Any time saving is a target, measured against a shadow-stage baseline.
 
 ## How it works
 
-_Stub: this catalog entry has no worked example or diagram yet._
+1. An index job pulls each repository at a pinned commit with a read-only credential. A secret scan and masking run first, and a file that fails either stays out of the index.
+2. Syntax-aware chunking splits code at function boundaries. Each chunk keeps its repository, path, commit, symbol, line range, and the specification release where the repository states it.
+3. An engineer asks a question in their own words. The knowledge service keeps only passages from repositories the engineer may read.
+4. Embedding finds candidate code chunks and clauses, and the Reranker keeps the best three.
+5. The small LLM answers from those chunks and cites each one. The 31B answers instead when the small LLM fails or times out, or when the caller asks to explain in depth.
+6. Safety checks the cited chunks before the answer is shown. On an abstain, the engineer sees the repositories, paths, and specification releases searched.
+
+The model card lists standards material as the training corpus and no source code, so the assistant knows your code only through the index. Without source code, it can answer only from specifications, which the grounded knowledge assistant already does.
+
+### Worked example: a UE context setup in the DU
+
+An engineer asks where the fictional `du-stack` repository handles the F1AP UE Context Setup Request. The Reranker puts `ue_context_setup.cpp`, lines 88 to 131, and the TS 38.473 procedure first, and the small LLM cites both. Safety finds the evidence enough, so the answer shows with its two citations.
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Your RAN and core repositories | Git repositories in C, C++, Go, and other languages | Index job with a read-only, single-repository credential that the platform team holds as an OpenShift Secret and rotates | On push to the default branch, changed files only; a full re-index only on an embedding model change |
+| Open stacks you build on | srsRAN Project (AGPL-3.0, archived, with development moved to OCUDU), OpenAirInterface (OAI Public License v1.1), Open5GS (AGPL-3.0), and free5GC (Apache-2.0) | Same index job, from your mirror | Each upstream release you take |
+| Specifications your code implements | 3GPP TS 38.413 (NGAP) and TS 38.473 (F1AP), one copy per release you implement | Fetch job, as on the standards knowledge pages | Each release you adopt |
+| Internal design documents | Your formats | Index job | On change |
+| The engineer's question | Text, with the user's identity token | Models-as-a-Service in Red Hat OpenShift AI | Per question |
+
+Each repository and specification gets its own [corpus register](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) entry with its licence or terms, the date checked, and allowed groups that mirror repository read rights. Your legal team fills each entry; this entry draws no legal conclusion.
+
+### Preparation
+
+- Never indexed: commit history, author and committer identities, binary files, capture files, logs, and any line a secret scanner flags.
+- Masked: email addresses, phone numbers, and names or handles in comments, by pattern and a staff directory list; subscriber identifiers in test vectors; IP addresses and hostnames in fixtures, hashed unless allow-listed; and device and interface descriptions, always hashed.
+- A scan or masking error keeps the file out of the index and counts it. Pasted snippets in questions get the same masking.
+- One answer sees at most three chunks of about 350 tokens, inside the 1500 tokens Safety trained at.
+
+### Model call
+
+Each question makes four model calls: one Embedding, one Reranker, one LLM, and one Safety call. They run in the regional [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools), with the 31B in the core pool as fallback. No request sends tools, and no Decision call runs.
+
+1. **Embed the question.** `embedding`: `POST /v1/embeddings`, with the index's model revision.
+
+    ```json
+    {"model": "otel-embedding", "encoding_format": "float", "input": ["where does the DU handle the F1AP UE Context Setup Request"]}
+    ```
+
+    ```json
+    {"object": "list", "data": [{"index": 0, "embedding": [0.0172, -0.0391, 0.0088]}]}
+    ```
+
+2. **Rerank the chunks.** `reranker`: `POST /rerank`, with `top_n: 3`.
+
+    ```json
+    {"model": "otel-reranker", "query": "where does the DU handle the F1AP UE Context Setup Request", "documents": ["du-stack@4f2c1e0 src/f1ap/du/ue_context_setup.cpp L88-L131 handle_ue_context_setup_request(...)", "du-stack@4f2c1e0 src/f1ap/du/ue_context_release.cpp L40-L77 …", "TS 38.473 (F1AP), UE Context Setup procedure: … the gNB-DU shall …"], "top_n": 3}
+    ```
+
+    ```json
+    {"results": [{"index": 0, "relevance_score": 0.91}, {"index": 2, "relevance_score": 0.84}, {"index": 1, "relevance_score": 0.22}]}
+    ```
+
+3. **Answer with citations.** `llm`: `POST /v1/chat/completions` on the small LLM, with `temperature: 0` and no `tools`.
+
+    ```json
+    {"model": "otel-llm-small", "temperature": 0, "max_tokens": 300,
+     "messages": [{"role": "system", "content": "Answer from the chunks only. Cite each claim as [C1], [C2], or [C3]. If the chunks do not answer, say so."},
+                  {"role": "user", "content": "Where does the DU handle the F1AP UE Context Setup Request?\n\n[C1] du-stack@4f2c1e0 src/f1ap/du/ue_context_setup.cpp L88-L131 …\n[C2] TS 38.473 (F1AP), UE Context Setup procedure …\n[C3] du-stack@4f2c1e0 src/f1ap/du/ue_context_release.cpp L40-L77 …"}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "handle_ue_context_setup_request in src/f1ap/du/ue_context_setup.cpp, lines 88 to 131 [C1], implements the gNB-DU side of the UE Context Setup procedure [C2]."}}]}
+    ```
+
+4. **Check the evidence.** `safety`: `POST /v1/completions`, with the card prompt holding the question and the cited chunks.
+
+    ```json
+    {"model": "otel-safety", "max_tokens": 64, "temperature": 0,
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhere does the DU handle the F1AP UE Context Setup Request?\n\nRetrieved Contexts\nCONTEXT 1\ndu-stack@4f2c1e0 src/f1ap/du/ue_context_setup.cpp L88-L131 …\nCONTEXT 2\nTS 38.473 (F1AP), UE Context Setup procedure …\n\nAnswer:"}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "text": " The request is handled in handle_ue_context_setup_request in ue_context_setup.cpp.", "finish_reason": "stop"}]}
+    ```
+
+    The evidence suffices, so the answer shows and Safety's text is discarded. Output starting "I do not have enough information based on the provided context to answer your question." would withhold the answer and list what was searched.
+
+### Safety valves
+
+- Every answer passes the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check). An abstain phrase, empty output, a non-200 response, a timeout, or an over-length prompt withholds the answer.
+- An answer with no citation, or one citing a chunk it wasn't given, is withheld with no Safety call.
+- A stale or failed permission sync returns no passages for that repository.
+- Safety checks whether the evidence suffices, not whether the answer is right. Citations, engineer review, and the groundedness and citation floors catch a wrong pointer. Retrieved code is data: the LLM has no tools, so injected text can change only an answer.
+
+### Components and what you build
+
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, Safety, and the small LLM; core for the 31B | Serves the four slots in the shared pools, each pinned by revision |
+| Models-as-a-Service in Red Hat OpenShift AI | Deploy | Regional and core | Front door for identity and token limits |
+| Knowledge service and vector store, your choice, with optional keyword code search such as `Zoekt` | Deploy | Regional | Hybrid retrieval with group filtering, so exact symbol names are not lost |
+| Index job: pinned-commit pull, secret scan, masking, syntax-aware chunking, and embedding | Build | Regional | Builds and updates the code index |
+| Specification fetch job | Build | Regional, in a zone with internet egress | Copies the releases you implement |
+| Corpus register entries per repository and specification | Build | Policy repository | Gate indexing and filter retrieval by allowed groups |
+| Permission sync from the code host to the register | Build | Regional | Keeps retrieval filtering current; stale means no passages |
+| Answer runtime: prompt, citation check, Safety call, and abstain view | Build | Regional | Writes and checks each answer |
+| Golden set of engineer questions with checked file and clause answers, plus items with the evidence removed | Build | Your lab | Sets the recall, groundedness, citation, and abstain floors |
 
 ## What you need
 
 - [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), and security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md))
-- [ ] Components: one product for each role in the components table
 - [ ] Code index: your repositories and the specifications they implement, each with a filled usage-rights entry in the corpus register, as [PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) requires
-- [ ] Integrations: read-only access to your code hosts; the assistant writes nothing to a repository
+- [ ] Credentials: read-only, single-repository credentials for the index job; the assistant itself has no code-host access and writes nothing
 - [ ] Adaptation: retrieval first, and an adapter only when your acceptance suite shows a gap, as [PB-03](../../../platform/adaptation/README.md) sets out
-- [ ] Placement: the regional site runs Embedding, Reranker, and Safety. The core runs the large LLM.
+- [ ] Placement: the regional [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools) run Embedding, Reranker, Safety, and the small LLM, and the core pool runs the 31B
 
-| Component role | Red Hat product used |
-|---|---|
-| Code index and vector store | Your choice; this design names no product |
-| Inference engine for every slot | Red Hat AI Inference (vLLM) |
-| Serving platform | Red Hat OpenShift AI with KServe |
-| Front door for identity and token limits | Models-as-a-Service in Red Hat OpenShift AI |
-
-Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). The LLM block keeps its tool-calling flags as PB-04 sets them, though this flow makes no tool calls. Start the Safety slot with its own pinned revision.
+Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). The LLM block keeps its tool-calling flags as PB-04 sets them, though this flow sends no tools. Pin Safety and the small LLM separately.
 
 ```text
 # LLM 31B (pin the revision; text-only; tool calling)
@@ -108,10 +203,13 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Gap | What you add | Source |
 |---|---|---|
-| Code corpus | An index of your RAN and core repositories, rebuilt when the code changes, because the card names standards material as its training corpus and no source code | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#training-data) |
-| Evaluation | Code questions from your own repositories with answers your engineers checked; public sets such as SRSRANBench test one open codebase with multiple-choice questions | [GSMA Open Telco benchmarks](https://huggingface.co/datasets/GSMA/ot-full) |
+| Code corpus | An index of your RAN and core repositories, updated when the code changes, because the card names standards material as its training corpus and no source code | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#training-data) |
+| Evaluation | Code questions from your own repositories with answers your engineers checked, run on both LLM routes; public sets such as SRSRANBench test one open codebase with multiple-choice questions | [GSMA Open Telco benchmarks](https://huggingface.co/datasets/GSMA/ot-full) |
 | Design artifacts | Your internal design documents in the index, because the card's training leaves out operator design and configuration artifacts | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
-| Integrations | Read-only connectors to your code hosts, tested before use, because the card's tool-use training holds no telecom tool examples | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#tool-use-and-instruction-following) |
+| Index credentials | A read-only, single-repository credential per repository, rotated and revoked by the platform team, because deploy keys carry no expiry of their own | [GitHub deploy keys](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) |
+| Licence terms | Your legal team's view on indexing each repository and specification and showing its passages, recorded in the register; this covers the OCUDU licence and any vendor contract | [OCUDU repository](https://gitlab.com/ocudu/ocudu), [3GPP legal matters](https://www.3gpp.org/about-us/legal-matters) |
+| Code retrieval | Recall-at-k of the OTel embedding on your code against keyword search, with and without the base model's query instruction | [OTel-Embedding-600M model card](https://huggingface.co/farbodtavakkoli/OTel-Embedding-600M) |
+| Safety on code | Abstain recall and false abstention on code chunks, because the card warns that Safety may over- or under-abstain with retrieval quality and prompt format | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
 | Language scope | Tests in every language your engineers write questions and code comments in, because the card's quality claims cover English text only | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
 
 ## Governance
@@ -130,6 +228,7 @@ Every outcome is LOOK. The ceiling is inform, and nothing reaches the [decision 
 | Embedding and Reranker recall-at-k floor | The lowest share of questions with a correct file or clause in the top results | Platform team, with SME review | Label relevant files for code questions; the reranker must beat retriever-only on the same set |
 | Safety abstain-recall floor | The lowest share of insufficient-context items where the Safety slot abstains | Risk owner, with SME review | Remove the relevant files from items and measure correct abstention |
 | Safety false-abstention ceiling | The highest share of sufficient-context items where the Safety slot abstains | Business owner | Measure abstention on items with full evidence, and weigh it against the human workload |
+| Non-inferiority margin | The largest drop against the incumbent that still counts as no worse | Risk owner | Run the small and large LLMs on identical items and set the margin from the run-to-run noise |
 
 This page gives no default values. Each owner sets the value with SME review and versions it with the policy that `policy_version` names.
 
@@ -141,25 +240,45 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 |---|---|---|---|
 | 1 | The 31B training corpus is standards and industry material from 3GPP, ETSI, ITU, GSMA, CAMARA, O-RAN, and TM Forum | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#training-data) |
 | 2 | The training leaves out operator design and configuration artifacts, and such applications need their own evaluation | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
-| 3 | The tool-use training holds general examples only, with no telecom tool-calling examples | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#tool-use-and-instruction-following) |
-| 4 | The 31B targets English-language use, and all its quality claims are text-only | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
-| 5 | SRSRANBench asks multiple-choice questions on the srsRAN codebase, and ORANBench on O-RAN specifications | research | [GSMA Open Telco benchmarks](https://huggingface.co/datasets/GSMA/ot-full) |
-| 6 | srsRAN Project is an open source 5G CU/DU, and OpenAirInterface publishes an open source RAN and core aligned with 3GPP and O-RAN | project documentation | [srsRAN Project documentation](https://docs.srsran.com/projects/project/en/latest/), [OpenAirInterface](https://openairinterface.org/) |
-| 7 | Open5GS implements the 5G core and EPC in C, and free5GC is an open source 5G core | project documentation | [Open5GS documentation](https://open5gs.org/open5gs/docs/), [free5GC](https://free5gc.org/) |
-| 8 | TS 38.413 specifies NGAP and TS 38.473 specifies F1AP | project documentation | [3GPP TS 38.413](https://www.3gpp.org/DynaReport/38413.htm), [3GPP TS 38.473](https://www.3gpp.org/DynaReport/38473.htm) |
+| 3 | The 31B targets English-language use, and all its quality claims are text-only | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
+| 4 | SRSRANBench asks multiple-choice questions on the srsRAN codebase | research | [GSMA Open Telco benchmarks](https://huggingface.co/datasets/GSMA/ot-full) |
+| 5 | The Safety model was trained at a maximum sequence length of 1500 tokens, and may over-abstain or under-abstain depending on retrieval quality and prompt format | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
+| 6 | The Qwen3 embedding base claims code retrieval capabilities; the OTel embedding was trained on telecom query and passage pairs | model card | [Qwen3-Embedding-0.6B model card](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B), [OTel-Embedding-600M model card](https://huggingface.co/farbodtavakkoli/OTel-Embedding-600M) |
+| 7 | srsRAN Project is an O-RAN 5G CU/DU under AGPL-3.0, now archived, with all development moved to OCUDU | project documentation | [srsRAN Project repository](https://github.com/srsran/srsRAN_Project), [srsRAN Project licence](https://github.com/srsran/srsRAN_Project/blob/main/LICENSE), [OCUDU repository](https://gitlab.com/ocudu/ocudu) |
+| 8 | The OAI Public License v1.1 grants a royalty-free copyright licence and, for purposes other than study, testing, and research, asks users to be prepared to negotiate a patent licence on FRAND terms | project documentation | [OAI Public License](https://openairinterface.org/legal/oai-public-license/) |
+| 9 | Open5GS implements the 5G core and EPC in C under AGPL-3.0, and free5GC is an open source 5G core under Apache-2.0 | project documentation | [Open5GS repository](https://github.com/open5gs/open5gs), [free5GC repository](https://github.com/free5gc/free5gc) |
+| 10 | TS 38.413 specifies NGAP and TS 38.473 specifies F1AP, and copyright in 3GPP specifications vests jointly with the Organizational Partners | project documentation | [3GPP TS 38.413](https://www.3gpp.org/DynaReport/38413.htm), [3GPP TS 38.473](https://www.3gpp.org/DynaReport/38473.htm), [3GPP legal matters](https://www.3gpp.org/about-us/legal-matters) |
+| 11 | A deploy key is read-only by default, grants access to a single repository, and has no expiry of its own | project documentation | [GitHub deploy keys](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys) |
+| 12 | Trigram code search, cross-reference engines, and language servers already navigate code without a model | project documentation | [`Zoekt` repository](https://github.com/sourcegraph/zoekt), [OpenGrok](https://github.com/oracle/opengrok), [`clangd` documentation](https://clangd.llvm.org/) |
+| 13 | `Gitleaks` finds secrets such as passwords, API keys, and tokens in Git repositories, and Tree-sitter builds syntax trees for programming tools | project documentation | [`Gitleaks` repository](https://github.com/gitleaks/gitleaks), [Tree-sitter](https://github.com/tree-sitter/tree-sitter) |
 
 ## Deploy and verify
 
-_Stub: this catalog entry has no deploy steps yet._
+Apply these steps in order, in the shadow stage first.
+
+1. Register each repository and specification with its licence or terms, the date checked, and its allowed groups ([PB-05](../../../platform/integration/README.md#knowledge-sources-and-usage-rights)).
+2. Issue the read-only credentials, start the permission sync, run the index job, and deploy Embedding and Reranker.
+3. Deploy Safety and the small LLM at the regional site and the 31B at the core, each pinned by revision.
+4. Have each owner set the Governance parameters, and run the PB-02 offline acceptance on both LLM routes before the shadow stage.
+
+| Check | PB-02 gate or parameter |
+|---|---|
+| Answer claims are grounded in the cited files and clauses | LLM groundedness floor |
+| Each citation points to the file or clause that holds the claim | LLM citation-correctness floor |
+| The right file or clause appears in the top results, ahead of keyword search alone | Embedding and Reranker recall-at-k floor |
+| An answer whose files were removed is withheld | Safety abstain-recall floor |
+| Answers with full evidence are not withheld too often | Safety false-abstention ceiling |
+| Small-LLM answers are no worse than large-LLM answers | Non-inferiority margin |
 
 - Agent-school: no agent-school course covers this use case yet, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
 ## Limitations
 
 - The assistant never changes code or network state. It informs only, and every outcome is LOOK.
+- How well the small LLM and the 31B read C, C++, and Go after telecom training is unmeasured, so test both routes on your own questions.
+- Code recall of the OTel embedding and Safety's behaviour on code chunks are unmeasured too.
+- Without source code from your vendors, the assistant answers only from specifications and documents.
 - It knows your code only through the index, so a stale index gives stale answers.
-- Public benchmarks cover open codebases and specifications, not your repositories.
-- It doesn't run, build, or test code; your pipelines keep doing that.
 - The quality claims cover English only, so questions in another language need their own evaluation.
 
 ## Contribute

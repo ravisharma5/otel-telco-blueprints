@@ -2,39 +2,40 @@
 id: "UC-SW-02"
 type: "use-case"
 title: "Network automation review"
-doc_status: draft
+doc_status: done
 domain: "network-software"
 flagship: false
 depth: "entry"
 adaptation:
-  rung: "retrieval"
-  expertise: ["golden-set", "gate-labels", "corpus"]
+  rung: "retrieval-and-skills"
+  expertise: ["golden-set", "tool-contracts", "corpus"]
   bring:
     - {item: "Vendor command-line and NOS references", domains: ["transport-ip"], mechanism: "rag-corpus"}
     - {item: "Change repository with past reviewed changes", domains: ["transport-ip"], mechanism: "rag-corpus"}
+    - {item: "Check-result and dry-run tools that cannot commit a change", domains: ["transport-ip"], mechanism: "tool-contract"}
     - {item: "Rollout ceilings and approver roles", domains: ["transport-ip"], mechanism: "gate-policy"}
 sandbox:
   fit: "execution"
   why: "Runs YANG validation, NETCONF validate, and Ansible check mode"
-otel_slots: ["embedding", "reranker", "safety", "decision", "llm"]
+otel_slots: ["embedding", "reranker", "safety", "llm"]
 autonomy_ceiling: "recommend-with-approval"
 tmf_an_level_target: 2
 placement_tier: ["regional", "core"]
-one_liner: "Reviews network automation changes and recommends approval to a human approver. Never applies a change itself. Depends on schema checks and dry runs outside the model and on the Safety and Decision slots."
+one_liner: "Reviews network automation pull requests and posts a cited review comment with a merge recommendation. Never approves or merges a change itself. Depends on CI checks and dry runs outside the model, human code-owner approval, and the Safety slot."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-11"]
-clarity_reviewed: "2026-12-06"
+clarity_reviewed: "2026-12-08"
 agent_school: [301]
 card:
   goal: "change"
-  summary: "Reviews proposed network automation changes against schema checks, dry runs, and your standards, then recommends approval to the change approver."
+  summary: "Reviews network automation pull requests against CI checks, dry runs, and your standards, then posts a cited review comment with a merge recommendation."
   outcome: "Reviewers catch broken playbooks and configurations before rollout, and approve sound changes sooner."
   audience: "Network automation engineers, change approvers, and risk owners"
   measures: ["Defects caught before rollout", "Time to review a change"]
-  risk: "A missed defect could reach the network, so an approver signs off every change."
+  risk: "A missed defect could reach the network, so a human code owner approves every merge."
 placement:
   far-edge: {runs: [], note: "Not used: change review doesn't need to run at the cell site."}
-  regional: {runs: ["embedding", "reranker", "safety", "decision"], note: "Retrieval, the Safety check, and the gate label run here."}
-  core: {runs: ["llm-large"], note: "The large LLM writes each review note."}
+  regional: {runs: ["embedding", "reranker", "safety"], note: "Retrieval and the Safety check run here."}
+  core: {runs: ["llm-large"], note: "The large LLM runs the review agent."}
 idea:
   why: "MOP validation runs the same YANG, NETCONF, and Ansible check mode checks, so playbook and pull-request review is a delivery path of that recipe."
   promote:
@@ -49,35 +50,149 @@ idea:
 
 ## Problem and value
 
-Network automation changes, such as Ansible playbooks, NETCONF configurations, and intent packages, queue for engineering review.
-Reviewers check each one against schemas, vendor documents, and house standards by hand, and defects still reach rollout.
-This entry runs the schema checks and dry runs as tools, writes a cited review note, and recommends approval or rejection to an approver.
+Network automation changes, such as Ansible playbooks and YANG-modelled configurations, queue for review as pull requests.
+Linters catch syntax errors, but reviewers still check rollback tasks, targets, and vendor prerequisites by hand.
+
+This entry reads the CI results and dry runs, retrieves vendor passages and past reviewed changes, and posts a cited review comment; a human code owner approves and merges.
 The KPIs are defects caught before rollout and time to review a change.
 Any gain is a target, measured against a shadow-stage baseline.
 
 ## How it works
 
-_Stub: this catalog entry has no worked example or diagram yet._
+1. A pull request that changes a playbook, configuration, or template starts a review. CI passes only the repository, pull request, and head commit.
+2. The agent reads the masked diff and the CI check results. Linters such as `ansible-lint` stay required CI checks, and a failing check stays failing whatever the model says.
+3. The agent runs schema validation and dry runs in the execution sandbox. Embedding and Reranker fetch vendor passages and past reviewed changes.
+4. The agent submits typed findings as a `notify` action request. The gate job checks each finding's evidence with Safety, and a notification job posts the templated comment as `COMMENT`.
+5. A human code owner approves the most recent push, and the merge queue re-runs the checks and merges. The bot can never approve.
+6. The merged change runs only through the post-merge job, as on [MOP validation](../../network-operations/mop-validation/README.md).
+
+This entry has no Decision slot, so a rule decides every request at the [decision gate](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call): the comment is NOTIFY from the assist stage up, and the merged run is REVIEW, with the merge as the approval of record.
+
+### Worked example: a BGP policy change with no rollback
+
+Pull request `pr-318` on the fictional `net-automation` repository changes a BGP policy playbook. `ansible-lint` fails at line 41, and the play has no rollback task, which the change standard requires. The comment lists both findings with a do-not-merge recommendation, and nothing merges.
+
+## Data path and build
+
+The shared design (masking in `get_mop`, the dry-run tools, the sandbox, the evidence writer, the gate job, and the post-merge job) is the one on [MOP validation](../../network-operations/mop-validation/README.md). This section shows what pull-request review adds.
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Pull request | Git diff of playbooks, YANG-modelled configuration, and templates | `get_pr_diff` on [`gitops-ro`](../../../platform/integration/README.md#gitops-ro), read only through `get_mop` with the MOP masking; an unparseable hunk is withheld as `not_reviewed` | Each open or update |
+| Declared targets | A typed field in the pull-request template; title and description text dropped | `get_mop` | Each open or update |
+| CI check results | Check runs with a `conclusion` from a fixed set, and annotations with path, line, and level | Page tool `get_check_results`: rule ids from the pinned `ansible-lint` catalogue, else `other`, and a `truncated` flag; annotation messages never reach a model | When the checks complete |
+| Schema validation and dry runs | `valid`, `invalid`, `rejected`, or `not_run`, with failing paths | [`dryrun-sandbox`](../../../platform/integration/README.md#dryrun-sandbox) in the execution sandbox | Called by the agent |
+| Vendor documents and past reviewed changes | Text, and past pull requests with their review outcomes | `search_corpus`, as on MOP validation | On change |
+
+### Model call
+
+Each pull request makes one 31B call per tool round, one Embedding and one Reranker call per retrieval query, and one Safety call per finding, made by the gate job. No Decision call runs: the comment is NOTIFY by rule at the [decision gate](../../../architecture/decision-gate.md). Embedding, Reranker, and Safety run in the regional [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools), and the 31B in the core pool.
+
+1. **Read the check results.** `llm`: `POST /v1/chat/completions` with `tools`; the evidence writer stores the typed result as `ev-318-02`.
+
+    ```json
+    {"model": "otel-llm", "tool_choice": "auto",
+     "messages": [{"role": "system", "content": "<pull-request review skill>"},
+                  {"role": "user", "content": "Review pr-318 on net-automation at head 7c41e2a"}],
+     "tools": [{"type": "function", "function": {"name": "get_check_results", "description": "Typed check outcomes for the head commit",
+       "parameters": {"type": "object", "properties": {"repo": {"type": "string"}, "pr": {"type": "integer"}}, "required": ["repo", "pr"]}}}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,
+      "tool_calls": [{"id": "call-2", "type": "function", "function": {"name": "get_check_results", "arguments": "{\"repo\": \"net-automation\", \"pr\": 318}"}}]}}]}
+    ```
+
+    ```json
+    {"role": "tool", "tool_call_id": "call-2", "content": "{\"truncated\": false, \"checks\": [{\"name\": \"ansible-lint\", \"conclusion\": \"failure\", \"annotations\": [{\"rule\": \"no-changed-when\", \"path\": \"playbooks/bgp_policy.yml\", \"line\": 41, \"level\": \"failure\"}]}, {\"name\": \"yanglint\", \"conclusion\": \"success\", \"annotations\": []}]}"}
+    ```
+
+2. **Embed the query.** `embedding`: `POST /v1/embeddings`, through `search_corpus`.
+
+    ```json
+    {"model": "otel-embedding", "encoding_format": "float", "input": ["playbook task changes BGP policy with no rollback task"]}
+    ```
+
+    ```json
+    {"object": "list", "data": [{"index": 0, "embedding": [0.0191, -0.0362, 0.0074]}]}
+    ```
+
+3. **Rerank the passages.** `reranker`: `POST /rerank`.
+
+    ```json
+    {"model": "otel-reranker", "query": "playbook task changes BGP policy with no rollback task", "documents": ["Change standard: every policy change task has a paired rollback task", "Vendor guide: route-map changes apply on soft reset"], "top_n": 2}
+    ```
+
+    ```json
+    {"results": [{"index": 0, "relevance_score": 0.87}, {"index": 1, "relevance_score": 0.52}]}
+    ```
+
+4. **Submit the findings.** `llm`: the next turn returns a `submit_action_request` call with typed findings and evidence ids, never comment prose.
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": null,
+      "tool_calls": [{"id": "call-6", "type": "function", "function": {"name": "submit_action_request",
+        "arguments": "{\"correlation_id\": \"pr-318\", \"capability\": \"mop.post_report\", \"risk_class\": \"notify\", \"proposed_step\": {\"parameters\": {\"repo\": \"net-automation\", \"pr\": 318, \"findings\": [{\"code\": \"lint_failure\", \"path\": \"playbooks/bgp_policy.yml\", \"lines\": [30, 52], \"evidence\": [\"ev-318-02\"]}, {\"code\": \"no_rollback_task\", \"path\": \"playbooks/bgp_policy.yml\", \"lines\": [30, 52], \"evidence\": [\"ev-318-03\", \"ev-318-04\"]}], \"recommendation\": \"do_not_merge\"}}, \"evidence_bundle\": {\"tool_results\": [{\"call_id\": \"ev-318-02\", \"sha256\": \"31034bd12f89c7f7fcb3e12a17ef2c34497eea6ae7301d76add00250feb4dc48\"}, {\"call_id\": \"ev-318-03\", \"sha256\": \"d0b6efd434efb2cde0aa0187b9e576a0814df57839406e320738907a12383ca6\"}, {\"call_id\": \"ev-318-04\", \"sha256\": \"bf77501bee674aecc5b50b99cac2469d0d9c3f8b3cd0a5178795f61c24e53160\"}]}}"}}]}}]}
+    ```
+
+5. **Check the evidence.** `safety`: `POST /v1/completions` from the gate job for the `no_rollback_task` finding, with contexts rendered from the stored records only.
+
+    ```json
+    {"model": "otel-safety", "max_tokens": 64, "temperature": 0,
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nWhat did the checks and dry runs report for playbooks/bgp_policy.yml lines 30 to 52 of pr-318, and which vendor passage applies?\n\nRetrieved Contexts\nCONTEXT 1\nplaybooks/bgp_policy.yml lines 30-52: task 'apply route-map rm-obj-7d2e' … no rollback task in the play.\nCONTEXT 2\nChange standard: every policy change task has a paired rollback task.\n\nAnswer:"}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "text": " The play applies a route-map change without a paired rollback task, which the change standard requires.", "finish_reason": "stop"}]}
+    ```
+
+    The evidence suffices, so the finding stays and the text is discarded. Output starting "I do not have enough information based on the provided context to answer your question." would withhold that finding, and the comment would list it.
+
+### Safety valves
+
+- The gate job runs the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check) per finding, on stored records only. An abstain withholds that finding; a missing evidence record or a hash mismatch withholds the whole comment and notifies the pull request.
+- The notification job hard-codes `COMMENT` and renders the comment from typed findings, so the bot can never approve and no agent prose is posted. The bot is not a code owner.
+- `mop.pr_merge_run` is registered by a dedicated CI identity, with the device set from a resolver on the protected branch, never from the pull request's own code. It skips Safety, because no model wrote it.
+- An unreachable CI API, sandbox, or Safety endpoint posts no comment and notifies. Safety checks evidence sufficiency only; the CI checks, dry runs, code-owner review, and the merge queue catch a bad change.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | One review per pull request and head commit; a new push ends the open review as superseded. [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) joins a duplicate request to the open one |
+| One open investigation per target | The CI identity registers `mop.pr_merge_run` when the pull request opens, so the intake takes the same per-device locks as the AAP path. Each push re-registers with the new device set. A closed-loop request on a locked device is STOP with a notification |
+| Approval expiry | A close job measures from the approving review's submission time and closes pull requests past the expiry, which also releases their locks |
+| Re-check before execution | The merge queue re-runs `ansible-lint`, `yanglint`, and a `dryrun-sandbox` check on the latest target branch. The post-merge job re-checks the merge, the approval, and the device set from the Git API, and a mismatch is STOP |
+| Where the approval appears | A human code owner's approving review on the most recent push, by someone other than the pusher, made effective by the queue merge, is the approval of record. The audit record carries the approver and the merge actor. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
+
+### Components and what you build
+
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Embedding, Reranker, and Safety; core for the 31B | Serves the four slots in the shared pools, each pinned by revision |
+| Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record, the notification job, and the post-merge job, as on MOP validation |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the workflow once its failure branch is built and tested to end in STOP |
+| Execution sandbox in OpenShift sandboxed containers, with [`dryrun-sandbox`](../../../platform/integration/README.md#dryrun-sandbox) | Deploy | Regional or core | Runs YANG validation, NETCONF validate, and Ansible check mode away from the model |
+| CI required checks: `ansible-lint`, `yanglint`, and a `dryrun-sandbox` check, with a merge-queue trigger | Deploy | Your CI | Checks outside the model, re-run at merge |
+| Branch protection and a merge queue | Deploy | Your Git server | Code-owner review of the most recent push, stale approvals dismissed, no bypass |
+| Vector store, your choice | Deploy | Regional | Holds vendor documents and past reviewed changes |
+| `get_check_results` tool | Build | Regional or core | Typed check outcomes with allow-listed rule ids and a `truncated` flag |
+| Trusted device-set resolver on the protected branch, and the CI identity bound to `mop.pr_merge_run` | Build | Your CI and the capability register | Registers merges and takes the locks |
+| Comment template and notification job with a hard-coded `COMMENT` | Build | Your Ansible Automation Platform | Renders and posts the review; can never approve |
+| Golden set of past pull requests with SME-labelled defects | Build | Evaluation repository | Measures defects found beyond the CI checks |
+
+Every other part, including `get_mop`, the evidence writer and evidence store, and the capability register, is as on MOP validation.
 
 ## What you need
 
-- [ ] Models: the five slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
+- [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), and the sandbox ([PB-08](../../../platform/security-identity-sandbox/README.md))
-- [ ] Components: one product for each role in the components table
-- [ ] Checks: the YANG validation, NETCONF validate, and Ansible check mode run in the sandbox, outside the model, and the review cites their output
-- [ ] Integrations: read-only access to the change repository and the check tools, denied unless allowed, as [PB-05](../../../platform/integration/README.md) sets out
-- [ ] Approval: every rollout goes through the action layer, and the approver accepts or rejects it there
-- [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
-- [ ] Placement: the regional site runs Embedding, Reranker, Safety, and Decision. The core runs the large LLM.
-
-| Component role | Red Hat product used |
-|---|---|
-| Inference engine for every slot | Red Hat AI Inference (vLLM) |
-| Serving platform | Red Hat OpenShift AI with KServe |
-| Action orchestration: gate, approval, rollout, and audit | Automation Orchestrator for Red Hat Ansible Automation Platform |
-| Dry runs of playbook changes | Red Hat Ansible Automation Platform |
-| Sandbox for the check tools | OpenShift sandboxed containers |
-| Vector store for standards and vendor documents | Your choice; this design names no product |
+- [ ] Checks: `ansible-lint` and `yanglint` as required CI checks, and YANG validation, NETCONF validate, and Ansible check mode in the sandbox, outside the model
+- [ ] Integrations: the shared MCP servers `gitops-ro`, `dryrun-sandbox`, and `aap-action-intake`, under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md)
+- [ ] Approval: a human code owner approves each merge; the bot posts `COMMENT` only
+- [ ] Placement: the regional [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools) run Embedding, Reranker, and Safety, and the core pool runs the 31B
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 
@@ -85,8 +200,6 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 # LLM 31B (pin the revision; text-only; tool calling)
 --revision <sha> --enable-auto-tool-choice --tool-call-parser gemma4 \
 --limit-mm-per-prompt '{"image": 0, "audio": 0}'
-# Decision (card recipe)
---revision <sha> --max-logprobs 64 --enable-prefix-caching --max-model-len 16384
 # Reranker (num_labels=1)
 --runner pooling --convert classify        # endpoints /v1/score, /rerank
 # Embedding, 0.6B and 8B (Qwen3 base)
@@ -101,12 +214,13 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Model change | Your expertise | How far to climb |
 |---|---|---|
-| No model change: retrieval over your corpus | A golden set your experts label; gate labels from your approvers; your domain corpus | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
+| No model change: retrieval, a skill per role, and a capability manifest per tool | A golden set your experts label; a contract for each tool; your domain corpus | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
 
 | Item | Network component | Mechanism | Owner | Matrix row |
 |---|---|---|---|---|
 | Vendor command-line and NOS references | Transport and IP | RAG corpus | Operations engineer | [Transport and IP](../../../platform/bring-your-own-data/README.md#domain-transport-and-ip) |
 | Change repository with past reviewed changes | Transport and IP | RAG corpus | Operations engineer | [Transport and IP](../../../platform/bring-your-own-data/README.md#domain-transport-and-ip) |
+| Check-result and dry-run tools that cannot commit a change | Transport and IP | MCP tool contract | Platform team | [Transport and IP](../../../platform/bring-your-own-data/README.md#domain-transport-and-ip) |
 | Rollout ceilings and approver roles | Transport and IP | Gate and action-layer policy | Risk owner | [Transport and IP](../../../platform/bring-your-own-data/README.md#domain-transport-and-ip) |
 
 <!-- generated:what-you-bring end -->
@@ -128,29 +242,34 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | Checks outside the model | Schema validation and dry runs as tools, because a NETCONF device validates a full configuration for syntax and semantic errors before it applies it | [RFC 6241 validate capability](https://www.rfc-editor.org/rfc/rfc6241#section-8.6) |
 | Procedure evaluation | A set of past changes your engineers reviewed, scored before the shadow stage, because the card reports no validation against methods of procedure | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#operational-procedure-mop-validation-not-performed) |
 | Vendor documents | Vendor command-line and NOS references in retrieval, because the card's training leaves them out | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
-| Gate labels | A gate set of past changes labelled by your approvers, because the Decision label probabilities aren't calibrated for your workload | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
+| Sandbox egress | An owner decision and a security review for the egress NETCONF validate and check mode need; until then they return `not_run`, and pull requests that change devices can't merge through this flow | [PB-08 Security, identity, and sandbox](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/platform/security-identity-sandbox/README.md) |
+| Git host interfaces | How your Git host reaches CI and, on GitLab, which interfaces carry check results and post merge request notes | [GitLab merge trains](https://docs.gitlab.com/ci/pipelines/merge_trains/) |
+| Trusted resolver | How your Git host runs the device-set resolver from the protected branch with the CI identity, while the pull request's own code runs without it | [About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) |
+| Intent packages | How a Porch package approval maps to the merge as approval of record; this entry covers Git pull requests only | [Porch documentation](https://docs.porch.nephio.org/) |
 | Language scope | Tests in every language your engineers write change notes in, because the card's quality claims cover English text only | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
 
 ## Governance
 
 Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class.
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage.
-Every action class begins at the shadow stage, where the outcome is LOOK.
+This entry has no Decision slot, so a rule decides every request, as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out. Every action class begins at the shadow stage, where the outcome is LOOK.
 
 | Action | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
 |---|---|---|---|
-| Post a review note on the change, `notify` | NOTIFY, from the assist stage up | None | Recorded by your legal team in the classification record |
-| Recommend a reviewed change for rollout, `write_high` | REVIEW, from the recommend stage up | The `approver` role | Recorded by your legal team in the classification record |
-| Any action the label marks STOP | STOP | None | Recorded by your legal team in the classification record |
+| Read the diff, check results, dry-run results, and corpus, `read` | LOOK | None | Recorded by your legal team in the classification record |
+| Post the review comment with `COMMENT`, recommendation inside, `notify` | NOTIFY, from the assist stage up | None | Recorded by your legal team in the classification record |
+| Run a merged pull request (`mop.pr_merge_run`), registered by the CI identity, `write_high` | REVIEW, from the recommend stage up, within the Ceiling for high-risk writes | A human code owner's approving review, made effective by the queue merge as the approval of record | Recorded by your legal team in the classification record |
+| Any request a hard rule stops: schema, register mismatch, device lock, or missing evidence | STOP | None | Recorded by your legal team in the classification record |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
 |---|---|---|---|
-| Decision false-ACT budget | The highest false-ACT rate accepted on rollout recommendations | Risk owner | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md#false-act-method): use the false-ACT method on a gate set of past changes |
-| Decision REVIEW band | The probability range that sends a recommendation to a human | Risk owner, with subject-matter expert (SME) review | Set from the calibration curve and the human review load |
-| Ceiling for notify requests | The highest outcome for review notes | Risk owner, with SME review | Review notes for duplicates and noise |
-| Ceiling for high-risk writes | The highest outcome for rollouts | Risk owner | Keep it at REVIEW until the risk owner signs off on canary evidence |
+| LLM groundedness floor | The lowest share of findings whose claims the cited hunks, check results, and passages support | Risk owner, with subject-matter expert (SME) review | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md): score a golden set of past pull requests with SME-labelled defects |
+| Non-inferiority margin | The largest drop against the incumbent that still counts as no worse | Risk owner | Run the review and the CI checks alone on identical pull requests and set the margin from the run-to-run noise |
+| Embedding and Reranker recall-at-k floor | The lowest share of findings with a correct passage in the top results | Platform team, with SME review | Label relevant vendor passages and past changes; the reranker must beat retriever-only on the same set |
+| Ceiling for notify requests | The highest outcome for review comments | Risk owner, with SME review | Review comments for duplicates and noise |
+| Ceiling for high-risk writes | The highest outcome for merged runs | Risk owner | Keep it at REVIEW until the risk owner signs off on canary evidence |
 | Required approver role per action class | Which role approves REVIEW for each action class | Risk owner | Check approval times and overrides per class in the trace |
-| Safety abstain-recall floor | The lowest share of insufficient-context items where the Safety slot abstains | Risk owner, with SME review | Remove the relevant standards and vendor passages from items and measure correct abstention |
+| Safety abstain-recall floor | The lowest share of insufficient-context items where the Safety slot abstains | Risk owner, with SME review | Remove the relevant hunks and vendor passages from items and measure correct abstention |
 
 This page gives no default values. Each owner sets the value with SME review and versions it with the policy that `policy_version` names.
 
@@ -168,25 +287,47 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 2 | The card reports no check of the 31B against methods of procedure; such use needs its own procedure-based evaluation | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#operational-procedure-mop-validation-not-performed) |
 | 3 | The 31B training leaves out vendor command-line and NOS documents | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
 | 4 | The 31B targets English-language use, and all its quality claims are text-only | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
-| 5 | Use the Decision model's label probabilities for confidence thresholds and routing; serve it on vLLM 0.26 or 0.30 | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
+| 5 | The Safety model was trained at a maximum sequence length of 1500 tokens and refuses when retrieved context is insufficient | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
 | 6 | In check mode, Ansible makes no changes on remote systems and reports the changes it would make | project documentation | [Ansible check mode](https://docs.ansible.com/ansible/latest/playbook_guide/playbooks_checkmode.html) |
 | 7 | A NETCONF device with the validate capability checks a full configuration for syntax and semantic errors before applying it | project documentation | [RFC 6241 validate capability](https://www.rfc-editor.org/rfc/rfc6241#section-8.6) |
-| 8 | YANG models configuration data, state data, and notifications for network management protocols | project documentation | [RFC 7950](https://www.rfc-editor.org/rfc/rfc7950) |
-| 9 | Nephio automates network functions on Kubernetes and treats intent as configuration data | project documentation | [Nephio documentation](https://docs.nephio.org/docs/) |
+| 8 | YANG models configuration data, state data, and notifications for network management protocols, and `yanglint` validates schemas and YANG-modelled data | project documentation | [RFC 7950](https://www.rfc-editor.org/rfc/rfc7950), [`libyang` repository](https://github.com/CESNET/libyang) |
+| 9 | `ansible-lint` runs a syntax check on all playbooks and stops on a syntax error | project documentation | [ansible-lint syntax-check rule](https://ansible.readthedocs.io/projects/lint/rules/syntax-check/) |
+| 10 | A pull-request review is sent with the event `APPROVE`, `REQUEST_CHANGES`, or `COMMENT` | project documentation | [Pull request reviews API](https://docs.github.com/en/rest/pulls/reviews) |
+| 11 | Check runs report a conclusion from a fixed set and annotations with path, line, and level | project documentation | [Check runs API](https://docs.github.com/en/rest/checks/runs) |
+| 12 | Branch protection can require code-owner review, dismiss stale approvals, require approval of the most recent push, and apply to administrators | project documentation | [About protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) |
+| 13 | A merge queue checks that a pull request passes the required status checks on the latest target branch, and GitLab merge trains do the same with merged results pipelines | project documentation | [Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue), [GitLab merge trains](https://docs.gitlab.com/ci/pipelines/merge_trains/) |
+| 14 | The sandbox network policy allows only the AI gateway and the MCP gateway and drops everything else, and each sandbox parameter is set with security review | project documentation | [PB-08 Security, identity, and sandbox](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/platform/security-identity-sandbox/README.md) |
+| 15 | Nephio automates network functions on Kubernetes, and its Porch component manages `kpt` packages through a Kubernetes API | project documentation | [Nephio documentation](https://docs.nephio.org/docs/), [Porch documentation](https://docs.porch.nephio.org/) |
 
 ## Deploy and verify
 
-_Stub: this catalog entry has no deploy steps yet._
+Apply these steps in order, in the shadow stage first. No request ever gets an outcome higher than REVIEW.
+
+1. Pin each slot through intake ([PB-01](../../../platform/intake-model-selection/README.md)), and deploy them in the shared pools.
+2. Set the CI required checks and the merge-queue trigger, then branch protection with code-owner review of the most recent push and no bypass.
+3. Build `get_check_results`, the notification job, and the trusted resolver, and register `mop.pr_merge_run` as `write_high` for the CI identity.
+4. Have each owner load the parameters from Governance, then run PB-02 offline acceptance on past pull requests with SME-labelled defects.
+5. Promote the comment to the assist stage, then the merged run to the recommend stage, only through the PB-06 stage register.
+
+| Check | PB-02 gate or parameter |
+|---|---|
+| Findings are supported by the cited hunks, check results, and passages | LLM groundedness floor |
+| The review finds defects the CI checks alone miss, and is no worse than review without it | Non-inferiority margin |
+| The matching vendor passage or past change appears in the top results | Embedding and Reranker recall-at-k floor |
+| Safety withholds a finding whose hunk or passage was removed | Safety abstain-recall floor |
+| The agent reads check results and runs dry runs before it submits findings, and its only write is a `notify` request | [Trajectory checks](../../../platform/evaluation-acceptance/README.md#trajectory-checks) |
 
 - Agent-school: 301, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
+- Shared design: the [MOP validation](../../network-operations/mop-validation/README.md) recipe
 
 ## Limitations
 
-- The entry never applies a change on its own; an approver accepts every rollout through the action layer.
-- Its review cites the check tools; it doesn't replace them.
-- The card reports no validation against methods of procedure, so test review quality on your own changes first.
-- The Decision engine runs on the card's vLLM versions, so check your engine against that list.
-- The quality claims cover English only, so change notes in another language need their own evaluation.
+- The entry never approves, merges, or applies a change; a human code owner approves every merge.
+- Its review cites the CI checks and dry runs; it doesn't replace them.
+- The card reports no validation against methods of procedure, so test the review on your own past pull requests first.
+- Until your security review accepts the sandbox egress, NETCONF validate and check mode return `not_run`, so pull requests that change devices can't merge through this flow.
+- Safety trained at 1500 tokens, so a finding whose evidence doesn't fit is withheld and listed as not reviewed.
+- The quality claims cover English only, and the design maps GitHub interfaces; other Git hosts need their own mapping.
 
 ## Contribute
 

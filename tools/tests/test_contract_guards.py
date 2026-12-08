@@ -78,7 +78,6 @@ GUARD_CODES = {
 # budgets.yaml no longer keeps a missing Data path section at warning level.
 ROLLOUT_PENDING: dict[str, set[str]] = {
     "GR001": {
-        "catalog/ideas/network-automation-review/README.md",
         "catalog/network-operations/transport-ip-diagnostics/README.md",
     },
 }
