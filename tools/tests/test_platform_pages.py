@@ -693,7 +693,7 @@ def _ordered_steps(text: str) -> list[str]:
 
 
 # Automation Orchestrator is named only with the condition that lets it take over.
-ORCHESTRATOR_CONDITION = "once its failure branch is built and tested to end in STOP"
+ORCHESTRATOR_CONDITION = "once you build and test its failure branch to end in STOP"
 
 
 def test_action_two_paths():

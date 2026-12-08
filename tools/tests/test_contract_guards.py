@@ -707,6 +707,12 @@ def gr001_problems(units: list[str]) -> list[str]:
             True,
         ),
         ("Automation Orchestrator runs the gate\nonce a test shows its failure path ends in STOP.\n", True),
+        (
+            "| Part | Role |\n|---|---|\n| Automation Orchestrator for Red Hat Ansible Automation Platform"
+            " | Your Automation Orchestrator workflow takes over once you build and test its failure branch"
+            " to end in STOP |\n",
+            True,
+        ),
         ("Automation Orchestrator by default runs the gate.\n", False),
         ("The gate runs in Automation Orchestrator.\n", False),
         ("Automation Orchestrator is the intended gate once tested.\n", False),
@@ -715,7 +721,7 @@ def gr001_problems(units: list[str]) -> list[str]:
         ("Automation Orchestrator takes over until the next release.\n", False),
     ],
     ids=[
-        "row-takes-over", "wrapped-once", "by-default", "no-condition", "intended",
+        "row-takes-over", "wrapped-once", "your-workflow", "by-default", "no-condition", "intended",
         "after-sequencing", "once-per-request", "until-no-test",
     ],
 )
