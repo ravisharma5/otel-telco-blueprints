@@ -214,15 +214,15 @@ The root-cause classifier stays an OTel slot served as a tool, as in [Tools for 
 
 | Contract | Value |
 |---|---|
-| Fronts | NETCONF validate, or candidate and discard with no commit; Ansible check mode; YANG validation returning paths only |
+| Fronts | NETCONF validate of a complete configuration; a change is never loaded into a production device's shared candidate datastore; Ansible check mode, after a pre-scan of the playbook; YANG validation returning paths only |
 | Tools (class) | `validate_config` (read); `check_mode_run` (read); `check_config_paths` (read) |
-| Response allow-list | Result valid or invalid, plus the failing paths only |
+| Response allow-list | Result valid, invalid, or rejected, plus the failing paths or the pre-scan rule name only |
 | Masking | No device output and no configuration values returned |
-| Typed fields | Result from a fixed set (valid, invalid); paths from the YANG model; any other value is `other` |
+| Typed fields | Result from a fixed set (valid, invalid, rejected); paths from the YANG model; `rejected` names the pre-scan rule that fired; any other value is `other` |
 | Caps | Paths per result capped; a capped result says it was cut |
 | Authorization | One `tool:<name>` role per tool; token exchange to this server's audience; no commit right on any device |
 | Runs on | The execution sandbox described in PB-08 Security, identity, and sandbox |
-| On a bad record | Drop and count an unparseable record; fail closed when a check cannot run |
+| On a bad record | Drop and count an unparseable record; fail closed when a check cannot run. The pre-scan rejects a playbook that sets `check_mode` to anything but a literal true, uses a command lookup such as `pipe`, uses a dynamic include, sets `connection: local` or `delegate_to`, or overrides `module_defaults`; a rejected playbook never runs. The scan is defence in depth, not the boundary: the device account is |
 | Use cases | [CNF upgrade pre- and post-checks](../../catalog/agentic-operations/cnf-upgrade-checks/README.md) |
 
 #### `aap-action-intake`
