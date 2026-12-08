@@ -67,3 +67,4 @@ VNFs?
 Xeon
 resctrl
 dedup
+Duranta
