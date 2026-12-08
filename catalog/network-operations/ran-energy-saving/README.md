@@ -79,7 +79,7 @@ flowchart TD
 ```
 
 1. Hours before a low-traffic period, the gate workflow reads the energy-saving windows your planner, SON, or vendor energy feature proposed. It reads each cell group, counters (TS 28.552), and alarms through the MCP Gateway, which denies each call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
-2. The workflow keeps only groups whose capacity booster cells candidate cells overlay, as TS 28.310 describes, under a centralized energy-saving producer; a group without one stops. O-RAN calls this cell and carrier shutdown.
+2. The workflow keeps only groups whose capacity booster cells are overlaid by candidate cells, as TS 28.310 describes, and that a centralized energy-saving producer controls; a group without one stops. O-RAN calls this cell and carrier shutdown.
 3. The workflow submits a group's booster windows together, in its deactivation sequence, to one simulation or digital-twin job it may only submit and poll, as course 302 teaches.
 4. Code checks the result. The group moves on only when its saving reaches the Minimum simulated energy saving and every service KPI stays inside the Service KPI guard band.
 5. The workflow sends one action request per group. The gate job runs the hold rule, the Safety evidence check, and the Decision call where the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) allows it.
