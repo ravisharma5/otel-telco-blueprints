@@ -4,17 +4,14 @@ Catalog pages come in two tiers, set by front-matter depth. A recipe is the
 full page: one Mermaid diagram, a worked example, deploy steps, and a
 verification table. An entry is one page whose What you need carries a "What
 you must add" table whose rows cite the Sources table, one of them the language
-scope from a model card. An entry may still stub How it works and Deploy and
-verify; once How it works is filled, the page joins FILLED_PAGES.
+scope from a model card. No page may stub a section (bplint SC002).
 
 PAGES runs every content guard (roles, legal wording, Sources basis, the NOTIFY
 gate link, fictitious numbers, planning ids, parameters without values, the
 parameter and RACI sync) on both tiers. RECIPE_PAGES runs the recipe Mermaid
-check; FILLED_PAGES (every recipe plus every entry whose How it works is no
-longer a stub) runs the worked example, deploy steps, verification table, and
-roadmap link checks, so each entry is guarded as soon as it is filled.
-ENTRY_PAGES runs the entry checks. DATA_PATH_PAGES (pages that carry "## Data
-path and build") runs the payload hygiene guards: json fences parse, addresses
+check; FILLED_PAGES runs the worked example, deploy steps, verification table,
+and roadmap link checks. ENTRY_PAGES runs the entry checks. DATA_PATH_PAGES
+runs the payload hygiene guards: json fences parse, addresses
 sit in documentation ranges, the "Components and what you build" table (Part,
 Type, Runs on, What it does) has Deploy and Build rows and replaces the What
 you need components table, and
@@ -749,6 +746,20 @@ DATA_PATH_PAGES = pytest.mark.parametrize(
 
 
 # ---------- shared checks ----------
+
+
+def test_every_page_is_filled():
+    """The recipe guards (worked example, deploy steps, verification table,
+    roadmap link) cover the whole catalog, not only recipes."""
+    unfilled = [_id(p) for p in use_case_pages() if depth_of(p) != "recipe" and not is_filled(p)]
+    assert unfilled == []
+
+
+def test_every_page_has_data_path():
+    """The data-path guards cover the whole catalog."""
+    missing = [_id(p) for p in use_case_pages() if f"\n## {DATA_PATH}\n" not in body(p)]
+    assert missing == []
+    assert len(use_case_pages()) == len(EXPECTED_USE_CASE_PAGES)
 
 
 def test_shared_expected_pages():

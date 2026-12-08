@@ -49,22 +49,28 @@ def test_missing_section_is_sc001(tmp_path):
     assert len(findings) == 1 and "Limitations" in findings[0].message
 
 
-def test_missing_data_path_section_is_sc001_warning(tmp_path):
-    """Roll-out: a page without the section gets a warning, not an error."""
+@pytest.mark.parametrize("depth", ["entry", "recipe"])
+def test_missing_data_path_section_is_sc001_error(tmp_path, depth):
+    """Every use-case page must carry the section; there is no roll-out warning."""
     secs = use_case_sections()
     secs.pop(DATA_PATH)
-    findings = [f for f in lint(tmp_path, render(use_case_fm(), secs)) if f.code == "SC001"]
+    findings = [f for f in lint(tmp_path, render(use_case_fm(depth=depth), secs)) if f.code == "SC001"]
     assert len(findings) == 1
-    assert findings[0].severity == "warning"
+    assert findings[0].severity == "error"
     assert findings[0].message == f"missing section '{DATA_PATH}'"
 
 
-def test_missing_data_path_section_exits_zero(tmp_path):
+def test_missing_data_path_section_exits_nonzero(tmp_path):
     from tools.bplint.report import exit_code
 
     secs = use_case_sections()
     secs.pop(DATA_PATH)
-    assert exit_code(lint(tmp_path, render(use_case_fm(), secs))) == 0
+    assert exit_code(lint(tmp_path, render(use_case_fm(), secs))) != 0
+
+
+def test_budgets_keep_no_rollout_exceptions():
+    assert "entry_required" not in UC_BUDGETS
+    assert all("missing" not in s for s in UC_BUDGETS["sections"])
 
 
 def test_data_path_section_is_ordered_after_how_it_works():
@@ -151,27 +157,20 @@ def test_unexpected_section_is_sc001(tmp_path):
 # ---- SC002 ---------------------------------------------------------------
 
 
-@pytest.mark.parametrize("title", ["Problem and value", "What you need", "Governance", "Limitations"])
-def test_entry_required_stub_is_sc002(tmp_path, title):
+STUB_MESSAGE = "use-case pages and platform blueprints cannot stub sections"
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Problem and value", "How it works", DATA_PATH, "What you need", "Governance", "Deploy and verify", "Limitations"],
+)
+@pytest.mark.parametrize("depth", ["entry", "recipe"])
+def test_any_use_case_stub_is_sc002(tmp_path, depth, title):
     secs = use_case_sections()
     secs[title] = "_Stub: comes later._"
-    findings = [f for f in lint(tmp_path, render(use_case_fm(depth="entry"), secs)) if f.code == "SC002"]
-    assert len(findings) == 1 and title in findings[0].message
-
-
-@pytest.mark.parametrize("title", ["How it works", "Deploy and verify"])
-def test_entry_optional_stub_is_allowed(tmp_path, title):
-    secs = use_case_sections()
-    secs[title] = "_Stub: comes later._"
-    assert codes(lint(tmp_path, render(use_case_fm(depth="entry"), secs)), "SC002") == []
-
-
-@pytest.mark.parametrize("title", ["How it works", "Deploy and verify", "Problem and value"])
-def test_recipe_any_stub_is_sc002(tmp_path, title):
-    secs = use_case_sections()
-    secs[title] = "_Stub: comes later._"
-    findings = [f for f in lint(tmp_path, render(use_case_fm(depth="recipe"), secs)) if f.code == "SC002"]
-    assert len(findings) == 1 and "recipes and platform blueprints cannot stub sections" in findings[0].message
+    findings = [f for f in lint(tmp_path, render(use_case_fm(depth=depth), secs)) if f.code == "SC002"]
+    assert len(findings) == 1
+    assert findings[0].message == f"section '{title}' is a stub; {STUB_MESSAGE}"
 
 
 def test_flagship_any_stub_is_sc002(tmp_path):
@@ -213,7 +212,6 @@ def test_at_a_glance_without_table_is_ag001(tmp_path):
 def test_use_case_type_lists_no_at_a_glance_rows():
     assert "at_a_glance_rows" not in UC_BUDGETS
     assert "At a glance" not in [s["title"] for s in UC_BUDGETS["sections"]]
-    assert "At a glance" not in UC_BUDGETS["entry_required"]
 
 
 # ---- at-a-glance values carry no readiness codes -------------------------
@@ -374,7 +372,7 @@ def test_every_use_case_page_gets_the_data_path_allowance(tmp_path, depth):
 
 def _stub_page(doc_status):
     secs = use_case_sections()
-    secs["How it works"] = "_Stub: steps come later._"  # an entry may stub How it works (SC002)
+    secs["How it works"] = "_Stub: steps come later._"  # also SC002; SC003 adds the status rule
     fm = use_case_fm(doc_status=doc_status, clarity_reviewed="2026-11-01" if doc_status == "done" else None)
     return render(fm, secs)
 
@@ -394,24 +392,15 @@ def test_no_stub_done_has_no_sc003(tmp_path):
     assert codes(lint(tmp_path, render(fm, use_case_sections())), "SC003") == []
 
 
-def test_done_page_without_data_path_is_sc003_error(tmp_path):
-    """The roll-out warning covers draft and review pages only, never a done page."""
+@pytest.mark.parametrize("status", ["draft", "review", "done"])
+def test_page_without_data_path_is_sc001_error_at_any_status(tmp_path, status):
+    """A missing section is an SC001 error on every page, so SC003 does not repeat it."""
     secs = use_case_sections()
     secs.pop(DATA_PATH)
-    fm = use_case_fm(doc_status="done", clarity_reviewed="2026-11-01")
+    fm = use_case_fm(doc_status=status, clarity_reviewed="2026-11-01" if status == "done" else None)
     findings = lint(tmp_path, render(fm, secs))
-    sc003 = [(f.severity, f.message) for f in findings if f.code == "SC003"]
-    assert sc003 == [
-        ("error", f"missing section '{DATA_PATH}', so doc_status cannot be 'done'; add the section or set 'draft'")
-    ]
-    assert [f.severity for f in findings if f.code == "SC001"] == ["warning"]
-
-
-@pytest.mark.parametrize("status", ["draft", "review"])
-def test_unfinished_page_without_data_path_has_no_sc003(tmp_path, status):
-    secs = use_case_sections()
-    secs.pop(DATA_PATH)
-    assert codes(lint(tmp_path, render(use_case_fm(doc_status=status), secs)), "SC003") == []
+    assert [f.severity for f in findings if f.code == "SC001"] == ["error"]
+    assert codes(findings, "SC003") == []
 
 
 def test_stub_done_platform_page_has_no_sc003(tmp_path):
