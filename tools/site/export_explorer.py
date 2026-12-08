@@ -20,9 +20,9 @@ the far edge outside the setup's cpu.roles stops the run.
 Each use case also carries its story, read from the recipe body at build time:
 the problem (the Problem and value paragraph up to its KPI sentence), the How it
 works steps (first sentence of each numbered step), and the Worked example (its
-title and up to three sentences of its first paragraph). A catalog entry that still
-stubs How it works has no steps and no worked example, so those blocks are left out,
-never invented.
+title and up to three sentences of its first paragraph). Every page fills How it
+works (bplint SC002 forbids stubs); a page without steps or a worked example has
+those blocks left out, never invented.
 
 The platform rows (component role and product) come from the Deploy rows of the
 "Components and what you build" table in Data path and build (What it does as the

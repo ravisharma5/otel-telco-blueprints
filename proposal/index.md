@@ -93,7 +93,7 @@ Platform blueprints answer the readiness questions once, so every use case can r
 
 ## Use-case catalog
 
-A full recipe adds a worked example and deploy steps. A catalog entry fits on one page.
+Every page shows how data reaches the models, a worked example, and deploy steps. A full recipe goes further: it adds a flowchart and more governance depth. A catalog entry is shorter.
 
 <!-- generated:catalog start -->
 

@@ -8,7 +8,7 @@ clarity_reviewed: "2026-12-06"
 
 Pick a recipe by domain, or by a platform blueprint it uses. Each recipe maps an operator use case to OTel model slots and the platform blueprints it depends on.
 
-A full recipe adds a worked example and deploy steps. A catalog entry fits on one page and lists what you must add before production. *Also covers* names the applications a recipe already handles.
+Every page, recipe or entry, shows how data reaches the models, a worked example, and deploy steps with checks. A full recipe goes further: it adds a flowchart and more room for governance and sources. A catalog entry is shorter and lists what you must add before production. *Also covers* names the applications a recipe already handles.
 
 Use cases that aren't recipes yet are listed as [exploration ideas](ideas/index.md).
 
