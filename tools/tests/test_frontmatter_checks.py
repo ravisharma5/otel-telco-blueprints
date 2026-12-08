@@ -577,6 +577,8 @@ def test_rag_corpus_without_llm_is_ad001(tmp_path):
     fm["placement_tier"] = ["far-edge"]
     assert "rag-corpus bring item needs the embedding and llm slots" in ad001(tmp_path, fm)
     fm["adaptation"]["bring"] = [_item("gate-policy")]
+    assert "expertise 'corpus' must be listed if and only if 'embedding' and 'llm'" in ad001(tmp_path, fm)
+    fm["adaptation"]["expertise"] = ["golden-set"]
     assert lint(tmp_path, render(fm, use_case_sections())) == []
 
 

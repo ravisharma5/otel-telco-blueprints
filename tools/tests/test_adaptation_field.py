@@ -132,7 +132,7 @@ def test_expertise_follows_slots(path):
     slots = _slots(path)
     assert ("taxonomy" in exp) == ("classification" in slots)
     assert ("gate-labels" in exp) == ("decision" in slots)
-    assert ("corpus" in exp) == ("embedding" in slots)
+    assert ("corpus" in exp) == ("embedding" in slots and "llm" in slots)
     assert "golden-set" in exp
 
 

@@ -8,7 +8,7 @@ flagship: false
 depth: "entry"
 adaptation:
   rung: "configure"
-  expertise: ["golden-set", "corpus"]
+  expertise: ["golden-set"]
   bring:
     - {item: "Labelled log sample and the similarity threshold", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
     - {item: "Retention period and forwarding rules per log type", domains: ["ran", "vran-oran"], mechanism: "gate-policy"}
@@ -154,7 +154,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Model change | Your expertise | How far to climb |
 |---|---|---|
-| No model change: thresholds and rules you set | A golden set your experts label; your domain corpus | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
+| No model change: thresholds and rules you set | A golden set your experts label | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
 
 | Item | Network component | Mechanism | Owner | Matrix row |
 |---|---|---|---|---|

@@ -6,8 +6,8 @@ Classification slot, a retraining rung, and a Classification labels item go
 together; a page with no LLM slot and no retraining rung uses the configure
 rung, and configure never sits with the LLM or Classification slot; rungs that
 name retrieval or skills need the LLM slot; a RAG corpus item needs the
-Embedding and LLM slots; taxonomy, gate labels, and corpus follow the
-Classification, Decision, and Embedding slots; tool contracts expertise and a
+Embedding and LLM slots; taxonomy and gate labels follow the Classification
+and Decision slots, and corpus expertise needs Embedding plus LLM; tool contracts expertise and a
 tool contract item go together; LoRA training data only with the lora-if-gap
 rung; a golden set always.
 SB001: a use case's sandbox fit must agree with its agent loop and autonomy
@@ -239,9 +239,13 @@ def _adaptation_messages(fm) -> list[str]:
             f"{'in' if classify else 'not in'} otel_slots and rung '{rung}'"
             + ("" if labels_ok else ", and the classification-labels item does not match")
         )
-    for exp, slot in (("taxonomy", "classification"), ("gate-labels", "decision"), ("corpus", "embedding")):
+    for exp, slot in (("taxonomy", "classification"), ("gate-labels", "decision")):
         if (exp in expertise) != (slot in slots):
             out.append(f"expertise '{exp}' must be listed if and only if '{slot}' is in otel_slots")
+    # A corpus is retrieval over documents, so it needs both Embedding and an LLM;
+    # an Embedding-only page (for example log grouping) has no corpus.
+    if ("corpus" in expertise) != ("embedding" in slots and has_llm):
+        out.append("expertise 'corpus' must be listed if and only if 'embedding' and 'llm' are in otel_slots")
     if has_bring and ("rag-corpus" in mechs) != ("embedding" in slots and has_llm):
         out.append(
             "a rag-corpus bring item needs the embedding and llm slots, and a page with both needs one"
