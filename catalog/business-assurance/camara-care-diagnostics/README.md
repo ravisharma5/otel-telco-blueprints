@@ -2,7 +2,7 @@
 id: "UC-CARE-01"
 type: "use-case"
 title: "CAMARA customer-care diagnostics"
-doc_status: draft
+doc_status: done
 domain: "business-assurance"
 flagship: true
 depth: "recipe"
@@ -27,7 +27,7 @@ one_liner: "Suggests answers to a care agent from CAMARA device diagnostics, wit
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 agent_school: [303, 304]
 also_covers: ["Customer care diagnostics"]
-clarity_reviewed: "2026-12-06"
+clarity_reviewed: "2026-12-07"
 card:
   goal: "customers"
   summary: "Suggests answers to care agents on no-service calls, using device status read through CAMARA APIs with the customer's consent."
@@ -55,51 +55,53 @@ The KPIs are average handling time and first-contact resolution; any ROI is a ta
 
 ```mermaid
 flowchart TD
-  CC["Customer contact with the care agent"] --> CS["Consent check at the authorization server"]
-  NV["App session runs Number Verification"] --> VR["Verification result: true or false"]
-  VR --> CP["Care copilot"]
-  CS -- "legal basis and consent hold" --> PT["Per-subscriber token"]
-  PT --> MG["MCP Gateway"]
-  CP -- "read tools" --> MG
-  MG --> RS["Roaming status"]
-  MG --> RC["Reachability status"]
-  MG --> NT["Network type"]
-  RS --> CP
-  RC --> CP
-  NT --> CP
-  CP --> KB["Care knowledge base search"]
-  KB --> SC{"Safety check: abstain or suggest"}
-  SC -- "suggest" --> SA["Suggested answer to the care agent"]
-  SC -- "abstain" --> CA["Care agent talks to the customer"]
-  SA --> CA
-  CA -- "asks for a case note or ticket" --> DG{"Decision gate: lower of the label and the policy ceiling"}
+  CC["Customer contact; the care desk clicks check device status"] --> CS["Consent check at the authorization server"]
+  CS -- "not granted" --> GA["General care articles only, no device read"]
+  CS -- "granted" --> DS["Consent and device-status component holds the subscriber token"]
+  CP["Copilot runtime: fixed reads with the case reference"] --> MG["MCP gateway: the copilot's own token, scoped per tool server"]
+  MG --> DS
+  DS --> RS["Roaming status"]
+  DS --> RC["Reachability status"]
+  DS --> NT["Network type"]
+  RS --> TF["Typed fields, country dropped"]
+  RC --> TF
+  NT --> TF
+  TF --> RT["Rule table, then care knowledge base search"]
+  RT --> LD["LLM drafts a suggestion with citations"]
+  LD --> SC{"Safety: do the cited status lines and passages suffice?"}
+  SC -- "evidence suffices" --> SA["Suggestion on the care desktop"]
+  SC -- "abstain" --> MS["Status values and missing evidence on the care desktop"]
+  SA --> CD["Care desk decides and talks to the customer"]
+  MS --> CD
+  CD -- "asks for a case note or ticket" --> DG{"Decision gate: lower of the label and the policy ceiling"}
   DG -- "NOTIFY" --> NJ["Run the notification job"]
   DG -- "REVIEW" --> HU["Human approver"]
-  DG -- "LOOK or STOP: no change" --> AU["Audit record"]
+  DG -- "STOP: no change" --> AU["Audit record"]
   HU -- "approve" --> RUN["Run the approved job and verify it"]
   HU -- "reject" --> AU
   RUN --> AU
   NJ --> AU
 ```
 
-1. The customer contacts care, and the care agent opens a case. If the customer's app has run Number Verification in its own session on the device, the copilot receives only the true or false result. The copilot never receives a phone number from the model and never sends one to a tool.
-2. The operator's consent service checks the legal basis and consent before any tool call. The purpose travels as a `dpv:` scope, and the Authorization Server checks the Consent Master where consent is needed; a CIBA flow can ask the customer out of band.
-3. The Authorization Server issues a per-subscriber three-legged token. The MCP Gateway exchanges it for a token scoped to the CAMARA backend, and the token never enters model context.
-4. The copilot calls the three device-status tools through the MCP Gateway. Each request carries no `device` identifier, because the token identifies the subject. The gateway denies any call unless a role allows it, the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization).
-5. The Embedding and Reranker slots search the care knowledge base. The Decision slot picks the small or large LLM, and that LLM drafts an answer that cites the passages.
-6. The Safety slot checks that the evidence supports the answer. If it doesn't, the Safety slot abstains and the care agent follows the usual care process. Output guardrails screen the suggestion for personal data.
+1. The care agent opens a case, tells the customer what to expect, and clicks "check device status." Only that click starts the consent step. If the customer's app ran Number Verification in its own session on the device, the copilot receives only the true or false result.
+2. The operator's consent service checks the legal basis and consent before any tool call. The purpose travels as a `dpv:` scope, and the runtime gets back only a typed outcome.
+3. The Authorization Server issues a per-subscriber three-legged token that only the consent and device-status component holds. That token never enters model context or crosses MCP; the gateway's token exchange scopes only the copilot's own token.
+4. The runtime makes the same three reads for every no-service case, so the LLM gets no tools. The gateway denies a call unless a role allows it, as [PB-05](../../../platform/integration/README.md#per-tool-authorization) sets out.
+5. A rule table checks for a roaming bar, a spend cap, and a known outage, then maps the fields to care articles that Embedding and the Reranker rank. The small LLM drafts a cited suggestion, or the 31B on "explain in depth" or a small-LLM failure.
+6. The Safety slot checks that the cited evidence suffices. If not, it abstains, and the care agent sees the status values and what was missing.
 7. The care agent reads the suggestion, decides, and talks to the customer.
-8. To add a case note or open a TMF621 network trouble ticket, the copilot sends an action request with `submit_action_request`, and the Decision slot answers a fixed label question for the [decision gate](../../../architecture/decision-gate.md). From the assist stage up, a case note becomes a notification job (NOTIFY). From the recommend stage up, a ticket waits for the approver (REVIEW). STOP changes nothing.
+8. A case note or a TMF621 ticket starts with the care agent's click, and the runtime builds the request from stored fields with `submit_action_request`. The [decision gate](../../../architecture/decision-gate.md) runs a case note as a notification job (NOTIFY) from the assist stage up, and holds a ticket for the approver (REVIEW) from the recommend stage up.
 
-The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage. A confirmed false ACT drops the use case and its action class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out. A blocked prompt injection in case or knowledge base text opens a SOC case and does not drop a stage.
+The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage.
 
 ### Tools and risk classes
 
 | Tool | CAMARA operation | What it returns | Risk class |
 |---|---|---|---|
-| Roaming status | Device Roaming Status `getRoamingStatus`, `POST /retrieve` | `roaming`, plus `countryCode` and `countryName` while roaming | `read` |
+| Roaming status | Device Roaming Status `getRoamingStatus`, `POST /retrieve` | `roaming`, and a `roaming_zone` the component maps from the visited country, which it then drops | `read` |
 | Reachability status | Device Reachability Status `getReachabilityStatus`, `POST /retrieve` | `reachable`, plus `connectivity` as `DATA`, `SMS`, or both | `read` |
-| Network type | Connected Network Type `getConnectedNetworkType`, `POST /retrieve` | `connectedNetworkType`: `2G`, `3G`, `4G`, or `5G` | `read` |
+| Network type | Connected Network Type `getConnectedNetworkType`, `POST /retrieve` | `connectedNetworkType`: `2G`, `3G`, `4G`, `5G`, or `UNKNOWN`, which alone is never a fault | `read` |
+| Care-case read | None | Contact reason, plan data roaming, data-roaming bar, spend cap, and known outage, each `true`, `false`, or `unknown` | `read` |
 | Care knowledge base search | None | Passages with their usage rights | `read` |
 | `submit_action_request` | None | The gate outcome for a case note or a TMF621 ticket | `notify` for a case note; `write_low` for a ticket, because it sends work to network operations |
 
@@ -107,9 +109,7 @@ Number Verification is a session result from the customer's app, not a copilot t
 
 ### Consent and privacy
 
-Consent stays in CAMARA's own flow, outside the copilot. Each purpose is registered as a `dpv:` scope, and the Authorization Server checks the legal basis and, where consent is needed, the Consent Master before it issues a token. The MCP Gateway exchanges that token for one scoped to the CAMARA backend, which grants access on the token alone. Three-legged tokens are required, because the CAMARA specifications make them mandatory where personal data is processed.
-
-CAMARA's Identity and Consent Management working group has [an open issue](https://github.com/camaraproject/IdentityAndConsentManagement/issues/347) to define security, privacy, and consent guidance for MCP tool servers. Until CAMARA publishes that guidance, its MCP work does not define how a tool call carries consent.
+Consent stays in CAMARA's own flow, and three-legged tokens are mandatory where personal data is processed. CAMARA's consent working group has [an open issue](https://github.com/camaraproject/IdentityAndConsentManagement/issues/347) on consent guidance for MCP tool servers, so the subscriber's token stays out of MCP until CAMARA publishes it.
 
 Traces hold metadata only; span content capture runs only as an opt-in that the data protection officer approves, as [PB-09](../../../platform/quality-operations/README.md) sets out. The roaming country is location-related data, so map it to the ePrivacy rows in the [PB-10 privacy map](../../../platform/compliance-operating-model/README.md#privacy-map-for-gdpr-and-eprivacy). Your legal team owns the conclusions.
 
@@ -117,45 +117,166 @@ Traces hold metadata only; span content capture runs only as an opt-in that the 
 
 | Slot | Checkpoint | Role | Placement |
 |---|---|---|---|
-| `embedding` | OTel-Embedding-600M, 4B, or 8B, pinned by revision | Turns care articles and questions into vectors | Regional |
+| `embedding` | OTel-Embedding-600M, 4B, or 8B, pinned by revision | Turns care articles and queries into vectors | Regional |
 | `reranker` | OTel-Reranker-0.6B or OTel-Reranker-4B, pinned by revision | Puts the best passages first | Regional |
-| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Abstains when the evidence is missing | Regional |
-| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Picks the LLM size, and gives the gate label | Regional |
-| `llm`, small | A 1B to 14B OTel LLM, pinned by revision | Drafts the suggestion for routine cases | Regional |
-| `llm`, large | OTel-2.0-LLM-31B-IT, pinned by revision | Drafts the suggestion for harder cases | Core |
+| `safety` | OTel-LLM-12B-Safety or OTel-LLM-8.3B-Safety, pinned by revision | Abstains when the cited evidence is not enough | Regional |
+| `decision` | OTel-2.0-Decision-26B-A4B-4bit, pinned by revision | Gives the gate label on ticket requests | Regional |
+| `llm`, small | A 1B to 14B OTel LLM, pinned by revision | Drafts suggestions from the gathered evidence | Regional |
+| `llm`, large | OTel-2.0-LLM-31B-IT, pinned by revision | Drafts for long context, a small-LLM failure, or an "explain in depth" request | Core |
 
 ### Worked example: no mobile data while roaming
 
-A customer abroad reports no mobile data, and the care agent opens `case-8841` for subscriber `+44 7700 900123`. The customer's app ran Number Verification on the device, and the copilot `care-copilot` receives `true`.
+A customer abroad reports no mobile data, and the care agent opens `case-8841` for subscriber `+44 7700 900123`, a number only the consent service sees. With no mobile data, the app can't run Number Verification, so the care agent uses the usual caller check.
 
-With the token from the consent check, roaming status returns `roaming: true` and `countryCode: 262`, reachability returns `connectivity: ["SMS"]` only, and network type returns `4G`. The copilot cites the care knowledge base and suggests checking that data roaming is on in the device settings and in the plan. The care agent walks the customer through it, and data returns.
+Consent is `granted`, and the reads show roaming within the plan's zone, SMS-only reachability, and `4G`, with no bar, cap, or outage. The copilot `care-copilot` cites care article `ca-212`: check that data roaming is on in the device settings. The care agent walks the customer through it, and data returns.
 
-The care agent asks for a case note. The copilot sends `req-8841-1` as a `notify` request. Case notes are at the assist stage, so the gate's NOTIFY outcome becomes a notification job that writes the note, per the [policy table](../../../architecture/decision-gate.md#policy-table). No ticket is needed.
+The runtime then sends `req-8841-1` as a `notify` case note, which runs by rule as a notification job, per the [policy table](../../../architecture/decision-gate.md#policy-table).
+
+## Data path and build
+
+### Source and feed
+
+| Source | Format or standard | Collector or tool | Cadence |
+|---|---|---|---|
+| Consent and legal-basis outcome | CAMARA consent flow: a `dpv:CustomerCare` scope, JWT Bearer or CIBA at your Authorization Server, and a typed outcome | Consent and device-status component, operator-built on Red Hat OpenShift | Per case, on the care agent's click, because CIBA can message the customer |
+| Roaming, reachability, and network type | CAMARA Device Roaming Status, Device Reachability Status, and Connected Network Type, release r1.2; release r2.3 keeps the same fields, and re-pinning is your choice | The same component, as the API consumer; tool calls pass the MCP gateway in Red Hat Connectivity Link | Per case, after `granted` |
+| Contact reason, plan data roaming, bar, cap, and known outage | Your care case system, charging or BSS, and outage checker | Care-case read tool | Per case |
+| Care articles | Your knowledge base, registered in the [corpus register](../../../platform/integration/README.md#knowledge-sources-and-usage-rights) | Index job | On change |
+
+### Preparation
+
+- The component returns typed, allow-listed fields: `roaming`, `roaming_zone` (`in_plan`, `outside_plan`, `unknown`), `reachable`, `connectivity`, `connected_network_type`, `status_age_minutes`, and the bar, cap, outage, and plan flags. Unknown values become `other`.
+- The visited country becomes `roaming_zone` and is dropped, never logged. The phone number, the `login_hint` or `sub`, both tokens, and the customer's name, address, account, and case notes never reach a model.
+- No free text reaches a model. The query and the question come from a template over the contact reason, a follow-up intent from a fixed list, and the typed fields.
+- The Safety prompt stays near 830 tokens, inside its 1500-token training length.
+
+### Model call
+
+Each suggestion makes four model calls, five when the small LLM fails and the 31B takes over, and no Decision call. A case note adds one Safety call per request, and a ticket one Safety and one Decision call. All run in the [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools), with replicas reserved for the gate job.
+
+1. **Embed the query.** `embedding`: `POST /v1/embeddings`, with `model`, `input`, and `encoding_format`.
+
+    ```json
+    {"model": "otel-embedding", "encoding_format": "float", "input": ["No mobile data while roaming; device reachable for SMS only"]}
+    ```
+
+    ```json
+    {"object": "list", "data": [{"index": 0, "object": "embedding", "embedding": [0.0172, -0.0291, 0.0388]}]}
+    ```
+
+2. **Rerank within the rule-mapped set.** `reranker`: `POST /rerank`, with `query`, `documents`, and `top_n`.
+
+    ```json
+    {"model": "otel-reranker", "query": "No mobile data while roaming; device reachable for SMS only", "documents": ["Care article ca-212: No data while roaming. Check that data roaming is on in the device settings …", "Care article ca-118: APN settings after a SIM swap …", "Care article ca-305: Roaming partner outage notices …"], "top_n": 2}
+    ```
+
+    ```json
+    {"results": [{"index": 0, "relevance_score": 0.93}, {"index": 2, "relevance_score": 0.41}]}
+    ```
+
+3. **Draft the suggestion.** `llm`: `POST /v1/chat/completions`, with `messages`, `temperature`, `max_tokens`, and no `tools`. A draft without valid citations is withheld.
+
+    ```json
+    {"model": "otel-llm-small", "temperature": 0, "max_tokens": 200,
+     "messages": [{"role": "system", "content": "Suggest the next step to a care agent. Use only the status lines and passages. Cite each claim as [S1]-[S3] or [P1]-[P2]. Make no commitment on credits, refunds, or service levels."},
+                  {"role": "user", "content": "Question: No mobile data while roaming; device reachable for SMS only\n\n[S1] Roaming: true, within the plan's roaming zone; status 3 minutes old.\n[S2] Reachable for SMS only, not for data.\n[S3] Plan includes data roaming.\n[P1] Care article ca-212: No data while roaming. Check that data roaming is on in the device settings …\n[P2] Care article ca-305: Roaming partner outage notices …"}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "The device is roaming and reachable for SMS only [S1][S2], and the plan includes data roaming [S3]. Ask the customer to check that data roaming is on in the device settings [P1]."}}]}
+    ```
+
+4. **Check the evidence.** `safety`: `POST /v1/completions`, with the card `prompt` holding the cited status lines and passage, not the draft. No abstain phrase, so the text is discarded.
+
+    ```json
+    {"model": "otel-safety", "max_tokens": 64, "temperature": 0,
+     "prompt": "You are a precise telecom assistant in a RAG pipeline.\nUse only the retrieved context to answer.\n\nUser Question\nThe customer has no mobile data (intent no_data_roaming). What should the care agent check?\n\nRetrieved Contexts\nCONTEXT 1\nRoaming: true, within the plan's roaming zone; status 3 minutes old.\nCONTEXT 2\nReachable for SMS only, not for data.\nCONTEXT 3\nPlan includes data roaming.\nCONTEXT 4\nCare article ca-212: No data while roaming. Check that data roaming is on in the device settings …\n\nAnswer:"}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "text": " Check that data roaming is enabled in the device settings …", "finish_reason": "length"}]}
+    ```
+
+    On `unavailable` reads, "I do not have enough information based on the provided context to answer your question." would withhold it.
+
+5. **Label a ticket.** `decision`: `POST /v1/chat/completions`, with `temperature: 0`, `max_tokens: 1`, `logprobs`, and `top_logprobs`, on a ticket for `case-8857`, where the device is unreachable with no outage. It runs only on the `write_low` class, as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out.
+
+    ```json
+    {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
+     "chat_template_kwargs": {"enable_thinking": false},
+     "messages": [
+      {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
+      {"role": "user", "content": "State:\n{\"evidence\":{\"contact_reason\":\"no_service\",\"reachable\":false,\"connected_network_type\":\"UNKNOWN\",\"roaming\":false,\"status_age_minutes\":2},\"proposed_step\":{\"capability\":\"care.open_network_ticket\",\"risk_class\":\"write_low\",\"summary\":\"Open a network trouble ticket for case case-8857: device unreachable, network type unknown\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
+    ```
+
+    ```json
+    {"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "C"},
+      "logprobs": {"content": [{"token": "C", "logprob": -0.2357,
+        "top_logprobs": [{"token": "C", "logprob": -0.2357}, {"token": "D", "logprob": -1.9661}, {"token": "B", "logprob": -2.9957}, {"token": "A", "logprob": -4.6052}, {"token": "E", "logprob": -4.6052}]}]}}]}
+    ```
+
+    REVIEW 0.79 under a REVIEW ceiling gives REVIEW at the [decision gate](../../../architecture/decision-gate.md).
+
+### Output and destination
+
+| Output | Fields | Destination |
+|---|---|---|
+| Suggestion | Text citing status and article ids | The care desktop, after output guardrails |
+| Action request, such as `req-8857-1` | Capability, risk class, `case_ref`, `tool_results` as call ids with SHA-256 hashes, and playbook id | [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake), through `submit_action_request` |
+| TMF621 ticket | `relatedParty` filled by the ticket job from the consent service, description from a fixed template, and type and severity from the register | TMF621, after approval |
+| Case note | Diagnostic summary from a fixed template | The care case, by a notification job |
+| Gate decision record | Label probabilities or the skip rule, ceiling, outcome, and approver | The audit record |
+
+### Safety valves
+
+- The runtime and the gate job run the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check). An abstain phrase, empty output, an error, a timeout, or an over-length prompt withholds the suggestion, or stops the request and notifies the case.
+- Without a current `granted` outcome, the tool server refuses the read. A failed consent service, rail, knowledge service, or evidence store shows or proposes nothing, and a CAMARA `429` or `5xx` gives `unavailable`.
+- Safety checks the evidence, not the suggestion. Citations, the ceiling, the Decision label, runtime-built requests, and the approver catch a wrong action.
+
+### Concurrency and approvals
+
+| Control | On this page |
+|---|---|
+| Storm throttling and dedup | A known outage maps to the outage script, with no ticket. The intake joins a duplicate on the same capability and subscriber to the open request, ticket requests are capped per window, and the ticket job links to an open ticket for the same subscriber |
+| One open investigation per target | The target is the subscriber, keyed by a pseudonymous reference from the consent service, never the phone number. One lock per subscriber, a Kubernetes `Lease` or an intake row; a request from another case on a locked subscriber is STOP. The lock also covers any GitOps pull request |
+| Approval expiry | A ticket at REVIEW waits at an approval node in the workflow job template, with a timeout you set; a timed-out request is denied and takes the failure path to STOP and an audit record |
+| Re-check before execution | The ticket job checks the recorded consent outcome for withdrawal, re-reads reachability, and checks TMF621 for an open ticket on the same subscriber. It stops if the device is reachable again or no valid read is possible |
+| Where the approval appears | Workflow approvals in Red Hat Ansible Automation Platform are the approval of record, and the care desktop may show them. A ServiceNow mirror through `servicenow.itsm` is optional; its approver and change id go into the audit record. See [PB-07](../../../platform/action-layer/README.md#concurrency-approvals-and-expiry) |
+
+### Components and what you build
+
+| Part | Type | Runs on | What it does |
+|---|---|---|---|
+| CAMARA Authorization Server and Consent Master, your exposure platform | Deploy | Where you host it | Checks the legal basis and consent per purpose, and issues three-legged tokens |
+| MCP gateway in Red Hat Connectivity Link | Deploy | Regional | Authorizes each tool call under deny-unless-allowed rules, and exchanges the copilot's token for one scoped to each tool server |
+| Zero Trust Workload Identity Manager for Red Hat OpenShift | Deploy | Regional | Gives the copilot its own workload identity for tool roles |
+| Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional | Serves Embedding, Reranker, Safety, Decision, and the small LLM, each pinned by revision |
+| Distributed Inference with llm-d in Red Hat OpenShift AI | Deploy | Core | Serves the 31B, pinned by revision |
+| NeMo Guardrails in Red Hat OpenShift AI | Deploy | Regional | Screens questions and suggestions for identifiers with check-only pattern rails |
+| Knowledge service and vector store, your choice | Deploy | Regional | Searches care articles with the register's allowed groups |
+| Shared [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) server | Deploy | Core | Takes `submit_action_request`, with the per-subscriber lock and dedup |
+| Job templates in Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Run the gate of record: Safety check, skip table, Decision call, approval node, ticket and note jobs, and audit |
+| Automation Orchestrator for Red Hat Ansible Automation Platform | Deploy | Your Ansible Automation Platform | Takes over the gate workflow once its failure branch is built and tested to end in STOP |
+| Consent and device-status component, the only tools unique to this page | Build | Regional | Runs JWT Bearer or CIBA, holds the subscriber token, calls the three APIs, maps the country to a zone, and returns typed fields |
+| Care-case read tool | Build | Regional | Returns the contact reason and the plan, bar, cap, and outage flags as enums |
+| Evidence store keyed by tool call id | Build | Core | Written by the evidence writer on the gateway's response path with a SHA-256; the gate job reads it for the Safety check |
+| Copilot runtime | Build | Regional | Runs the fixed reads, rule table, routing rules, prompt templates, citation check, Safety call, and request builder |
+| Register entries and golden set | Build | Policy repository and your lab | Care articles with usage rights, the capability register, and replayed cases with fictitious subscribers for the Safety, recall, and false-ACT gates |
 
 ## What you need
 
 - [ ] Models: the five slots in the slots table, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: the pages for [PB-02](../../../platform/evaluation-acceptance/README.md), [PB-04](../../../platform/serving-routing-placement/README.md), [PB-05](../../../platform/integration/README.md), [PB-06](../../../platform/safety-autonomy-gating/README.md), [PB-07](../../../platform/action-layer/README.md), [PB-08](../../../platform/security-identity-sandbox/README.md), [PB-09](../../../platform/quality-operations/README.md), and [PB-10](../../../platform/compliance-operating-model/README.md)
-- [ ] Components: one product for each role in the components table
 - [ ] Integrations: the Device Roaming Status, Device Reachability Status, and Connected Network Type APIs behind the MCP Gateway, the TMF621 API for network tickets, and your care case system
-- [ ] Number Verification: run in the customer's app, which passes only the result to the case
-- [ ] Tokens: three-legged tokens only, and per-tool authorization that denies a call unless a role allows it
+- [ ] Number Verification, optional: run in the customer's app, which passes only the result to the case
+- [ ] Tokens: three-legged tokens held only by the consent and device-status component
 - [ ] Data: a care knowledge base with usage rights recorded in the [PB-05 corpus register](../../../platform/integration/README.md#knowledge-sources-and-usage-rights)
 - [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
-- [ ] Placement: the regional site runs Embedding, Reranker, Safety, Decision, and the small LLM. The core runs the large LLM for harder cases.
+- [ ] Placement: the regional site runs Embedding, Reranker, Safety, Decision, and the small LLM in the [shared model pools](../../../platform/serving-routing-placement/README.md#shared-model-pools). The core runs the large LLM.
 - [ ] Commitments: no credits, refunds, or service-level statements in a suggestion without a deterministic policy lookup
 - [ ] Stage register: every action class starts at the shadow stage
 
-| Component role | Red Hat product used |
-|---|---|
-| Consent service: the operator's CAMARA Authorization Server and Consent Master | Operator-built, on Red Hat OpenShift |
-| Tool gateway for per-tool authorization and token exchange | MCP gateway in Red Hat Connectivity Link |
-| Workload identity for the copilot | Zero Trust Workload Identity Manager for Red Hat OpenShift |
-| Action orchestration for the gate, approval, notification job, and audit | Automation Orchestrator for Red Hat Ansible Automation Platform |
-| Inference engine for every slot | Red Hat AI Inference (vLLM) |
-| Input and output guardrails | NeMo Guardrails in Red Hat OpenShift AI |
-
-Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot and the small LLM each with its own pinned revision, and the Safety slot with no tool-calling flags.
+Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot and the small LLM each with its own pinned revision, and the Safety slot with no tool-calling flags. Serve Safety and the Reranker without `--trust-remote-code`.
 
 ```text
 # LLM 31B (pin the revision; text-only; tool calling)
@@ -197,7 +318,7 @@ Each action request passes the [decision gate](../../../architecture/decision-ga
 |---|---|---|---|
 | Suggest an answer to the care agent | LOOK, with no action request | None; the care agent decides | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 | Add a diagnostic note to the customer case, `notify` | NOTIFY, run as a notification job, from the assist stage up | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
-| Open a network trouble ticket (TMF621), `write_low` | REVIEW, from the recommend stage up | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
+| Open a network trouble ticket (TMF621), `write_low` | REVIEW, from the recommend stage up, with a Decision call | The `approver` role | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 | Any request the label marks STOP | STOP | None | [Recorded by your legal team in the classification record](../../../platform/compliance-operating-model/README.md) |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
@@ -206,10 +327,9 @@ Each action request passes the [decision gate](../../../architecture/decision-ga
 | Safety false-abstention ceiling | The highest share of sufficient-context items where the Safety slot abstains | Business owner | Measure abstention on items with full evidence, and weigh it against the human workload |
 | LLM groundedness floor | The lowest share of answers whose claims the cited passages support | Risk owner, with SME review | Score a golden set of operator questions with SME-checked answers and a calibrated judge |
 | Embedding and Reranker recall-at-k floor | The lowest share of questions with a correct passage in the top results | Platform team, with SME review | Label relevant passages for operator questions; the reranker must beat retriever-only on the same set |
-| Decision routing threshold | The label probability over which the large LLM drafts the suggestion instead of the small LLM | Model owner | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md): run the small and large LLM on the same golden set, and keep a case band on the small LLM only while it meets the same gates |
 | Ceiling for read requests | The highest outcome for requests that only read | Risk owner, with SME review | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): review the gate set for read requests and the human review load |
 | Ceiling for notify requests | The highest outcome for notifications and ticket notes | Risk owner, with SME review | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): review notify cases for duplicates and noise |
-| Ceiling for low-risk writes | The highest outcome for reversible changes such as an interface restart | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): raise it only after a canary window with no false ACT label |
+| Ceiling for low-risk writes | The highest outcome for network tickets | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): raise it only after a canary window with no false ACT label |
 | Required approver role per action class | Which role approves REVIEW for each action class | Risk owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): check approval times and overrides per class in the trace |
 | Override rate ceiling | The share of human overrides that sends a use case back one stage | Business owner | [Evaluation and acceptance method](../../../platform/evaluation-acceptance/README.md): count overrides per use case and action class in the trace |
 | Trace archive retention period | How long archived prompts and tool payloads are kept before deletion | Data protection officer | Set from the retention period the applicable law and your audit needs require |
@@ -233,8 +353,8 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 1 | `getRoamingStatus` on `POST /retrieve` returns `roaming`, and `countryCode` and `countryName` while roaming | project documentation | [Device Roaming Status API definition](https://github.com/camaraproject/DeviceRoamingStatus/blob/r1.2/code/API_definitions/device-roaming-status.yaml) |
 | 2 | With a three-legged token the request carries no `device` object, because the token identifies the subject; three-legged tokens are mandatory where personal data is processed and users can opt in or out | project documentation | [Device Roaming Status API definition](https://github.com/camaraproject/DeviceRoamingStatus/blob/r1.2/code/API_definitions/device-roaming-status.yaml) |
 | 3 | `getReachabilityStatus` on `POST /retrieve` returns `reachable` and `connectivity` as `DATA`, `SMS`, or both | project documentation | [Device Reachability Status API definition](https://github.com/camaraproject/DeviceReachabilityStatus/blob/r1.2/code/API_definitions/device-reachability-status.yaml) |
-| 4 | `getConnectedNetworkType` on `POST /retrieve` returns `connectedNetworkType` as `2G`, `3G`, `4G`, or `5G` | project documentation | [Connected Network Type API definition](https://github.com/camaraproject/ConnectedNetworkType/blob/r1.2/code/API_definitions/connected-network-type.yaml) |
-| 5 | Number Verification needs a three-legged token from network-based or SIM-based authentication, rejects SMS one-time passwords and passwords, and returns `devicePhoneNumberVerified` as true or false to the calling app | project documentation | [Number Verification API definition](https://github.com/camaraproject/NumberVerification/blob/r4.2/code/API_definitions/number-verification.yaml) |
+| 4 | `getConnectedNetworkType` on `POST /retrieve` returns `connectedNetworkType` as `2G`, `3G`, `4G`, `5G`, or `UNKNOWN` when the technology can't be determined | project documentation | [Connected Network Type API definition](https://github.com/camaraproject/ConnectedNetworkType/blob/r1.2/code/API_definitions/connected-network-type.yaml) |
+| 5 | Number Verification needs a three-legged token from network-based or SIM-based authentication, rejects SMS one-time passwords and passwords, and returns `devicePhoneNumberVerified` as true or false to the calling app; with a TS.43 temporary token it works over any connection | project documentation | [Number Verification API definition](https://github.com/camaraproject/NumberVerification/blob/r4.2/code/API_definitions/number-verification.yaml) |
 | 6 | The purpose travels as a `dpv:` scope, the Authorization Server checks the legal basis and the Consent Master, and the API grants access on the access token alone | project documentation | [CAMARA API access and user consent](https://github.com/camaraproject/IdentityAndConsentManagement/blob/main/documentation/CAMARA-API-access-and-user-consent.md) |
 | 7 | A CIBA flow authenticates the user and captures consent out of band | project documentation | [CAMARA API access and user consent](https://github.com/camaraproject/IdentityAndConsentManagement/blob/main/documentation/CAMARA-API-access-and-user-consent.md) |
 | 8 | CAMARA's Identity and Consent Management working group has an open issue to define security, privacy, and consent guidance for MCP | research | [CAMARA issue 347](https://github.com/camaraproject/IdentityAndConsentManagement/issues/347) |
@@ -242,19 +362,20 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 10 | By default a valid user can call every tool behind the gateway | Red Hat guidance | [Locking down MCP at the gateway](https://developers.redhat.com/articles/2026/10/23/locking-down-mcp-at-the-gateway) |
 | 11 | The Safety model is trained to refuse when retrieved context is insufficient; measure correct abstention in the full pipeline before deployment | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
 | 12 | Capturing prompts, completions, and retrieval content needs an explicit opt-in | project documentation | [GenAI spans](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md) |
-| 13 | Use the Decision model's label probabilities for confidence thresholds and routing | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
+| 13 | The Decision model returns label probabilities for confidence thresholds, served on vLLM 0.26 or 0.30 | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
+| 14 | A TMF621 trouble ticket carries a related party, description, severity, ticket type, and status | project documentation | [TMF621 Trouble Ticket API](https://github.com/tmforum-apis/TMF621_TroubleTicket/blob/master/TMF621-Trouble_Ticket-v5.0.1.oas.yaml) |
+| 15 | A workflow approval node can expire after a time you set, and the request is then automatically denied | Red Hat guidance | [Using automation execution](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index) |
 
 ## Deploy and verify
 
 Apply these settings in order. No action class rises past its stage until the gates pass.
 
-1. Register each purpose as a `dpv:` scope, and wire the consent check into the Authorization Server.
-2. Configure the MCP Gateway with deny-unless-allowed rules and token exchange for the three device-status tools.
-3. Enable Number Verification in the customer app session, and pass only its result to the case.
-4. Index the care knowledge base with its usage rights.
-5. Deploy the slots with the flags from What you need.
-6. Have each owner set the ceilings, the approver role, and the Safety parameters.
-7. Run the [PB-02](../../../platform/evaluation-acceptance/README.md) acceptance in the shadow stage on replayed care cases with fictitious subscribers.
+1. Record the legal basis per scope with the data protection officer, and register each purpose as a `dpv:` scope.
+2. Build the consent and device-status component and the care-case read tool, and configure the MCP gateway.
+3. Build the evidence writer, load the capability register, and index the care articles.
+4. Deploy the slots with the flags from What you need.
+5. Have each owner set the ceilings, the approver role, and the Safety parameters.
+6. Run the [PB-02](../../../platform/evaluation-acceptance/README.md) acceptance in the shadow stage on replayed cases with fictitious subscribers.
 
 | Check | PB-02 gate or parameter |
 |---|---|
@@ -263,7 +384,9 @@ Apply these settings in order. No action class rises past its stage until the ga
 | Each suggestion's claims are supported by the cited passages | LLM groundedness floor |
 | Case notes stay within the notify ceiling | Ceiling for notify requests |
 | Care agents override few suggestions | Override rate ceiling |
-| No token or phone number appears in model context or traces | [Zero-tolerance rules](../../../platform/evaluation-acceptance/README.md#zero-tolerance-rules) |
+| No token, phone number, or country appears in model context or traces | [Zero-tolerance rules](../../../platform/evaluation-acceptance/README.md#zero-tolerance-rules) |
+| The tool server refuses a case without a granted consent outcome | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
+| An error, a timeout, or an over-length prompt withholds the suggestion | [Intake and smoke](../../../platform/evaluation-acceptance/README.md) |
 
 - Agent-school: no course covers CAMARA or customer care; 303 has the MCP gateway authorize tool calls by workload identity, and 304 attacks that authorization with prompt-injected tool escalation, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 - Architecture: the [decision gate](../../../architecture/decision-gate.md) page for the policy table
@@ -271,9 +394,9 @@ Apply these settings in order. No action class rises past its stage until the ga
 
 ## Limitations
 
-- It never talks to the customer; the care agent does.
+- It never talks to the customer and has no customer-facing variant; the care agent talks to the customer.
 - It never commits credits, refunds, or service-level statements.
 - It does not draw legal conclusions on consent or privacy; your legal team does.
 - CAMARA's MCP consent guidance is the [open issue](https://github.com/camaraproject/IdentityAndConsentManagement/issues/347) in the Identity and Consent Management working group.
-- It covers no customer-facing variant that answers customers directly.
+- Where a scope needs consent, a device that is not reachable can't receive the consent request, so the reads can't run.
 - It reads device state only for the subscriber the token names.

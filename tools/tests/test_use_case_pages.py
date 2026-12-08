@@ -291,7 +291,6 @@ ENTRY_SPECS: dict[str, dict] = {
 # ({"<domain>/<slug>": {name: owner}}). Add a name here only with an allowed
 # role as owner, and never give it a default value on the page.
 USE_CASE_LOCAL_PARAMS: dict[str, dict[str, str]] = {
-    "business-assurance/camara-care-diagnostics": {"Decision routing threshold": "Model owner"},
     "network-operations/ran-energy-saving": {
         "Service KPI guard band": "Risk owner",
         "Minimum simulated energy saving": "Business owner",
