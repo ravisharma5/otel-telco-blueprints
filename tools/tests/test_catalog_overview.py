@@ -154,9 +154,21 @@ def test_overview_by_platform():
     for path in pages:
         pb = _fm(path)["id"]
         head = f"{pb} {_fm(path)['title']}"
-        listed = re.findall(r"^- \[(UC-[A-Z]+-\d{2}) ", sections[head], re.M)
+        body = sections[head]
+        listed = re.findall(r"^- \[(UC-[A-Z]+-\d{2}) ", body, re.M)
+        everyone = sorted(_fm(u)["id"] for u in use_case_pages())
         want = sorted(_fm(u)["id"] for u in use_case_pages() if pb in _fm(u)["platform_blueprints"])
-        assert listed == want, (pb, listed, want)
+        others = [i for i in everyone if i not in want]
+        if not want:
+            assert "No recipe uses" in body and not listed, pb
+        elif not others:
+            assert "Every recipe uses" in body and " except" not in body and not listed, pb
+        elif len(others) <= len(want):
+            assert "Every recipe uses" in body and " except:" in body, pb
+            assert listed == others, (pb, listed, others)
+        else:
+            assert "These recipes use" in body, pb
+            assert listed == want, (pb, listed, want)
         assert github_slug(head).startswith(pb.lower() + "-")
 
 

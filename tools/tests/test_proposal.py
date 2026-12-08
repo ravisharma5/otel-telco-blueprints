@@ -421,9 +421,32 @@ def test_catalog_block_lists_every_use_case():
 def test_flagships_block():
     flagships = sorted(fm["title"] for fm, _ in _use_case_pages() if fm.get("flagship"))
     assert len(flagships) == 4
-    rows = _table_rows(_block("flagships"))[1:]
+    table = _table_rows(_block("flagships"))
+    assert table[0] == ["Recipe", "Wave", "Outcome", "Measures"]
+    rows = table[1:]
     got = sorted(re.match(r"\[([^\]]+)\]", r[0]).group(1) for r in rows)
     assert got == flagships
+    waves = [int(r[1]) for r in rows]
+    assert waves == sorted(waves), waves
+    want = {fm["title"]: fm["wave"] for fm, _ in _use_case_pages() if fm.get("flagship")}
+    for r in rows:
+        assert int(r[1]) == want[re.match(r"\[([^\]]+)\]", r[0]).group(1)]
+
+
+@pytest.mark.parametrize("wave", [None, 0, 4, "1"])
+def test_flagships_reject_a_bad_wave(wave):
+    from tools.site.build_proposal import flagships
+
+    uc = {
+        "id": "UC-X-01",
+        "title": "X",
+        "flagship": True,
+        "wave": wave,
+        "link": "../x",
+        "card": {"outcome": "o", "measures": ["m"]},
+    }
+    with pytest.raises(SystemExit, match="wave"):
+        flagships([uc])
 
 
 def test_evidence_summary_counts():
