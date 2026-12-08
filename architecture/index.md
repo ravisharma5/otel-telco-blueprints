@@ -23,6 +23,7 @@ otel_slots: ["llm", "embedding", "reranker", "safety", "decision", "classificati
 ## The question
 
 How do the six OTel model slots map onto Red Hat products, and how do requests flow between them?
+OTel is the open telecom model family from GSMA's Open Telco AI programme, never OpenTelemetry ([naming rule](../framework/glossary.md#the-naming-rule)).
 Without one map, each use case wires models, gateways, and actions its own way, and safety controls end up in different places.
 
 ## The principle
