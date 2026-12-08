@@ -76,7 +76,7 @@ Put page-specific parts under *The design* as H3 headings. The linter checks onl
 
 Some topics have no section of their own. Config artifacts become links under *Reference design*. Integrations and data or adaptation needs go into *What you need*. Related work (agent-school, NVIDIA and Databricks blueprints, LFN projects) goes into *Used by and next steps* on platform pages and into the related-work bullets under *Deploy and verify* on use-case pages.
 
-Use-case pages come in two tiers, set by `depth` in front matter. The linter picks the page budget and the stub rules from it.
+Use-case pages come in two tiers, set by `depth` in front matter. The linter picks the page budget from it. No tier may stub a section.
 
 | Tier | Template | What it holds |
 |---|---|---|

@@ -77,15 +77,6 @@ types:
     # Every use-case page adds this for the Data path and build section.
     data_path_words: 250
     sources_section: "Sources"
-    # Entries (depth: entry) must fill these and may stub only the rest
-    # (How it works, Deploy and verify). Recipes may stub nothing. This list
-    # stays while entries are filled; it goes when every entry is filled.
-    entry_required:
-      - Problem and value
-      - What you need
-      - Governance
-      - Sources
-      - Limitations
     sections:
       - title: Problem and value
         lines: 5
@@ -96,11 +87,6 @@ types:
         tables: 4           # source, output, components, and the Concurrency and approvals table on write-capable pages
         bullets: 10
         lines: 10
-        # Keeps a missing section at warning level on draft and review pages
-        # while pages are rolled out; a done page without it is an SC003 error.
-        # Remove this key when every page carries the section; then
-        # tools/tests/test_contract_guards.py requires ROLLOUT_PENDING to be empty.
-        missing: warning
       - title: What you need
         bullets: 12         # models, platform blueprints, integrations, tools/data, adaptation, prerequisites
       - title: Governance

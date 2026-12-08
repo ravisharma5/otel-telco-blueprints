@@ -23,11 +23,9 @@ pages. The contracts:
   placement matches the slots, and write-capable and front-page pages link the
   action, quality, and compliance pages.
 
-Catalog pages that still fail sit in ROLLOUT_PENDING, which the Data path
-roll-out empties page by page. A pending page is skipped, but every entry must
-still fail its guard (a stale entry is an error), and once budgets.yaml drops
-the warning switch for a missing Data path section the dict must be empty.
-Every other page must pass. Every guard is parametrized with the repo-relative path as its id,
+ROLLOUT_PENDING held catalog pages that still failed during the Data path
+roll-out. The roll-out has closed, so the dict must stay empty and every page
+must pass. Every guard is parametrized with the repo-relative path as its id,
 so `-k <slug>` selects one page.
 """
 
@@ -71,11 +69,9 @@ GUARD_CODES = {
 }
 
 
-# Guard code -> catalog pages that the Data path roll-out fixes (pages without a
-# Data path yet). Each roll-out change removes its page from every set it fixes;
-# test_rollout_pending_entry_still_fails rejects an entry whose page now passes,
-# and test_rollout_pending_empty_at_roll_out_close requires an empty dict once
-# budgets.yaml no longer keeps a missing Data path section at warning level.
+# Guard code -> catalog pages exempt from a guard. Empty since the Data path
+# roll-out closed; test_rollout_pending_empty_at_roll_out_close keeps it empty,
+# and test_rollout_pending_entry_still_fails rejects a stale entry.
 ROLLOUT_PENDING: dict[str, set[str]] = {}
 
 
@@ -937,13 +933,10 @@ def test_rollout_pending_entry_still_fails(code, rel):
 
 
 def test_rollout_pending_empty_at_roll_out_close():
-    """The roll-out closes when budgets.yaml drops the warning switch for a missing
-    Data path section (every page then carries it); from then on nothing is pending."""
+    """Every page carries the Data path section and a missing one is an SC001
+    error, so nothing is pending."""
     budgets = yaml.safe_load((REPO_ROOT / "tools/bplint/budgets.yaml").read_text(encoding="utf-8"))
     sec = next(s for s in budgets["types"]["use-case"]["sections"] if s["title"] == DATA_PATH)
-    if sec.get("missing") == "warning":
-        assert any(not has_data_path(p) for p in use_case_pages()), (
-            f"every page carries '{DATA_PATH}': remove 'missing: warning' from budgets.yaml"
-        )
-    else:
-        assert ROLLOUT_PENDING == {}, "the roll-out has closed, so ROLLOUT_PENDING must be empty"
+    assert "missing" not in sec, f"'{DATA_PATH}' must not carry a roll-out severity in budgets.yaml"
+    assert all(has_data_path(p) for p in use_case_pages())
+    assert ROLLOUT_PENDING == {}, "the roll-out has closed, so ROLLOUT_PENDING must be empty"
