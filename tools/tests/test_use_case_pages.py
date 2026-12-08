@@ -181,7 +181,7 @@ ENTRY_SPECS: dict[str, dict] = {
     },
     "network-operations/ran-rf-health-checks": {
         "id": "UC-OPS-04",
-        "slots": {"classification", "llm", "safety", "decision"},
+        "slots": {"classification", "llm", "safety"},
         "ceiling": "recommend-with-approval",
         "tmf": 2,
         "agent_school": [101],
@@ -271,7 +271,7 @@ ENTRY_SPECS: dict[str, dict] = {
     },
     "ideas/kpi-rca-reasoning": {
         "id": "UC-RES-01",
-        "slots": {"classification", "llm", "safety", "decision"},
+        "slots": {"classification", "llm", "safety"},
         "ceiling": "recommend-with-approval",
         "tmf": 2,
         "agent_school": [201],

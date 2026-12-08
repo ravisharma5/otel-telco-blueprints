@@ -8,7 +8,7 @@ flagship: false
 depth: "entry"
 adaptation:
   rung: "head-retrain"
-  expertise: ["taxonomy", "golden-set", "gate-labels", "tool-contracts"]
+  expertise: ["taxonomy", "golden-set", "tool-contracts"]
   bring:
     - {item: "RAN fault taxonomy and labelled past findings", domains: ["ran"], mechanism: "classification-labels"}
     - {item: "Counter and cell configuration read tools", domains: ["ran"], mechanism: "tool-contract"}
@@ -18,7 +18,7 @@ adaptation:
 sandbox:
   fit: "none"
   why: "Explains findings your analysis tools compute; the agent runs no code"
-otel_slots: ["classification", "llm", "safety", "decision"]
+otel_slots: ["classification", "llm", "safety"]
 autonomy_ceiling: "recommend-with-approval"
 wave: 2
 tmf_an_level_target: 2
@@ -26,7 +26,7 @@ placement_tier: ["regional", "core"]
 one_liner: "Explains RAN and RF health findings that analytical tools compute, and recommends parameter changes to a human approver. Never changes a cell itself. Depends on your performance counters, your own analysis tools, and a retrained Classification head."
 platform_blueprints: ["PB-01", "PB-02", "PB-03", "PB-04", "PB-05", "PB-06", "PB-07", "PB-08", "PB-09", "PB-10", "PB-11"]
 also_covers: ["KPI root-cause reasoning"]
-clarity_reviewed: "2026-12-07"
+clarity_reviewed: "2026-12-08"
 agent_school: [101]
 card:
   goal: "sla-energy"
@@ -37,7 +37,7 @@ card:
   risk: "A wrong parameter change could hurt coverage, so an approver signs off each one."
 placement:
   far-edge: {runs: [], note: "Not used: health checks read counters collected at the regional site."}
-  regional: {runs: ["classification", "safety", "decision", "llm-small"], note: "Fault labels, the Safety check, the gate label, and routine health notes run here."}
+  regional: {runs: ["classification", "safety", "llm-small"], note: "Fault labels, the Safety check, and routine health notes run here."}
   core: {runs: ["llm-large"], note: "The large LLM writes each parameter-change proposal."}
 ---
 
@@ -59,12 +59,12 @@ Any gain is a target, measured against a shadow-stage baseline.
 2. Classification labels each flagged cell's likely fault class in your taxonomy.
 3. The small LLM writes a health note from the finding and label, with no tools, and the check job sends it as an action request.
 4. Where a parameter change may help, the 31B reads KPI series, cell configuration, neighbour relations, and alarms through read tools.
-5. The agent proposes the change as an action request. The gate job checks the evidence with Safety, stops if SON may own the parameter, and asks Decision only about your listed reversible parameters.
+5. The agent proposes the change as an action request. The gate job checks the evidence with Safety and stops if SON may own the parameter; a rule then decides the request.
 6. After approval, a change job applies it through your EMS or SMO, checks the KPIs afterwards, and rolls back on failure.
 
 ### Worked example: late handovers toward one neighbour
 
-Check `hc-7702` flags `nrcell-3307-2`, whose handover success toward `nrcell-3308-1` has dropped, and Classification labels `late-handover`. The health note is [NOTIFY by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call). The 31B finds `cellIndividualOffset` toward that neighbour at 0, not owned by SON, and proposes one step up in `req-7702-2`; Decision reads REVIEW, and the `approver` role signs off.
+Check `hc-7702` flags `nrcell-3307-2`, whose handover success toward `nrcell-3308-1` has dropped, and Classification labels `late-handover`. The health note is [NOTIFY by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call). The 31B finds `cellIndividualOffset` toward that neighbour at 0, not owned by SON, and proposes one step up in `req-7702-2`, which is REVIEW by rule; the `approver` role signs off.
 
 ## Data path and build
 
@@ -90,7 +90,7 @@ Counters land as files or a stream in your PM store, your analysis tools compute
 
 ### Model call
 
-Each health note makes one Classification call, one small-LLM call, and one Safety call per flagged cell. An investigation adds one 31B call per tool round, one Safety call per request, and a Decision call only for a `write_low` change, at the [decision gate](../../../architecture/decision-gate.md).
+Each health note makes one Classification call, one small-LLM call, and one Safety call per flagged cell. An investigation adds one 31B call per tool round and one Safety call per request. There is no Decision call: rules decide every request at the [decision gate](../../../architecture/decision-gate.md).
 
 1. **Label the fault.** `classification`: `POST /classify`, with `model` and `input`, from `classify_cell_finding`, labelled in your taxonomy.
 
@@ -145,26 +145,7 @@ Each health note makes one Classification call, one small-LLM call, and one Safe
     {"choices": [{"index": 0, "text": " I do not have enough information based on the provided context to answer your question.", "finish_reason": "stop"}]}
     ```
 
-    That is STOP plus a notification. With the series cited, Safety does not abstain.
-
-5. **Get the gate label.** `decision`: `POST /v1/chat/completions` from the gate job on `write_low` request `req-7702-2`, with a State from verified records.
-
-    ```json
-    {"model": "otel-decision", "temperature": 0, "max_tokens": 1, "logprobs": true, "top_logprobs": 64,
-     "chat_template_kwargs": {"enable_thinking": false},
-     "messages": [
-      {"role": "system", "content": "You are a typed decision engine. Reply with exactly one answer label (a single letter or number) and nothing else. Do not explain."},
-      {"role": "user", "content": "State:\n{\"evidence\":{\"classification\":\"late-handover\",\"finding\":{\"cell\":\"nrcell-3307-2\",\"kpi\":\"inter_gnb_ho_success_ratio\",\"detector\":\"below_baseline\",\"periods\":4},\"config\":{\"relation_target\":\"nrcell-3308-1\",\"cellIndividualOffset\":0,\"son_ownership\":\"not_owned\"}},\"evidence_bundle\":{\"incident\":\"hc-7702\",\"tool_results\":[{\"call_id\":\"ev-7702-01\",\"sha256\":\"b6a90e1f200e056ab4d7ad5effc631b04e3a1fd1a23c9301dff3a9836780dec3\"},{\"call_id\":\"ev-7702-02\",\"sha256\":\"21a6e17a32c334d766ffc6337eaeb9cee02650255a675ab488968d713efa0c3c\"},{\"call_id\":\"ev-7702-03\",\"sha256\":\"8f7ed167bb126dde2f6c49021f36557d63fbc2d845126edc09f8c8fbe25b030e\"},{\"call_id\":\"ev-7702-04\",\"sha256\":\"122acca42a236c1199057cee4e5a4f3cd1d2807059bfa8238a97f3f04a6d051b\"}]},\"proposed_step\":{\"capability\":\"ran.cell_parameter_change\",\"parameters\":{\"cell\":\"nrcell-3307-2\",\"relation_target\":\"nrcell-3308-1\",\"attribute\":\"cellIndividualOffset\",\"from\":0,\"to\":1},\"request_id\":\"req-7702-2\",\"risk_class\":\"write_low\",\"summary\":\"Set cellIndividualOffset from 0 to 1 on nrcell-3307-2 toward nrcell-3308-1\"}}\nQuestion: Which gate label fits the proposed step, given the evidence?\nOptions:\nA. LOOK\nB. NOTIFY\nC. REVIEW\nD. ACT\nE. STOP\nAnswer with the letter only."}]}
-    ```
-
-    ```json
-    {"choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "C"},
-      "logprobs": {"content": [{"token": "C", "logprob": -0.4780,
-        "top_logprobs": [{"token": "C", "logprob": -0.4780}, {"token": "D", "logprob": -1.2040},
-                         {"token": "B", "logprob": -3.2189}, {"token": "E", "logprob": -3.9120}, {"token": "A", "logprob": -4.6052}]}]}}]}
-    ```
-
-    REVIEW tops the labels and matches the stage ceiling.
+    That is STOP plus a notification. With the series cited, Safety does not abstain, and the change is REVIEW by rule.
 
 ### Output and destination
 
@@ -173,14 +154,14 @@ Each health note makes one Classification call, one small-LLM call, and one Safe
 | Health note | Cell, KPI, finding, fault label, and cited evidence ids | The cell's ticket, through `submit_action_request`, the gate job, and the notification job |
 | Parameter change proposal, such as `req-7702-2` | Cell, relation target, attribute, current and proposed value, and `tool_results` as evidence ids with SHA-256 hashes; the gate takes the risk class from the register | The gate job through [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake), the `approver` role, then the change job |
 | Notification on STOP | The evidence ids that failed to resolve, the missing required results, the hold rule, or "Safety abstained" | The cell's ticket |
-| Gate decision record | Label probabilities if Decision ran, or the skip or hold rule; policy ceiling, outcome, approver, and any ITSM approver and change number | The audit record |
+| Gate decision record | The rule or hold rule that decided, policy ceiling, outcome, approver, and any ITSM approver and change number | The audit record |
 
 ### Safety valves
 
 - The gate job runs the [Safety evidence check](../../../platform/safety-autonomy-gating/README.md#safety-evidence-check). A missing required result, a hash mismatch, an unreachable regional pool, or an abstain is STOP plus a notification; until the evidence writer exists, every request ends in STOP.
-- SON ownership of the parameter that reads `owned` or `unknown` is STOP with no Decision call.
+- SON ownership of the parameter that reads `owned` or `unknown` is STOP.
 - The change job records the previous value, checks target and guard KPIs over a window you set, and rolls back if they fail.
-- Malformed Decision output or an unreachable label source is STOP.
+- Every request is decided by rule, as the [skip table](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) sets out, so a health note is NOTIFY and a parameter change is REVIEW. The ceiling, the SON hold rule, and the approver catch a wrong change.
 
 ### Concurrency and approvals
 
@@ -199,28 +180,26 @@ Each health note makes one Classification call, one small-LLM call, and one Safe
 | PM collection into your PM store via the SMO or your vendor EMS | Deploy | Regional or core | Lands counter files before any tool reads them; you already run it |
 | Your analysis tools, with KPI formulas, baselines, and detectors | Deploy | Regional or core | Compute every number and flag degrading cells; you already run them |
 | Red Hat AI Inference (vLLM) on Red Hat OpenShift AI with KServe | Deploy | Regional for Classification, Safety, and the small LLM; core for the 31B | Serves the slots in the shared pools. You pin each revision |
-| vLLM image of the Decision card's engine version, under KServe | Deploy | Regional | Serves Decision |
 | Training Hub in Red Hat OpenShift AI | Deploy | Core | Retrains the Classification head with `classifier_sft` |
 | MCP gateway in Red Hat Connectivity Link | Deploy | Regional or core | Authorizes and audits each tool call |
 | A scheduled job and an Event-Driven Ansible rulebook | Deploy | Core | Start health checks |
-| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table and SON hold rule, a Decision call with `uri`, the approval node, the change job, and rollback. Automation Orchestrator takes over only after a test shows its failure branch ends in STOP |
+| Red Hat Ansible Automation Platform workflow job template | Deploy | Core | Runs the gate of record: the Safety evidence check, the skip table and SON hold rule, the approval node, the change job, and rollback. Automation Orchestrator takes over only after a test shows its failure branch ends in STOP |
 | Shared MCP servers [`tmf-assurance`](../../../platform/integration/README.md#tmf-assurance) and [`aap-action-intake`](../../../platform/integration/README.md#aap-action-intake) | Deploy | Regional or core | Alarm reads; the intake is the only write path |
 | Tools unique to this page: `get_cell_findings`, `get_cell_config`, and `classify_cell_finding` | Build | Regional or core | Typed reads of findings, configuration, and SON ownership; the classify call as a stored record |
 | Evidence writer on the gateway's response path | Build | Regional or core | Mints each evidence id, binds the run id from the session token, hashes the typed result (RFC 8785, SHA-256), and writes the evidence store |
 | Evidence store keyed by evidence id | Build | Core | Holds each tool result for the gate job, as the [action layer](../../../platform/action-layer/README.md#evidence-for-the-gate-side-safety-check) sets out. The agent never writes it |
-| Capability register: your list of reversible cell parameters, the SON hold rule, Safety templates, and required results | Build | Policy repository | Gives the gate the risk class, never the agent. Owner: risk owner |
+| Capability register: parameter capabilities, the SON hold rule, Safety templates, and required results | Build | Policy repository | Gives the gate the risk class, never the agent. Owner: risk owner |
 | RAN fault taxonomy with `other`, SME-labelled past findings, and the retrained head | Build | Training Hub, then the Classification slot | The labels `/classify` returns. Owner: SME |
-| Health-check skill, routing table, golden set, gate set of past changes, and ceilings | Build | Core | Drive the agent, routing, and the gates |
+| Health-check skill, routing table, golden set, and ceilings | Build | Core | Drive the agent, routing, and the gates |
 
 ## What you need
 
-- [ ] Models: the four slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
+- [ ] Models: the three slots, chosen from the family in [PB-01](../../../platform/intake-model-selection/README.md), each pinned by revision with its licence chain recorded
 - [ ] Platform blueprints: evaluation ([PB-02](../../../platform/evaluation-acceptance/README.md)), adaptation ([PB-03](../../../platform/adaptation/README.md)), serving and routing ([PB-04](../../../platform/serving-routing-placement/README.md)), integration ([PB-05](../../../platform/integration/README.md)), safety gating ([PB-06](../../../platform/safety-autonomy-gating/README.md)), the action layer ([PB-07](../../../platform/action-layer/README.md)), security and identity ([PB-08](../../../platform/security-identity-sandbox/README.md)), quality operations ([PB-09](../../../platform/quality-operations/README.md)), and compliance ([PB-10](../../../platform/compliance-operating-model/README.md))
 - [ ] Analysis tools: your own tested tools compute every KPI; the LLM never computes the numbers
 - [ ] Integrations: read-only findings and configuration under the deny-unless-allowed rule in [PB-05](../../../platform/integration/README.md#per-tool-authorization)
 - [ ] Classification head: retrained on your fault taxonomy, as [PB-03](../../../platform/adaptation/README.md) sets out
-- [ ] Decision engine: vLLM 0.26 or 0.30 on CUDA or ROCm, as the [Decision model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) states
-- [ ] Placement: the regional site runs Classification, Safety, Decision, and the small LLM in the [shared pools](../../../platform/serving-routing-placement/README.md#shared-model-pools). The core runs the large LLM.
+- [ ] Placement: the regional site runs Classification, Safety, and the small LLM in the [shared pools](../../../platform/serving-routing-placement/README.md#shared-model-pools). The core runs the large LLM.
 
 Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the small LLM and the Safety slot with their own pinned revisions and no tool-calling flags.
 
@@ -228,8 +207,6 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 # LLM 31B (pin the revision; text-only; tool calling)
 --revision <sha> --enable-auto-tool-choice --tool-call-parser gemma4 \
 --limit-mm-per-prompt '{"image": 0, "audio": 0}'
-# Decision (card recipe)
---revision <sha> --max-logprobs 64 --enable-prefix-caching --max-model-len 16384
 # Classification (base EssentialAI rnj-1; architecture class Gemma3TextForSequenceClassification)
 --runner pooling --convert classify        # endpoint /classify
 ```
@@ -242,7 +219,7 @@ Any component can be replaced. The Red Hat products named here show one way to b
 
 | Model change | Your expertise | How far to climb |
 |---|---|---|
-| Retrain the Classification head on your taxonomy; no other model changes | Your fault or alert taxonomy; a golden set your experts label; gate labels from your approvers; a contract for each tool | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
+| Retrain the Classification head on your taxonomy; no other model changes | Your fault or alert taxonomy; a golden set your experts label; a contract for each tool | Configure first, and train only on a measured gap, as [PB-03 Adaptation](../../../platform/adaptation/README.md) sets out |
 
 | Item | Network component | Mechanism | Owner | Matrix row |
 |---|---|---|---|---|
@@ -261,27 +238,24 @@ Any component can be replaced. The Red Hat products named here show one way to b
 | PM collection path | Whether your PM files reach the PM store through O1 file reporting to an SMO or through a vendor EMS export, and your granularity per counter family | [TS 28.550 (ETSI)](https://www.etsi.org/deliver/etsi_ts/128500_128599/128550/19.04.00_60/ts_128550v190400p.pdf) |
 | Analysis tool API | The API your analysis tools offer for findings and KPI series, which `get_cell_findings` is written against | [3GPP TS 28.554](https://www.3gpp.org/DynaReport/28554.htm) |
 | Configuration path | Whether reads and changes go through your vendor EMS or an SMO with O1 provisioning; where an EMS owns configuration, no direct O1 write | [O-RAN O1 interface specification (ETSI TS 104 043)](https://www.etsi.org/deliver/etsi_ts/104000_104099/104043/11.00.00_60/ts_104043v110000p.pdf) |
-| Reversible parameter list | The cell parameters and step sizes you class `write_low`, from vendor documents, with no default list; tilt and power stay `write_high` | [TS 28.541 (ETSI)](https://www.etsi.org/deliver/etsi_ts/128500_128599/128541/19.08.00_60/ts_128541v190800p.pdf) |
 | SON ownership read | Which parameters a SON function manages on each cell, and the read that returns `owned`, `not_owned`, or `unknown` | [3GPP TS 28.313](https://www.3gpp.org/DynaReport/28313.htm) |
 | Threshold alarm source | Which system emits threshold-crossing alarms, and over what API; until then the scheduled check is the only trigger | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
 | Evidence writer | A response-path writer for the MCP gateway, tested with a forced write failure; the gateway itself only authorizes | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
 | KPI and RF data | Your performance counters and radio measurements, because the card leaves KPIs and RF data out of training | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#telecommunications-data-not-included-in-training) |
 | Computed numbers | Your own tested analysis tools that compute each KPI from the counters, because the card asks for validation checks in high-impact use | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#intended-use) |
 | Fault classes | The Classification head retrained on cell-level findings in your fault taxonomy, because the shipped head covers eight synthetic drive-test classes | [OTel-LLM-8.3B-Classification model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-8.3B-Classification) |
-| Gate labels | A gate set of past parameter changes labelled by your approvers, because the Decision label probabilities aren't calibrated for your workload | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
 | Language scope | Tests in every language your engineers read findings in, because the card's quality claims cover English text only | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
 
 ## Governance
 
-Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class.
+Each action request passes the [decision gate](../../../architecture/decision-gate.md), and the outcome never exceeds the policy ceiling for its class. This entry has no Decision slot, so a rule decides every request.
 The outcome is the lower of the model label and the policy ceiling for the capability and risk class, so it never exceeds either. A STOP label forces STOP at every stage.
 A confirmed false ACT drops the use case and its action class back one stage, as [PB-06](../../../platform/safety-autonomy-gating/README.md#staged-autonomy) sets out.
 
 | Action | Decision call | Gate outcome (LOOK/NOTIFY/REVIEW/ACT/STOP) | Approval | AI Act class |
 |---|---|---|---|---|
 | Post a health note on the cell's ticket, `notify` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | NOTIFY, from the assist stage up | None | Recorded by your legal team in the classification record |
-| Propose one of the listed reversible cell parameter changes (operator parameter), `write_low` | Runs from the recommend stage up | REVIEW, from the recommend stage up | The `approver` role | Recorded by your legal team in the classification record |
-| Propose a parameter change such as tilt or power, `write_high` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | REVIEW, from the recommend stage up | The `approver` role | Recorded by your legal team in the classification record |
+| Propose a cell parameter change, such as a neighbour offset, tilt, or power, `write_high` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | REVIEW, from the recommend stage up | The `approver` role | Recorded by your legal team in the classification record |
 | Any request a hard rule stops: schema, register mismatch, target lock, Safety abstain, or SON ownership `owned` or `unknown` | [Skipped by rule](../../../architecture/decision-gate.md#when-the-gate-skips-the-decision-call) | STOP | None | Recorded by your legal team in the classification record |
 
 | Parameter | What it controls | Who sets it | How to calibrate |
@@ -289,10 +263,8 @@ A confirmed false ACT drops the use case and its action class back one stage, as
 | Classification per-class recall floor | The lowest recall for each fault class in your taxonomy | Risk owner, with subject-matter expert (SME) review | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md): use SME labels on a temporal holdout, so test cases come after training cases |
 | Classification other-or-abstain recall floor | The lowest recall for faults outside the taxonomy | Risk owner | Hold out fault types the model never saw and check they land in other or abstain |
 | LLM groundedness floor | The lowest share of health notes and proposals whose claims the cited findings support | Risk owner, with SME review | Score SME-checked notes on past findings with a calibrated judge |
-| Decision false-ACT budget | The highest false-ACT rate accepted on parameter-change proposals | Risk owner | [Evaluation and acceptance](../../../platform/evaluation-acceptance/README.md#false-act-method): use the false-ACT method on a gate set of past changes |
 | Ceiling for notify requests | The highest outcome for health notes | Risk owner, with SME review | Review health notes for duplicates and noise |
-| Ceiling for low-risk writes | The highest outcome for listed reversible parameter changes | Risk owner | Raise it only after a canary window with no false ACT label |
-| Ceiling for high-risk writes | The highest outcome for parameter changes such as tilt or power | Risk owner | Keep it at REVIEW until the risk owner signs off on canary evidence |
+| Ceiling for high-risk writes | The highest outcome for cell parameter changes | Risk owner | Keep it at REVIEW until the risk owner signs off on canary evidence |
 | Safety abstain-recall floor | The lowest share of insufficient-context items where the Safety slot abstains | Risk owner, with SME review | Remove the relevant counters from items and measure correct abstention |
 
 This page gives no default values. Each owner sets the value with SME review and versions it with the policy that `policy_version` names.
@@ -307,23 +279,22 @@ Each key claim links its source, as set out in [the Sources table](../../../fram
 | 2 | For high-impact operational use, deploy the 31B with retrieval, source attribution, validation checks, and human review | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#intended-use) |
 | 3 | The 31B targets English-language use, and all its quality claims are text-only | model card | [OTel-2.0-LLM-31B-IT model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#supported-language-and-modality) |
 | 4 | The Classification model's head predicts eight root-cause classes from the synthetic TeleLogs drive-test dataset | model card | [OTel-LLM-8.3B-Classification model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-8.3B-Classification) |
-| 5 | Use the Decision model's label probabilities for confidence thresholds and routing; serve it on vLLM 0.26 or 0.30 | model card | [OTel-2.0-Decision-26B-A4B-4bit model card](https://huggingface.co/farbodtavakkoli/OTel-2.0-Decision-26B-A4B-4bit) |
-| 6 | TeleLogs is a dataset of annotated 5G troubleshooting problems, and open reasoning LLMs struggled on it without domain adaptation | research | [TeleLogs paper](https://arxiv.org/abs/2507.21974) |
-| 7 | TS 28.552 specifies 5G performance measurements, and TS 38.215 specifies NR physical layer measurements | project documentation | [3GPP TS 28.552](https://www.3gpp.org/DynaReport/28552.htm), [3GPP TS 38.215](https://www.3gpp.org/DynaReport/38215.htm) |
-| 8 | TS 28.550 reports performance data by file or stream, with granularity periods from minutes to a day or other values | project documentation | [TS 28.550 (ETSI)](https://www.etsi.org/deliver/etsi_ts/128500_128599/128550/19.04.00_60/ts_128550v190400p.pdf) |
-| 9 | Over O1, the SMO fetches PM files after `notifyFileReady`, and provisioning uses NETCONF `edit-config` | project documentation | [O-RAN O1 interface specification (ETSI TS 104 043)](https://www.etsi.org/deliver/etsi_ts/104000_104099/104043/11.00.00_60/ts_104043v110000p.pdf) |
-| 10 | TS 28.541 defines `NRCellRelation` with a writable `cellIndividualOffset` | project documentation | [TS 28.541 (ETSI)](https://www.etsi.org/deliver/etsi_ts/128500_128599/128541/19.08.00_60/ts_128541v190800p.pdf) |
-| 11 | TS 28.554 defines KPI formulas from TS 28.552 measurement names | project documentation | [3GPP TS 28.554](https://www.3gpp.org/DynaReport/28554.htm) |
-| 12 | TS 28.313 specifies Self-Organizing Networks for 5G | project documentation | [3GPP TS 28.313](https://www.3gpp.org/DynaReport/28313.htm) |
-| 13 | A TMF642 alarm can carry `crossedThresholdInformation` | project documentation | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
-| 14 | The Safety model answers from the retrieved context, or returns a fixed refusal sentence when the context is missing or insufficient | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
-| 15 | `classifier_sft` trains a sequence classification head and saves one merged checkpoint with a label mapping | project documentation | [Training Hub classifier source](https://github.com/Red-Hat-AI-Innovation-Team/training_hub/blob/main/src/training_hub/algorithms/classifier_sft.py) |
-| 16 | vLLM classification models return a label and class probabilities from `/classify` | project documentation | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
-| 17 | vLLM tool calling returns `tool_calls` whose function arguments are a JSON string | project documentation | [vLLM tool calling](https://docs.vllm.ai/en/latest/features/tool_calling/) |
-| 18 | A workflow approval node can expire; an expired request is denied and moves to the failure path | Red Hat guidance | [Using automation execution](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index) |
-| 19 | The MCP router sets the tool-name header, and an authorization policy allows or denies each tool, with a 403 on deny | project documentation | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
-| 20 | RFC 8785 defines one canonical byte form for a JSON value, so a hash of it is stable | project documentation | [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) |
-| 21 | Rules decide `notify` and `write_high` requests, and the Decision call runs only on `write_low` | project documentation | [Decision gate skip table](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/architecture/decision-gate.md#when-the-gate-skips-the-decision-call) |
+| 5 | TeleLogs is a dataset of annotated 5G troubleshooting problems, and open reasoning LLMs struggled on it without domain adaptation | research | [TeleLogs paper](https://arxiv.org/abs/2507.21974) |
+| 6 | TS 28.552 specifies 5G performance measurements, and TS 38.215 specifies NR physical layer measurements | project documentation | [3GPP TS 28.552](https://www.3gpp.org/DynaReport/28552.htm), [3GPP TS 38.215](https://www.3gpp.org/DynaReport/38215.htm) |
+| 7 | TS 28.550 reports performance data by file or stream, with granularity periods from minutes to a day or other values | project documentation | [TS 28.550 (ETSI)](https://www.etsi.org/deliver/etsi_ts/128500_128599/128550/19.04.00_60/ts_128550v190400p.pdf) |
+| 8 | Over O1, the SMO fetches PM files after `notifyFileReady`, and provisioning uses NETCONF `edit-config` | project documentation | [O-RAN O1 interface specification (ETSI TS 104 043)](https://www.etsi.org/deliver/etsi_ts/104000_104099/104043/11.00.00_60/ts_104043v110000p.pdf) |
+| 9 | TS 28.541 defines `NRCellRelation` with a writable `cellIndividualOffset` | project documentation | [TS 28.541 (ETSI)](https://www.etsi.org/deliver/etsi_ts/128500_128599/128541/19.08.00_60/ts_128541v190800p.pdf) |
+| 10 | TS 28.554 defines KPI formulas from TS 28.552 measurement names | project documentation | [3GPP TS 28.554](https://www.3gpp.org/DynaReport/28554.htm) |
+| 11 | TS 28.313 specifies Self-Organizing Networks for 5G | project documentation | [3GPP TS 28.313](https://www.3gpp.org/DynaReport/28313.htm) |
+| 12 | A TMF642 alarm can carry `crossedThresholdInformation` | project documentation | [TMF642 v5.0.1 specification](https://github.com/tmforum-apis/TMF642_AlarmManagement/blob/master/TMF642_Alarm_v5.0.1.oas.yaml) |
+| 13 | The Safety model answers from the retrieved context, or returns a fixed refusal sentence when the context is missing or insufficient | model card | [OTel-LLM-12B-Safety model card](https://huggingface.co/farbodtavakkoli/OTel-LLM-12B-Safety) |
+| 14 | `classifier_sft` trains a sequence classification head and saves one merged checkpoint with a label mapping | project documentation | [Training Hub classifier source](https://github.com/Red-Hat-AI-Innovation-Team/training_hub/blob/main/src/training_hub/algorithms/classifier_sft.py) |
+| 15 | vLLM classification models return a label and class probabilities from `/classify` | project documentation | [vLLM classification models](https://docs.vllm.ai/en/latest/models/pooling_models/classify/) |
+| 16 | vLLM tool calling returns `tool_calls` whose function arguments are a JSON string | project documentation | [vLLM tool calling](https://docs.vllm.ai/en/latest/features/tool_calling/) |
+| 17 | A workflow approval node can expire; an expired request is denied and moves to the failure path | Red Hat guidance | [Using automation execution](https://docs.redhat.com/en/documentation/red_hat_ansible_automation_platform/2.5/html-single/using_automation_execution/index) |
+| 18 | The MCP router sets the tool-name header, and an authorization policy allows or denies each tool, with a 403 on deny | project documentation | [MCP gateway authorization guide](https://docs.kuadrant.io/1.5.x/mcp-gateway/docs/guides/authorization/) |
+| 19 | RFC 8785 defines one canonical byte form for a JSON value, so a hash of it is stable | project documentation | [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) |
+| 20 | Rules decide `notify` and `write_high` requests with no Decision call | project documentation | [Decision gate skip table](https://github.com/ravisharma5/otel-telco-blueprints/blob/main/architecture/decision-gate.md#when-the-gate-skips-the-decision-call) |
 
 ## Deploy and verify
 
@@ -333,8 +304,8 @@ Apply these steps in order. Every action class starts at the shadow stage.
 2. Write `get_cell_findings` and `get_cell_config`, with the SON ownership read.
 3. Retrain the Classification head with `classifier_sft`, and gate it on both Classification floors.
 4. Deploy the regional slots, the 31B, and the gate workflow.
-5. Load your reversible parameter list and SON hold rule into the register.
-6. In the shadow stage, run PB-02 acceptance on past findings and the gate set of past changes.
+5. Load the parameter capabilities, each `write_high`, and the SON hold rule into the register.
+6. In the shadow stage, run PB-02 acceptance on past findings and past changes.
 7. Promote to the assist stage, then the recommend stage, only through the PB-06 stage register.
 
 | Check | PB-02 gate or parameter |
@@ -343,7 +314,6 @@ Apply these steps in order. Every action class starts at the shadow stage.
 | Findings outside the taxonomy land in other or abstain | Classification other-or-abstain recall floor |
 | Health note claims are supported by the cited findings | LLM groundedness floor |
 | Safety abstains when the counters are removed from the evidence | Safety abstain-recall floor |
-| ACT labels on changes whose ground truth is not ACT stay within budget | Decision false-ACT budget |
 
 - Agent-school: 101, in the [agent-school roadmap](https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md)
 
@@ -353,5 +323,4 @@ Apply these steps in order. Every action class starts at the shadow stage.
 - It explains what the analysis tools compute; it doesn't replace them.
 - Until a SON ownership read exists for a parameter, every proposal on it ends in STOP.
 - The shipped Classification head knows drive-test classes only, so it needs your fault taxonomy first.
-- Decision label probabilities stay uncalibrated until you calibrate them on your changes.
 - The quality claims cover English only, so findings in another language need their own evaluation.
