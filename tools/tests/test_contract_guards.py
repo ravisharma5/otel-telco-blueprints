@@ -76,11 +76,7 @@ GUARD_CODES = {
 # test_rollout_pending_entry_still_fails rejects an entry whose page now passes,
 # and test_rollout_pending_empty_at_roll_out_close requires an empty dict once
 # budgets.yaml no longer keeps a missing Data path section at warning level.
-ROLLOUT_PENDING: dict[str, set[str]] = {
-    "GR001": {
-        "catalog/network-operations/transport-ip-diagnostics/README.md",
-    },
-}
+ROLLOUT_PENDING: dict[str, set[str]] = {}
 
 
 def skip_if_pending(code: str, rel: str) -> None:
@@ -925,9 +921,13 @@ def _page_problems(code: str, path: Path) -> list[str]:
 
 
 PENDING_ENTRIES = sorted((code, rel) for code, rels in ROLLOUT_PENDING.items() for rel in rels)
+# empty_parameter_set_mark is fail_at_collect, so an empty set gets one skipped placeholder.
+PENDING_PARAMS = [pytest.param(c, r, id=f"{c}-{r}") for c, r in PENDING_ENTRIES] or [
+    pytest.param(None, None, id="none-pending", marks=pytest.mark.skip(reason="ROLLOUT_PENDING is empty"))
+]
 
 
-@pytest.mark.parametrize("code, rel", PENDING_ENTRIES, ids=[f"{c}-{r}" for c, r in PENDING_ENTRIES])
+@pytest.mark.parametrize("code, rel", PENDING_PARAMS)
 def test_rollout_pending_entry_still_fails(code, rel):
     """A pending page is skipped, so a page the roll-out fixed must leave the set;
     otherwise a later regression on it would go unnoticed."""
