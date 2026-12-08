@@ -37,7 +37,7 @@ The gate call that counts runs inside the orchestrator. The agent's own label is
 | Agent: investigates and submits action requests | Agent harness with the OTel LLM slot on Red Hat AI Inference (vLLM) |
 | Evidence check: abstains when the cited evidence does not support the proposal | OTel Safety slot on Red Hat AI Inference (vLLM) |
 | Gate model: labels a request with label probabilities where the label can change the outcome | OTel Decision slot on Red Hat AI Inference (vLLM), with log probabilities turned on |
-| Action layer: checks evidence, applies policy, runs the job, verifies, and audits | Job templates in Red Hat Ansible Automation Platform (the gate of record); Automation Orchestrator once its failure branch is built and tested to end in STOP |
+| Action layer: checks evidence, applies policy, runs the job, verifies, and audits | Job templates in Red Hat Ansible Automation Platform (the gate of record); an Automation Orchestrator workflow can take over once you build and test its failure branch to end in STOP |
 | Tool gateway: lets the agent submit requests for its risk class only | MCP gateway in Red Hat Connectivity Link |
 
 Any component can be replaced. The Red Hat products named here show one way to build this design.
@@ -94,7 +94,7 @@ Where Decision runs, the gate rule applies: the outcome is the lower of the labe
 | Path | How AAP gets the label | Use it when |
 |---|---|---|
 | Gate of record | An Ansible job template runs the Safety check, calls the Decision model with the `uri` module where the skip table allows, and stops unless the outcome allows the job | Every deployment: this is the gate the design relies on |
-| Automation Orchestrator | Once its failure branch is built and tested to end in STOP, a workflow calls the Decision model over REST and branches on the label with a conditional node | You want the gate, approval, and job in one workflow |
+| Automation Orchestrator | A workflow calls the Decision model over REST and branches on the label with a conditional node. It takes over once you build and test its failure branch to end in STOP | You want the gate, approval, and job in one workflow |
 
 Both paths re-run the Safety check and the gate on the request. Neither trusts the agent's advisory label.
 
