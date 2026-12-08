@@ -3,7 +3,7 @@
 # fails when sources_digest no longer matches the Sources tables, serving-data URLs,
 # extra_urls, and the URL lines of the architecture pages and the proposal.
 checked: "2026-12-08"
-sources_digest: "e5fe2161e6b326cc84d340878029c9bd2e2611a67c91c4548aa164a8eeb50096"
+sources_digest: "173192512356a1c2a618eebfaeca214488535bcab1778cca063d0526f9fbc9aa"
 url_count: 324
 card_revisions:
   OTel-2.0-Decision-26B-A4B-4bit: "7ff608e3"
