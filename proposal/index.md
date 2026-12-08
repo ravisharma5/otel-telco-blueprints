@@ -16,7 +16,7 @@ Download the proposal as a PDF: <a href="otel-telco-blueprints-proposal.pdf">ote
 
 ## At a glance
 
-- **What it is:** blueprints for running the OTel model family in production for telecom use cases.
+- **What it is:** blueprints for running the OTel model family in production for telecom use cases. OTel is the family of open telecom models (LLM, embedding, reranker, safety, decision, classification) from GSMA's Open Telco AI programme. Here, OTel never means OpenTelemetry, which these pages write in full ([naming rule](../framework/glossary.md#the-naming-rule)).
 - **Who it's for:** GSMA members and telecom operators.
 - **What's in it:** ten readiness questions, a reference architecture, eleven platform blueprints, and a catalog of use-case recipes.
 - **Open source:** the blueprints use Red Hat products to show how the solution works, and you can replace any component.
@@ -31,6 +31,15 @@ A benchmark score shows what a model can do on a task. It doesn't show what it t
 GSMA's Open Telco AI programme provides open models, data, compute, and benchmarks that show what models can do on telecom tasks ([press release](https://www.gsma.com/newsroom/press-release/gsma-launches-open-telco-ai-to-accelerate-development-of-telco%E2%80%91grade-ai/)).
 These blueprints cover what it takes to run those models in production: the platform, the integrations, the safety gates, the evidence, and the operating model.
 GSMA publishes the programme's datasets and leaderboard on [Hugging Face](https://huggingface.co/GSMA).
+The architecture also maps onto the 13-component agent blueprint table as numbered by [agent-school](https://github.com/open-experiments/agent-school), an open project of hands-on agent courses.
+
+## What's ready today and what you build
+
+- **Models:** recipes pin OTel 2.0 checkpoints by revision. [PB-01](../platform/intake-model-selection/README.md) defines the intake path to swap in OTel 2.5 and later releases.
+- **Language:** recipes cover English only.
+- **Evidence:** designs and sourced recipes, plus one [offline replay of the closed-loop gate](https://github.com/ravisharma5/otel-telco-blueprints-impl/tree/main/closed-loop-incident-handling) that uses no model. No OTel model has been evaluated live in these loops yet.
+- **Products and builds:** the Red Hat products each page names fill roles, and you can replace any of them. You build the evidence writer and evidence store, the capability register, stateful mocks, your label taxonomies, and your golden sets ([PB-11](../platform/bring-your-own-data/README.md)).
+- **Sizing:** start from the [shared model pools](../platform/serving-routing-placement/README.md#shared-model-pools) and [sizing by hardware class](../platform/serving-routing-placement/README.md#sizing-by-hardware-class) tables in PB-04.
 
 ## The ten readiness questions
 
@@ -42,7 +51,7 @@ A use case is ready for production when each question has a checkable answer.
 |---|---|---|---|
 | 1 | Intake: which checkpoints may you run, and where do they come from? | Every checkpoint in use is pinned to a revision hash, has a recorded licence chain, and is served from your own registry as a signed image | [PB-01](../platform/intake-model-selection/README.md) |
 | 2 | Evaluation: how do you know a model is good enough for this use case? | Each slot has acceptance thresholds measured on your data and tool contracts, signed off by a named owner, and re-run on every model, prompt, tool, or adapter change | [PB-02](../platform/evaluation-acceptance/README.md) |
-| 3 | Adaptation: how do you fit the model to your network? | You climb from retrieval to skills, LoRA, and OSFT only when an evaluation gap calls for it, and every adapter is bound to one base revision and re-evaluated after a base upgrade | [PB-03](../platform/adaptation/README.md), [PB-11](../platform/bring-your-own-data/README.md) |
+| 3 | Adaptation: how do you fit the model to your network? | You climb from retrieval to skills, LoRA, and orthogonal subspace fine-tuning (OSFT) only when an evaluation gap calls for it, and every adapter is bound to one base revision and re-evaluated after a base upgrade | [PB-03](../platform/adaptation/README.md), [PB-11](../platform/bring-your-own-data/README.md) |
 | 4 | Serving and placement: where and how does each slot run? | Each slot has a sized deployment on a hardware class, a placement tier, a latency target, and a fallback for when it is down | [PB-04](../platform/serving-routing-placement/README.md) |
 | 5 | Integration: how do agents reach your network and business systems? | Agents reach systems only through standards-based tools (TM Forum, CAMARA, 3GPP) behind one gateway. Tools are read-only by default and have versioned contracts and conformance tests | [PB-05](../platform/integration/README.md), [PB-11](../platform/bring-your-own-data/README.md) |
 | 6 | Autonomy gating: what may the agent do without a human? | Each action class has a declared autonomy level, a gate outside the model decides each step, an approver handles REVIEW, and every change is verified and can roll back | [PB-06](../platform/safety-autonomy-gating/README.md), [PB-07](../platform/action-layer/README.md) |
@@ -168,11 +177,18 @@ Reference implementations are planned for these four recipes first.
 The [use-case explorer](https://ravisharma5.github.io/otel-telco-blueprints/) shows every use case as a card.
 Pick a goal, open a use case, and choose your hardware setup to see which models fit, where they run, and what you bring.
 
-## Sources and evidence summary
+## What's next and how to engage
+
+- **Reference implementations:** deployable, evaluated builds of the four flagship recipes, once a cluster is available.
+- **Your data and policies:** start with [Bring your own data and policies](../platform/bring-your-own-data/README.md). It lists what to bring for each network domain, who owns it, and which gate checks it.
+- **Contribute:** propose a use case or a fix in the [repository](https://github.com/ravisharma5/otel-telco-blueprints).
+- **Supported products:** the blueprints make no support claims. Engage Red Hat for supported products.
+
+<!-- vale Google.Colons = NO -->
+## Appendix: Sources and evidence summary
 
 Each use case links a source for every key claim. This table counts those sources and doesn't grade them.
 
-<!-- vale Google.Colons = NO -->
 <!-- generated:evidence-summary start -->
 
 Counted from each page's Sources table on 2026-12-08. Each number is how many Sources rows on the page have that Basis.
@@ -200,10 +216,3 @@ Counted from each page's Sources table on 2026-12-08. Each number is how many So
 
 <!-- generated:evidence-summary end -->
 <!-- vale Google.Colons = YES -->
-
-## What's next and how to engage
-
-- **Reference implementations:** deployable, evaluated builds of the four flagship recipes, once a cluster is available.
-- **Your data and policies:** start with [Bring your own data and policies](../platform/bring-your-own-data/README.md). It lists what to bring for each network domain, who owns it, and which gate checks it.
-- **Contribute:** propose a use case or a fix in the [repository](https://github.com/ravisharma5/otel-telco-blueprints).
-- **Supported products:** the blueprints make no support claims. Engage Red Hat for supported products.
