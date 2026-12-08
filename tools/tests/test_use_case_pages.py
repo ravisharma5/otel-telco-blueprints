@@ -2184,7 +2184,7 @@ def test_energy_parameters_named_without_values():
 # ---------- slice SLA assurance ----------
 
 SLICE = REPO_ROOT / "catalog/network-operations/slice-sla-assurance/README.md"
-SLICE_SLOTS = {"llm", "decision", "safety", "embedding", "reranker"}
+SLICE_SLOTS = {"llm", "safety", "embedding", "reranker"}
 EXTRACTION_ANCHOR = (
     "https://huggingface.co/farbodtavakkoli/OTel-2.0-LLM-31B-IT#autonomous-operational-task-completion-not-benchmarked"
 )
@@ -2289,7 +2289,6 @@ def test_slice_parameters_named_without_values():
         "LLM groundedness floor",
         "Safety abstain-recall floor",
         "Embedding and Reranker recall-at-k floor",
-        "Decision false-ACT budget",
         "Ceiling for notify requests",
         "Ceiling for high-risk writes",
     ):

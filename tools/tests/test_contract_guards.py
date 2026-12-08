@@ -79,7 +79,6 @@ GUARD_CODES = {
 ROLLOUT_PENDING: dict[str, set[str]] = {
     "GR001": {
         "catalog/ideas/network-automation-review/README.md",
-        "catalog/network-operations/slice-sla-assurance/README.md",
         "catalog/network-operations/transport-ip-diagnostics/README.md",
     },
 }
