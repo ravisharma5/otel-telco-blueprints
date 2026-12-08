@@ -1234,7 +1234,7 @@ def test_onboarding_exported(data):
     uc = next(u for u in data["use_cases"] if u["slug"] == ONBOARDING_SLUG)
     assert uc["goal"] == "secure"
     assert uc["depth"]["id"] == "entry"
-    assert uc["story"]["steps"] == [] and uc["story"]["example"] is None
+    assert len(uc["story"]["steps"]) == 6 and uc["story"]["example"]["title"].startswith("an ")
     cpu = uc["states"][CPU_SETUP]
     assert all(state["runs_here"] is False for state in cpu.values())
     seen = set()
