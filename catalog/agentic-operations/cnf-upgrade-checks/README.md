@@ -377,7 +377,7 @@ Each change makes one 31B call per tool round (four to eight), Embedding and Rer
 - [ ] Agent identity: a workload identity bound to the read roles and `submit_action_request` only, as PB-08 sets out
 - [ ] Traces: tool calls, gate decisions, approvals, post-check results, and rollbacks, as PB-09 sets out
 
-Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Safety gets its own pinned revision and no tool-calling flags, and the reranker is called on `/rerank` only. The `gemma4` parser needs the tool-call smoke test first.
+Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Safety gets its own pinned revision and no tool-calling flags. The `gemma4` parser needs the tool-call smoke test first.
 
 ```text
 # LLM 31B (pin the revision; text-only; tool calling)
@@ -388,7 +388,7 @@ Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-p
 # Classification (base EssentialAI rnj-1; architecture class Gemma3TextForSequenceClassification)
 --runner pooling --convert classify        # endpoint /classify
 # Reranker (num_labels=1)
---runner pooling --convert classify        # endpoints /v1/score, /rerank
+--runner pooling --convert classify        # endpoint /rerank
 # Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 ```

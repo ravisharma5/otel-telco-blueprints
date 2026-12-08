@@ -187,7 +187,7 @@ These failures are silent: the endpoint answers, but the output or the build is 
 # Classification (base EssentialAI rnj-1; architecture class Gemma3TextForSequenceClassification)
 --runner pooling --convert classify        # endpoint /classify
 # Reranker (num_labels=1)
---runner pooling --convert classify        # endpoints /v1/score, /rerank
+--runner pooling --convert classify        # endpoint /rerank
 # Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 # Embedding, 22M to 335M (BERT family; no --convert)

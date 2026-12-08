@@ -166,14 +166,14 @@ Each question makes one 31B call per tool round plus the answer turn, one Embedd
 - [ ] Embedding revision: a new embedding checkpoint forces a full re-index, so record the revision with the index
 - [ ] Placement: the regional site runs Embedding, Reranker, and Safety in the [shared pools](../../../platform/serving-routing-placement/README.md#shared-model-pools). The core runs the large LLM.
 
-Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags. This page calls the Reranker on `/rerank` only.
+Key flags for each slot, copied from [PB-04](../../../platform/serving-routing-placement/README.md#key-flags-per-slot). Start the Safety slot with its own pinned revision and no tool-calling flags.
 
 ```text
 # LLM 31B (pin the revision; text-only; tool calling)
 --revision <sha> --enable-auto-tool-choice --tool-call-parser gemma4 \
 --limit-mm-per-prompt '{"image": 0, "audio": 0}'
 # Reranker (num_labels=1)
---runner pooling --convert classify        # endpoints /v1/score, /rerank
+--runner pooling --convert classify        # endpoint /rerank
 # Embedding, 0.6B and 8B (Qwen3 base)
 --runner pooling --convert embed           # endpoint /v1/embeddings
 ```

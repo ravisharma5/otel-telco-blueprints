@@ -85,7 +85,7 @@ per_slot:
             value: "classify"
             why: "Uses the one-label sequence-classification head, which returns the relevance score for each query and passage pair."
         continue: false
-        trailing_comment: "endpoints /v1/score, /rerank"
+        trailing_comment: "endpoint /rerank"
         pad_to: 43
   - id: embedding
     comment: "Embedding, 0.6B and 8B (Qwen3 base)"
